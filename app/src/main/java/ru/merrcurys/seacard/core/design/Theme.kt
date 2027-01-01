@@ -1,7 +1,6 @@
 package ru.merrcurys.seacard.core.design
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
@@ -10,16 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFFFFFFFF),
-    onPrimary = Color(0xFF1C1C1C),
-    secondary = Color(0xFFFFFFFF),
-    onSecondary = Color(0xFF1C1C1C),
-    background = Color(0xFF111111),
-    onBackground = Color(0xFFFFFFFF),
-    surface = Color(0xFF232323),
-    onSurface = Color(0xFFFFFFFF),
-)
+import ru.merrcurys.seacard.core.design.wallet.WalletColorScheme
 
 enum class GradientColorOption(val color: Color) {
     BLUE(BerlinAzure),
@@ -34,7 +24,7 @@ fun SeaCardTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = DarkColorScheme,
+        colorScheme = WalletColorScheme,
         typography = Typography,
         content = content
     )

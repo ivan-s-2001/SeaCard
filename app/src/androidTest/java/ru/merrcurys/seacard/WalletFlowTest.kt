@@ -1,6 +1,9 @@
 package ru.merrcurys.seacard
 
 import android.graphics.Color
+import android.graphics.Bitmap
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.Espresso.onView
@@ -19,6 +22,14 @@ import ru.merrcurys.seacard.features.main.MainActivity
 class WalletFlowTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
 
+    private fun capture(name:String) {
+        val shot=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            ?: error("No screenshot for "+name)
+        val dir=File(ui.activity.filesDir,"ui-proof").apply{mkdirs()}
+        File(dir,name+".png").outputStream().use{shot.compress(Bitmap.CompressFormat.PNG,100,it)}
+        shot.recycle()
+    }
+
     @Test fun realWalletSearchAndCheckout() {
         val c=ui.activity
         val dao=DatabaseProvider.get(c).cardDao()
@@ -26,7 +37,8 @@ class WalletFlowTest {
         val id=runBlocking { dao.insert(CardEntity(name=name,code="1234567890128",type="ean13",addTime=System.currentTimeMillis(),usageCount=0,color=Color.BLUE,frontCoverPath=null,backCoverPath=null,note=null)) }
         try {
             ui.waitUntil(20_000){ ui.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
-            ui.onNodeWithText("Найти карту").assertIsDisplayed()
+            ui.onNode(hasSetTextAction()).assertIsDisplayed()
+            capture("wallet")
             ui.onNodeWithText(name).performClick()
             // Wait for the database and barcode background task, not only Activity visibility.
             val end=System.currentTimeMillis()+15000
@@ -35,15 +47,19 @@ class WalletFlowTest {
                 catch(e:Throwable) { if(System.currentTimeMillis()>=end) throw e;Thread.sleep(250) }
             }
             onView(withText("1234567890128")).check(matches(isDisplayed()))
+            capture("checkout")
             androidx.test.espresso.Espresso.pressBack()
             ui.waitUntil(15_000){ui.onAllNodesWithText("Найти карту").fetchSemanticsNodes().isNotEmpty()}
             ui.onNode(hasSetTextAction()).performTextInput("несуществующий магазин")
             ui.onNodeWithText("По запросу ничего не найдено").assertIsDisplayed()
+            capture("search-empty")
             ui.onNodeWithContentDescription("Очистить поиск").performClick()
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
             ui.onNodeWithText("Добавить карту").performClick()
             ui.onNodeWithText("Сканировать карту").assertIsDisplayed()
             ui.onNodeWithText("X5 ID").assertIsDisplayed()
             ui.onNodeWithText("Магнит ID").assertIsDisplayed()
+            capture("add-card")
         } finally { runBlocking { dao.deleteById(id) } }
     }
 }

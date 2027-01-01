@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -79,19 +81,15 @@ fun WalletHome(
     BackHandler(enabled=query.isNotEmpty()||chosen!=null||adding||menu) {
         when { chosen!=null->provider=null; adding->adding=false;menu->menu=false;else->query="" }
     }
-    MaterialTheme(colorScheme=darkColorScheme(
-        primary=Accent,onPrimary=AccentInk,background=Bg,onBackground=Ink,surface=Panel,onSurface=Ink,
-        onSurfaceVariant=Muted,outline=Border,secondary=Accent,onSecondary=AccentInk
-    )) {
+    MaterialTheme(colorScheme=WalletColorScheme) {
+        Box(Modifier.fillMaxSize().background(Bg),contentAlignment=Alignment.TopCenter) {
         Scaffold(
+            modifier=Modifier.widthIn(max=WalletGrid.MaxContent).fillMaxSize(),
             containerColor=Bg,
             contentWindowInsets=WindowInsets.safeDrawing,
             topBar={
                 TopAppBar(
-                    title={ Column {
-                        Text("Море карт",fontWeight=FontWeight.Bold,fontSize=24.sp)
-                        Text("Кошелёк",fontSize=13.sp,color=Muted)
-                    }},
+                    title={ Text("Море карт",fontWeight=FontWeight.SemiBold,fontSize=28.sp,letterSpacing=(-0.5f).sp) },
                     actions={
                         Box {
                             IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,"Инструменты")}
@@ -112,9 +110,9 @@ fun WalletHome(
                 )
             },
             bottomBar={
-                Surface(color=Bg) {
-                    Button(onClick={adding=true},modifier=Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=10.dp).heightIn(min=54.dp),
-                        shape=RoundedCornerShape(16.dp)) {
+                Surface(color=Bg,modifier=Modifier.navigationBarsPadding()) {
+                    Button(onClick={adding=true},modifier=Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S).heightIn(min=WalletGrid.Touch),
+                        shape=RoundedCornerShape(WalletGrid.Radius)) {
                         Icon(Icons.Default.Add,null,Modifier.size(24.dp));Spacer(Modifier.width(10.dp));Text("Добавить карту",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
                     }
                 }
@@ -122,18 +120,21 @@ fun WalletHome(
         ){insets->
             LazyColumn(
                 modifier=Modifier.fillMaxSize().padding(insets),
-                contentPadding=PaddingValues(start=20.dp,end=20.dp,top=6.dp,bottom=20.dp),
-                verticalArrangement=Arrangement.spacedBy(10.dp)
+                contentPadding=PaddingValues(start=WalletGrid.Edge,end=WalletGrid.Edge,top=WalletGrid.S,bottom=WalletGrid.L),
+                verticalArrangement=Arrangement.spacedBy(WalletGrid.XS)
             ) {
                 item {
-                    OutlinedTextField(
+                    TextField(
                         value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),
-                        singleLine=true,shape=RoundedCornerShape(15.dp),
+                        singleLine=true,shape=RoundedCornerShape(WalletGrid.Radius),
                         placeholder={Text("Найти карту",color=Muted)},
                         leadingIcon={Icon(Icons.Default.Search,null,tint=Muted)},
                         trailingIcon={if(query.isNotEmpty())IconButton(onClick={query=""}){Icon(Icons.Default.Close,"Очистить поиск")}},
                         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
-                        colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=Border,focusedBorderColor=Accent)
+                        colors=TextFieldDefaults.colors(
+                            focusedContainerColor=Panel,unfocusedContainerColor=Panel,
+                            focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent
+                        )
                     )
                 }
                 if(quick.isNotEmpty()) {
@@ -145,58 +146,59 @@ fun WalletHome(
                     items(others,key={"card-"+it.id}){card->WalletCardRow(card,false){onCard(card)}}
                 }
                 if(!ready) item {
-                    Surface(color=Panel,shape=RoundedCornerShape(16.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment=Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp)
-                            Spacer(Modifier.width(14.dp));Text("Загружаем карты",color=Ink)
-                        }
+                    Row(Modifier.fillMaxWidth().padding(vertical=WalletGrid.L),verticalAlignment=Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp)
+                        Spacer(Modifier.width(WalletGrid.M));Text("Загружаем карты",color=Ink)
                     }
                 } else if(cards.isEmpty()&&query.isBlank()) item {
-                    Column(Modifier.fillMaxWidth().padding(vertical=28.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                        Icon(Icons.Default.Wallet,null,Modifier.size(44.dp),tint=Muted)
-                        Spacer(Modifier.height(12.dp));Text("Пока нет карт",fontSize=21.sp,fontWeight=FontWeight.SemiBold,color=Ink)
-                        Spacer(Modifier.height(6.dp));Text("Добавьте дисконтную карту или выберите магазин ниже.",color=Muted,fontSize=15.sp)
+                    Column(Modifier.fillMaxWidth().padding(top=WalletGrid.L,bottom=WalletGrid.XL)) {
+                        Text("Пока нет карт",fontSize=24.sp,fontWeight=FontWeight.SemiBold,color=Ink,letterSpacing=(-0.3f).sp)
+                        Spacer(Modifier.height(WalletGrid.S))
+                        Text("Добавьте первую карту, чтобы показывать её на кассе без интернета.",color=Muted,fontSize=16.sp,lineHeight=24.sp)
                     }
                 } else if(searched.isEmpty()&&shops.isEmpty()) item {
                     Text("По запросу ничего не найдено",Modifier.padding(vertical=24.dp),color=Muted,fontSize=16.sp)
                 }
                 if(shops.isNotEmpty()) {
-                    item{Section("Онлайн-кабинеты",null)}
+                    item{Section("Магазины онлайн",null)}
                     items(shops,key={it.name}){p->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Panel).padding(horizontal=12.dp,vertical=6.dp),
+                            Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.XS),
                             verticalAlignment=Alignment.CenterVertically
                         ) {
-                            Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(role=Role.Button){openOfficial(context,p.officialCardUrl)}.padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).heightIn(min=WalletGrid.Touch).clickable(role=Role.Button,onClickLabel="Открыть официальную карту"){openOfficial(context,p.officialCardUrl)},verticalAlignment=Alignment.CenterVertically) {
                                 StoreLogo("file:///android_asset/cards/"+p.logo,p.title)
-                                Spacer(Modifier.width(12.dp))
+                                Spacer(Modifier.width(WalletGrid.M))
                                 Column(Modifier.weight(1f)){
                                     Text(p.title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
-                                    Text("Открыть карту · онлайн",color=Muted,fontSize=13.sp)
+                                    Text("Официальный кабинет",color=Muted,fontSize=13.sp)
                                 }
                             }
                             IconButton(onClick={provider=p.name}){Icon(Icons.Default.AccountCircle,"Аккаунт "+p.title,tint=Muted)}
                         }
+                        HorizontalDivider(Modifier.padding(start=WalletGrid.RowTextInset),color=Border)
                     }
                 }
             }
         }
+        }
         if(adding) ModalBottomSheet(onDismissRequest={adding=false},containerColor=Panel) {
-            Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=22.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=WalletGrid.Edge).padding(bottom=WalletGrid.L),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)) {
                 Text("Добавить карту",color=Ink,fontSize=24.sp,fontWeight=FontWeight.Bold)
-                Surface(onClick={adding=false;onAdd()},shape=RoundedCornerShape(14.dp),color=Bg) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
+                Surface(onClick={adding=false;onAdd()},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
+                    Row(Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically) {
                         Icon(Icons.Default.QrCodeScanner,null,Modifier.size(28.dp),tint=Accent)
-                        Spacer(Modifier.width(14.dp));Column(Modifier.weight(1f)) {
+                        Spacer(Modifier.width(WalletGrid.M));Column(Modifier.weight(1f)) {
                             Text("Сканировать карту",fontWeight=FontWeight.SemiBold);Text("Или ввести номер вручную",fontSize=13.sp,color=Muted)
                         }
                         Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
                     }
                 }
-                Text("Аккаунты магазинов",color=Muted,fontSize=14.sp)
+                HorizontalDivider(color=Border)
+                Text("Аккаунты магазинов",color=Muted,fontSize=14.sp,fontWeight=FontWeight.Medium)
                 PartnerProviders.entries.forEach { p->
-                    Surface(onClick={adding=false;provider=p.name},shape=RoundedCornerShape(14.dp),color=Bg) {
-                        Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Surface(onClick={adding=false;provider=p.name},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
+                        Row(Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically) {
                             StoreLogo("file:///android_asset/cards/"+p.logo,p.title)
                             Spacer(Modifier.width(12.dp));Text(p.signInLabel,Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
                             Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
@@ -206,7 +208,7 @@ fun WalletHome(
             }
         }
         if(chosen!=null) ModalBottomSheet(onDismissRequest={provider=null},containerColor=Panel) {
-            Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=WalletGrid.Edge).padding(bottom=WalletGrid.L),verticalArrangement=Arrangement.spacedBy(WalletGrid.M)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     StoreLogo("file:///android_asset/cards/"+chosen.logo,chosen.title)
                     Spacer(Modifier.width(12.dp));Text(chosen.title,fontSize=21.sp,fontWeight=FontWeight.Bold)
@@ -235,32 +237,34 @@ fun WalletHome(
     }
 }
 @Composable private fun Section(label:String,count:Int?) {
-    Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=2.dp),verticalAlignment=Alignment.CenterVertically) {
-        Text(label,Modifier.weight(1f),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=Ink)
+    Row(Modifier.fillMaxWidth().padding(top=WalletGrid.L,bottom=WalletGrid.XS),verticalAlignment=Alignment.CenterVertically) {
+        Text(label,Modifier.weight(1f),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=Muted)
         if(count!=null)Text(count.toString(),fontSize=14.sp,color=Muted)
     }
 }
 @Composable private fun StoreLogo(model:Any?,name:String) {
     if(model!=null) AsyncImage(model=model,contentDescription=null,contentScale=ContentScale.Crop,
-        modifier=Modifier.size(60.dp,44.dp).clip(RoundedCornerShape(8.dp)).background(Border))
-    else Box(Modifier.size(60.dp,44.dp).clip(RoundedCornerShape(8.dp)).background(Border),contentAlignment=Alignment.Center) {
+        modifier=Modifier.size(WalletGrid.LogoWidth,WalletGrid.LogoHeight).clip(RoundedCornerShape(WalletGrid.S)).background(Border))
+    else Box(Modifier.size(WalletGrid.LogoWidth,WalletGrid.LogoHeight).clip(RoundedCornerShape(WalletGrid.S)).background(Border),contentAlignment=Alignment.Center) {
         Text(name.take(1).ifBlank{"К"},fontSize=20.sp,fontWeight=FontWeight.Bold,color=Ink)
     }
 }
 @Composable private fun WalletCardRow(card:Card,star:Boolean,onClick:()->Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Panel)
-            .clickable(role=Role.Button,onClick=onClick).padding(horizontal=12.dp,vertical=10.dp),
+        Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row)
+            .clickable(role=Role.Button,onClickLabel="Открыть код",onClick=onClick).padding(vertical=WalletGrid.S),
         verticalAlignment=Alignment.CenterVertically
     ) {
         val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
-        StoreLogo(model,card.name);Spacer(Modifier.width(12.dp))
+        StoreLogo(model,card.name);Spacer(Modifier.width(WalletGrid.M))
         Column(Modifier.weight(1f)) {
             Text(card.name,fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=Ink,maxLines=2,overflow=TextOverflow.Ellipsis)
             if(card.type=="none")Text("Без кода",color=Muted,fontSize=13.sp)
-            else Text("Открыть код",color=Muted,fontSize=13.sp)
+            // The whole row opens the code; avoid redundant subtitles on every card.
         }
         if(star)Icon(Icons.Default.Star,"Избранная карта",tint=Accent,modifier=Modifier.size(18.dp))
-        Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
+        Spacer(Modifier.width(WalletGrid.S))
+        Icon(if(card.type=="none") Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner, null,tint=Muted,modifier=Modifier.size(24.dp))
     }
+    HorizontalDivider(Modifier.padding(start=WalletGrid.RowTextInset),color=Border)
 }

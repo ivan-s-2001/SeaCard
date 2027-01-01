@@ -61,16 +61,16 @@ class QuickCardActivity : ComponentActivity() {
             if (isTaskRoot) startActivity(Intent(this@QuickCardActivity,MainActivity::class.java))
             finish()
         }}
-        root.addView(close, LinearLayout.LayoutParams(-1,-2))
+        root.addView(close, LinearLayout.LayoutParams(-2,-2).apply {gravity=Gravity.START})
         titleView = label("Открываем карту",28f,true).apply { maxLines=3; gravity=Gravity.START; setTextColor(WalletPalette.INK) }
         root.addView(titleView,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8); bottomMargin=dp(8) })
         codeBox = FrameLayout(this).apply {
-            background = rounded(WalletPalette.PANEL,18)
+            setBackgroundColor(Color.TRANSPARENT)
             setPadding(dp(8),dp(8),dp(8),dp(8))
         }
         root.addView(codeBox,LinearLayout.LayoutParams(-1,0,1f))
-        valueView = label("",16f,false).apply {setTextColor(WalletPalette.MUTED)}
-        root.addView(valueView,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(6) })
+        valueView = label("",16f,false).apply {setTextColor(WalletPalette.MUTED);maxLines=2}
+        root.addView(valueView,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
         val quickTools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         favorite = action("В избранное").apply { setOnClickListener { card?.let {
             val selected=QuickFavorites.ids(this@QuickCardActivity)
@@ -83,7 +83,7 @@ class QuickCardActivity : ComponentActivity() {
         shortcut = action("Ярлык").apply { setOnClickListener { card?.let { pin(it) } } }
         quickTools.addView(favorite,LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=dp(4)})
         quickTools.addView(shortcut,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(4)})
-        root.addView(quickTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(6) })
+        root.addView(quickTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
         edit = action("Редактировать").apply { setOnClickListener { card?.let {
             startActivity(Intent(this@QuickCardActivity, CardDetailActivity::class.java).putExtra("card_id",it.id))
         }}}
