@@ -34,7 +34,9 @@ object WalletGrid {
     val Row = 64.dp
     val LogoWidth = 56.dp
     val LogoHeight = 40.dp
-    val Radius = 12.dp
+    val Radius = 14.dp
+    val CardRadius = 16.dp
+    val PrimaryAction = 56.dp
     val MaxContent = 560.dp
     val RowTextInset = LogoWidth + M
 }
@@ -42,5 +44,15 @@ object WalletGrid {
 internal val WalletColorScheme = darkColorScheme(
     primary=Accent, onPrimary=AccentInk, secondary=Accent, onSecondary=AccentInk,
     background=Bg, onBackground=Ink, surface=Panel, onSurface=Ink,
-    onSurfaceVariant=Muted, outline=Border
+    onSurfaceVariant=Muted, outline=Border, outlineVariant=Border,
+    primaryContainer=Color(0xFF21483D),onPrimaryContainer=Color(0xFFBAF3DF),
+    secondaryContainer=Color(0xFF293A3A),onSecondaryContainer=Ink,
+    tertiary=Color(0xFFA8C9D9),onTertiary=Color(0xFF18343F),
+    tertiaryContainer=Color(0xFF253E49),onTertiaryContainer=Ink,
+    surfaceVariant=Panel,surfaceTint=Accent,
+    surfaceContainerLowest=Bg,surfaceContainerLow=Color(0xFF192126),
+    surfaceContainer=Panel,surfaceContainerHigh=Color(0xFF29343A),
+    surfaceContainerHighest=Color(0xFF303A40),
+    error=Color(0xFFFFB4AB),onError=Color(0xFF690005),
+    errorContainer=Color(0xFF472B2B),onErrorContainer=Color(0xFFFFDAD6)
 )

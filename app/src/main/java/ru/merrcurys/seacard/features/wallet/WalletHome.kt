@@ -2,10 +2,8 @@ package ru.merrcurys.seacard.features.wallet
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -28,6 +26,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -36,14 +36,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import ru.merrcurys.seacard.domain.entity.Card
-import ru.merrcurys.seacard.features.loyalty.OfficialLoyalty
 import ru.merrcurys.seacard.features.quick.QuickFavorites
 import ru.merrcurys.seacard.features.quick.QuickWidgetProvider
 import ru.merrcurys.seacard.features.watch.WatchSyncActivity
 import java.io.File
 import ru.merrcurys.seacard.core.design.wallet.*
-import ru.merrcurys.seacard.domain.loyalty.LoyaltyAccount
-import ru.merrcurys.seacard.domain.loyalty.LoyaltyConnection
 import ru.merrcurys.seacard.domain.loyalty.LoyaltyProvider
 import ru.merrcurys.seacard.features.loyalty.nativeui.NativeLoyaltyActivity
 
@@ -56,32 +53,24 @@ private fun openNativeProvider(context:Context,p:PartnerProviders){
 @Composable
 fun WalletHome(
     cards:List<Card>, ready:Boolean, favorites:List<Long>,
-    onCard:(Card)->Unit, onAdd:()->Unit, onManage:()->Unit, onSettings:()->Unit
+    onCard:(Card)->Unit, onAdd:()->Unit, onChooseCover:()->Unit, onManage:()->Unit, onSettings:()->Unit
 ) {
     val context=LocalContext.current
+    val compactRows=LocalDensity.current.fontScale>1.15f
     var query by rememberSaveable { mutableStateOf("") }
     var menu by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var provider by rememberSaveable { mutableStateOf<String?>(null) }
-    val chosen=provider?.let{ p->PartnerProviders.entries.firstOrNull{it.name==p} }
-    val chosenAccount by produceState<LoyaltyAccount?>(null,chosen) {
-        value=null
-        if(chosen!=null)value=chosen.adapter.account()
-    }
+    var choosingAccount by rememberSaveable { mutableStateOf(false) }
     val searched=remember(cards,query) {
         val q=query.trim().lowercase().replace('ё','е')
         cards.filter{it.name.lowercase().replace('ё','е').contains(q)}
     }
     val quick=remember(searched,favorites){ QuickFavorites.ordered(searched,favorites) }
     val others=remember(searched,quick){searched.filterNot { c->quick.any{it.id==c.id} }}
-    val shops=remember(query) {
-        val q=query.trim().lowercase().replace('ё','е')
-        PartnerProviders.entries.filter{(it.title+" "+it.signInLabel).lowercase().replace('ё','е').contains(q)}
+    BackHandler(enabled=query.isNotEmpty()||adding||choosingAccount||menu) {
+        when { choosingAccount->choosingAccount=false; adding->adding=false;menu->menu=false;else->query="" }
     }
-    BackHandler(enabled=query.isNotEmpty()||chosen!=null||adding||menu) {
-        when { chosen!=null->provider=null; adding->adding=false;menu->menu=false;else->query="" }
-    }
-    MaterialTheme(colorScheme=WalletColorScheme) {
+    MaterialTheme(colorScheme=WalletColorScheme,typography=ru.merrcurys.seacard.core.design.Typography) {
         Box(Modifier.fillMaxSize().background(Bg),contentAlignment=Alignment.TopCenter) {
         Scaffold(
             modifier=Modifier.widthIn(max=WalletGrid.MaxContent).fillMaxSize(),
@@ -89,7 +78,7 @@ fun WalletHome(
             contentWindowInsets=WindowInsets.safeDrawing,
             topBar={
                 TopAppBar(
-                    title={ Text("Море карт",fontWeight=FontWeight.SemiBold,fontSize=28.sp,letterSpacing=(-0.5f).sp) },
+                    title={ Text("Мои карты",style=MaterialTheme.typography.headlineMedium) },
                     actions={
                         Box {
                             IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,"Инструменты")}
@@ -111,7 +100,7 @@ fun WalletHome(
             },
             bottomBar={
                 Surface(color=Bg,modifier=Modifier.navigationBarsPadding()) {
-                    Button(onClick={adding=true},modifier=Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S).heightIn(min=WalletGrid.Touch),
+                    Button(onClick={adding=true},modifier=Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S).heightIn(min=WalletGrid.PrimaryAction),
                         shape=RoundedCornerShape(WalletGrid.Radius)) {
                         Icon(Icons.Default.Add,null,Modifier.size(24.dp));Spacer(Modifier.width(10.dp));Text("Добавить карту",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
                     }
@@ -139,10 +128,19 @@ fun WalletHome(
                 }
                 if(quick.isNotEmpty()) {
                     item{Section("Избранное",quick.size)}
-                    items(quick,key={"fav-"+it.id}){card->WalletCardRow(card,true){onCard(card)}}
+                    if(compactRows || query.isNotBlank()) {
+                        items(quick,key={"fav-"+it.id}){card->WalletCardRow(card,true){onCard(card)}}
+                    } else {
+                        items(quick.chunked(2),key={row->"fav-row-"+row.first().id}){row->
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(WalletGrid.M)) {
+                                row.forEach { card->FavoriteTile(card,Modifier.weight(1f)){onCard(card)} }
+                                if(row.size==1)Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
                 if(others.isNotEmpty()) {
-                    item{Section(if(quick.isEmpty())"Мои карты" else "Остальные карты",others.size)}
+                    item{Section(if(quick.isEmpty())"Все карты" else "Остальные карты",others.size)}
                     items(others,key={"card-"+it.id}){card->WalletCardRow(card,false){onCard(card)}}
                 }
                 if(!ready) item {
@@ -151,34 +149,22 @@ fun WalletHome(
                         Spacer(Modifier.width(WalletGrid.M));Text("Загружаем карты",color=Ink)
                     }
                 } else if(cards.isEmpty()&&query.isBlank()) item {
-                    Column(Modifier.fillMaxWidth().padding(top=WalletGrid.L,bottom=WalletGrid.XL)) {
-                        Text("Пока нет карт",fontSize=24.sp,fontWeight=FontWeight.SemiBold,color=Ink,letterSpacing=(-0.3f).sp)
+                    Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.CreditCard,null,Modifier.size(56.dp),tint=Muted)
+                        Spacer(Modifier.height(WalletGrid.L))
+                        Text("Пока нет карт",style=MaterialTheme.typography.headlineSmall,color=Ink)
                         Spacer(Modifier.height(WalletGrid.S))
-                        Text("Добавьте первую карту, чтобы показывать её на кассе без интернета.",color=Muted,fontSize=16.sp,lineHeight=24.sp)
+                        Text("Добавьте карту магазина. Код будет доступен даже без интернета.",color=Muted,style=MaterialTheme.typography.bodyLarge,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                     }
-                } else if(searched.isEmpty()&&shops.isEmpty()) item {
-                    Text("По запросу ничего не найдено",Modifier.padding(vertical=24.dp),color=Muted,fontSize=16.sp)
-                }
-                if(shops.isNotEmpty()) {
-                    item{Section("Магазины онлайн",null)}
-                    items(shops,key={it.name}){p->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.XS),
-                            verticalAlignment=Alignment.CenterVertically
-                        ) {
-                            Row(Modifier.weight(1f).heightIn(min=WalletGrid.Touch).clickable(role=Role.Button,onClickLabel="Открыть аккаунт"){openNativeProvider(context,p)},verticalAlignment=Alignment.CenterVertically) {
-                                StoreLogo("file:///android_asset/cards/"+p.logo,p.title)
-                                Spacer(Modifier.width(WalletGrid.M))
-                                Column(Modifier.weight(1f)){
-                                    Text(p.title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
-                                    Text("Подключение аккаунта",color=Muted,fontSize=13.sp)
-                                }
-                            }
-                            IconButton(onClick={provider=p.name}){Icon(Icons.Default.AccountCircle,"Аккаунт "+p.title,tint=Muted)}
-                        }
-                        HorizontalDivider(Modifier.padding(start=WalletGrid.RowTextInset),color=Border)
+                } else if(searched.isEmpty()) item {
+                    Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.SearchOff,null,Modifier.size(40.dp),tint=Muted)
+                        Spacer(Modifier.height(WalletGrid.M))
+                        Text("По запросу ничего не найдено",color=Ink,style=MaterialTheme.typography.bodyLarge,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                        TextButton(onClick={query=""}) {Text("Сбросить поиск")}
                     }
                 }
+
             }
         }
         }
@@ -194,36 +180,38 @@ fun WalletHome(
                         Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
                     }
                 }
+                Surface(onClick={adding=false;onChooseCover()},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
+                    Row(Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically){
+                        Icon(Icons.Default.CreditCard,null,Modifier.size(28.dp),tint=Muted)
+                        Spacer(Modifier.width(WalletGrid.M));Column(Modifier.weight(1f)){
+                            Text("Выбрать магазин",fontWeight=FontWeight.SemiBold)
+                            Text("Готовые обложки карт",fontSize=13.sp,color=Muted)
+                        }
+                        Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
+                    }
+                }
                 HorizontalDivider(color=Border)
-                Text("Аккаунты магазинов",color=Muted,fontSize=14.sp,fontWeight=FontWeight.Medium)
+                TextButton(onClick={adding=false;choosingAccount=true},modifier=Modifier.fillMaxWidth()){
+                    Text("Аккаунт магазина",color=Muted);Spacer(Modifier.weight(1f));Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
+                }
+            }
+        }
+        if(choosingAccount) ModalBottomSheet(onDismissRequest={choosingAccount=false},containerColor=Panel) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=WalletGrid.Edge).padding(bottom=WalletGrid.L),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)){
+                Text("Аккаунт магазина",fontSize=24.sp,fontWeight=FontWeight.SemiBold)
+                Text("Обычные карты можно сохранять и без аккаунта.",fontSize=14.sp,color=Muted)
                 PartnerProviders.entries.forEach { p->
-                    Surface(onClick={adding=false;provider=p.name},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
+                    Surface(onClick={choosingAccount=false;openNativeProvider(context,p)},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
                         Row(Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically) {
                             StoreLogo("file:///android_asset/cards/"+p.logo,p.title)
-                            Spacer(Modifier.width(12.dp));Text(p.signInLabel,Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
+                            Spacer(Modifier.width(WalletGrid.M));Text(p.signInLabel,Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
                             Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
                         }
                     }
                 }
             }
         }
-        if(chosen!=null) ModalBottomSheet(onDismissRequest={provider=null},containerColor=Panel) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=WalletGrid.Edge).padding(bottom=WalletGrid.L),verticalArrangement=Arrangement.spacedBy(WalletGrid.M)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    StoreLogo("file:///android_asset/cards/"+chosen.logo,chosen.title)
-                    Spacer(Modifier.width(12.dp));Text(chosen.title,fontSize=21.sp,fontWeight=FontWeight.Bold)
-                }
-                Text(if(chosenAccount?.state==LoyaltyConnection.CONNECTED)"Аккаунт подключён" else "Аккаунт не подключён",color=Muted,fontSize=14.sp)
-                Text("Карта, баллы, категории и история будут доступны после подтверждения прямого доступа к API.",color=Muted,fontSize=14.sp,lineHeight=20.sp)
-                Button(onClick={openNativeProvider(context,chosen)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),shape=RoundedCornerShape(14.dp)) {
-                    Text("Открыть аккаунт")
-                }
-                TextButton(onClick={
-                    val original=if(chosen==PartnerProviders.X5)OfficialLoyalty.X5 else OfficialLoyalty.MAGNIT
-                    if(!original.pin(context))Toast.makeText(context,"Рабочий стол не поддерживает ярлыки",Toast.LENGTH_SHORT).show()
-                },modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text("Ярлык аккаунта")}
-            }
-        }
+
     }
 }
 @Composable private fun Section(label:String,count:Int?) {
@@ -257,4 +245,20 @@ fun WalletHome(
         Icon(if(card.type=="none") Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner, null,tint=Muted,modifier=Modifier.size(24.dp))
     }
     HorizontalDivider(Modifier.padding(start=WalletGrid.RowTextInset),color=Border)
+}
+
+/** Saved card is the only promoted object; the brand comes from its original cover. */
+@Composable private fun FavoriteTile(card:Card,modifier:Modifier=Modifier,onClick:()->Unit) {
+    Surface(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(WalletGrid.CardRadius),
+        color=Panel,border=BorderStroke(1.dp,Border)) {
+        Column(Modifier.fillMaxWidth().heightIn(min=112.dp).padding(WalletGrid.M),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
+                StoreLogo(model,card.name)
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.Default.Star,"Избранная карта",tint=Accent,modifier=Modifier.size(18.dp))
+            }
+            Text(card.name,style=MaterialTheme.typography.titleMedium,color=Ink,maxLines=2,overflow=TextOverflow.Ellipsis)
+        }
+    }
 }

@@ -14,8 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import ru.merrcurys.seacard.R
 import ru.merrcurys.seacard.core.db.DatabaseProvider
-import ru.merrcurys.seacard.features.loyalty.OfficialLoyalty
-import ru.merrcurys.seacard.features.loyalty.OfficialLoyaltyActivity
 import ru.merrcurys.seacard.features.main.MainActivity
 
 class QuickWidgetProvider : AppWidgetProvider() {
@@ -23,7 +21,7 @@ class QuickWidgetProvider : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                // Render official entry points even if the device has no ordinary cards.
+                // Only the user's chosen local cards, never default merchant shortcuts.
                 val favorites = runCatching {
                     val wanted = QuickFavorites.ids(context)
                     val dao = DatabaseProvider.get(context).cardDao()
@@ -38,12 +36,6 @@ class QuickWidgetProvider : AppWidgetProvider() {
                         views.setOnClickPendingIntent(view, PendingIntent.getActivity(
                             context,0,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                     }
-                    val x5 = Intent(context, OfficialLoyaltyActivity::class.java)
-                        .putExtra(OfficialLoyaltyActivity.EXTRA_PROVIDER, OfficialLoyalty.X5.name)
-                    val magnit = Intent(context, OfficialLoyaltyActivity::class.java)
-                        .putExtra(OfficialLoyaltyActivity.EXTRA_PROVIDER, OfficialLoyalty.MAGNIT.name)
-                    bind(R.id.quick_x5,"Пятёрочка","Открыть официальную карту X5",x5,"x5")
-                    bind(R.id.quick_magnit,"Магнит","Открыть официальную карту Магнита",magnit,"magnit")
                     val slots = intArrayOf(R.id.quick_slot1,R.id.quick_slot2,R.id.quick_slot3,R.id.quick_slot4)
                     slots.forEachIndexed { index, view ->
                         val card = favorites.getOrNull(index)

@@ -76,7 +76,7 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
         if(requestCode>0)value=runCatching{adapter.checkoutCode()}.getOrNull()
     }
     val now by produceState(System.currentTimeMillis(),code){
-        while(true){value=System.currentTimeMillis();delay(1000)}
+        if(code!=null)while(true){value=System.currentTimeMillis();delay(1000)}
     }
     val valid=code?.takeIf{it.usableAt(now)}
     Scaffold(
@@ -97,14 +97,15 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
                         Text("Аккаунт не подключён",fontSize=26.sp,fontWeight=FontWeight.SemiBold)
                         Spacer(Modifier.height(WalletGrid.S))
                         Text(when(current.state){
-                            LoyaltyConnection.NOT_CONFIGURED->"Прямой доступ к API магазина ещё не подтверждён."
-                            LoyaltyConnection.SIGNED_OUT->"Требуется вход через зарегистрированное приложение."
+                            LoyaltyConnection.NOT_CONFIGURED->"Подключение пока недоступно. Обычную карту магазина можно сохранить в кошельке без входа."
+                            LoyaltyConnection.SIGNED_OUT->"Вход в аккаунт пока недоступен."
                             LoyaltyConnection.EXPIRED->"Срок сеанса истёк. Выполните вход повторно."
                             else->"Сервис временно недоступен."
                         },color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=16.sp,lineHeight=24.sp)
                         Spacer(Modifier.height(WalletGrid.L))
                         if(current.state!=LoyaltyConnection.NOT_CONFIGURED)
                             Button(onClick={reload++}){Text("Повторить")}
+                        else Button(onClick=onBack,modifier=Modifier.fillMaxWidth().heightIn(min=WalletGrid.PrimaryAction)){Text("Вернуться к картам")}
                     }
                 }else{
                     item{

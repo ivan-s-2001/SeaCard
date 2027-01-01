@@ -39,6 +39,8 @@ class WalletFlowTest {
         try {
             ui.waitUntil(20_000){ ui.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
             ui.onNode(hasSetTextAction()).assertIsDisplayed()
+            ui.onNodeWithText("X5 ID").assertDoesNotExist()
+            ui.onNodeWithText("Магнит ID").assertDoesNotExist()
             capture(c,"wallet")
             ui.onNodeWithText(name).performClick()
             // Wait for the database and barcode background task, not only Activity visibility.
@@ -58,9 +60,14 @@ class WalletFlowTest {
             androidx.test.espresso.Espresso.closeSoftKeyboard()
             ui.onNodeWithText("Добавить карту").performClick()
             ui.onNodeWithText("Сканировать карту").assertIsDisplayed()
+            ui.onNodeWithText("Выбрать магазин").assertIsDisplayed()
+            ui.onNodeWithText("X5 ID").assertDoesNotExist()
+            ui.onNodeWithText("Магнит ID").assertDoesNotExist()
+            capture(c,"add-card")
+            ui.onNodeWithText("Аккаунт магазина").performScrollTo().performClick()
             ui.onNodeWithText("X5 ID").assertIsDisplayed()
             ui.onNodeWithText("Магнит ID").performScrollTo().assertIsDisplayed()
-            capture(c,"add-card")
+            capture(c,"accounts")
         } finally { runBlocking { dao.deleteById(id) } }
     }
 }

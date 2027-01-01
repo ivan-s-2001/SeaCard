@@ -380,7 +380,8 @@ class MainActivity : ComponentActivity() {
                     } else if (!showManager) {
                         WalletHome(walletCards,cardsFromDbReady,walletFavorites,
                             onCard={card -> cardDetailLauncher.launch(Intent(context,QuickCardActivity::class.java).putExtra("card_id",card.id))},
-                            onAdd={viewModel.selectTab(TabSelection.All);viewModel.setShowCoverPicker(true)},
+                            onAdd={viewModel.selectTab(TabSelection.All);scanCardLauncher.launch(Intent(context,ScanCardActivity::class.java))},
+                            onChooseCover={viewModel.selectTab(TabSelection.All);viewModel.setShowCoverPicker(true)},
                             onManage={showManager=true},
                             onSettings={settingsLauncher.launch(Intent(context,SettingsActivity::class.java))}
                         )
