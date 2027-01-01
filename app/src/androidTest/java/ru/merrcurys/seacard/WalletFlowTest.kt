@@ -119,24 +119,34 @@ class WalletFlowTest {
     @Test fun onlineProviderOpensFromWalletAndRemainsReachable(){
         val prefs=ui.activity.getSharedPreferences("online-wallet-shortcuts",android.content.Context.MODE_PRIVATE)
         val old=prefs.getStringSet("providers",emptySet()).orEmpty().toSet()
+        val portalPrefs=ui.activity.getSharedPreferences("portal-display",android.content.Context.MODE_PRIVATE)
+        val hadFlag=portalPrefs.contains("card-requested-X5")
+        val oldFlag=portalPrefs.getBoolean("card-requested-X5",false)
         try {
+            portalPrefs.edit().remove("card-requested-X5").commit()
             ui.waitUntil(20_000){ui.onAllNodesWithText("Добавить карту").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
             ui.onNodeWithText("Добавить карту").performClick()
             ui.onNodeWithText("Аккаунт магазина").performScrollTo().performClick()
             ui.onNodeWithText("X5 ID").performClick()
             ui.waitUntil(20_000){ui.onAllNodesWithTag("portal-section-CARD").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            ui.onNodeWithTag("portal-section-CARD").assertIsSelected()
+            ui.onNodeWithTag("portal-section-ACCOUNT").assertIsSelected()
             ui.onNodeWithTag("official-web").assertExists()
+            ui.onNodeWithTag("portal-section-CARD").performClick()
+            ui.onNodeWithTag("portal-section-CARD").assertIsSelected()
             ui.onNodeWithContentDescription("К кошельку").performClick()
             ui.waitUntil(20_000){ui.onAllNodesWithText("Пятёрочка / Перекрёсток").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
             ui.onNodeWithText("Пятёрочка / Перекрёсток").performClick()
             ui.waitUntil(20_000){ui.onAllNodesWithTag("portal-section-CARD").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithTag("portal-section-CARD").assertIsSelected()
             ui.onNodeWithContentDescription("К кошельку").performClick()
             ui.waitUntil(20_000){ui.onAllNodesWithContentDescription("Убрать онлайн-карту: Пятёрочка / Перекрёсток").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
             ui.onNodeWithContentDescription("Убрать онлайн-карту: Пятёрочка / Перекрёсток").performClick()
             ui.onNodeWithText("Убрать").performClick()
             ui.onNodeWithText("Пятёрочка / Перекрёсток").assertDoesNotExist()
-        } finally {prefs.edit().putStringSet("providers",old).commit()}
+        } finally {
+            prefs.edit().putStringSet("providers",old).commit()
+            if(hadFlag)portalPrefs.edit().putBoolean("card-requested-X5",oldFlag).commit() else portalPrefs.edit().remove("card-requested-X5").commit()
+        }
     }
     @Test fun fullIllustratedCollectionHasOriginalAndSeparateMascot(){
         val context=ui.activity

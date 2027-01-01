@@ -7,6 +7,10 @@ import java.util.Locale
 enum class PortalSection(val label:String) { CARD("Карта"), ACCOUNT("Кабинет"), CATEGORIES("Категории"), HISTORY("История"), COUPONS("Купоны"), OFFERS("Акции") }
 
 object OfficialPortal {
+    fun firstEntry(provider:OfficialLoyalty)=when(provider){
+        OfficialLoyalty.X5 -> "https://x5club.ru/"
+        OfficialLoyalty.MAGNIT -> "https://my.magnit.ru/"
+    }
     fun sections(provider:OfficialLoyalty)=when(provider) {
         OfficialLoyalty.X5 -> listOf(PortalSection.CARD,PortalSection.ACCOUNT,PortalSection.CATEGORIES,PortalSection.HISTORY,PortalSection.OFFERS)
         OfficialLoyalty.MAGNIT -> listOf(PortalSection.CARD,PortalSection.ACCOUNT,PortalSection.CATEGORIES,PortalSection.HISTORY,PortalSection.COUPONS,PortalSection.OFFERS)
@@ -35,7 +39,7 @@ object OfficialPortal {
         if(!uri.scheme.equals("https",ignoreCase=true)||uri.userInfo!=null||uri.port !in listOf(-1,443))return false
         val host=uri.host?.lowercase(Locale.ROOT)?:return false
         return when(provider){
-            OfficialLoyalty.X5 -> host in setOf("x5club.ru","id.x5.ru")
+            OfficialLoyalty.X5 -> host in setOf("x5club.ru","x5club.x5.ru","id.x5.ru")
             OfficialLoyalty.MAGNIT -> host in setOf("my.magnit.ru","id.magnit.ru","magnit.ru","www.magnit.ru")
         }
     }

@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
 import ru.merrcurys.seacard.core.design.SeaCardTheme
 import ru.merrcurys.seacard.core.design.wallet.WalletTitle
 
@@ -69,7 +70,13 @@ class OfficialPortalActivity:ComponentActivity(){
 @Composable
 internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
     val context=LocalContext.current
-    var section by remember(provider){mutableStateOf(PortalSection.CARD)}
+    val prefs=remember(context){context.getSharedPreferences("portal-display",Context.MODE_PRIVATE)}
+    val key="card-requested-"+provider.name
+    var section by remember(provider){mutableStateOf(if(prefs.getBoolean(key,false))PortalSection.CARD else PortalSection.ACCOUNT)}
+    var attempt by remember { mutableIntStateOf(0) }
+    var pageReady by remember { mutableStateOf(false) }
+    var autoFallbackUsed by remember { mutableStateOf(false) }
+    var browserOpened by remember { mutableStateOf(false) }
     var inProgress by remember { mutableIntStateOf(0) }
     var failure by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -93,9 +100,11 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
     }
     fun navigate(target:PortalSection){
         section=target
-        failure=null;notice=null;inProgress=0
+        if(target==PortalSection.CARD)prefs.edit().putBoolean(key,true).apply()
+        browserOpened=false
+        failure=null;notice=null;inProgress=0;pageReady=false;attempt++
         web.stopLoading()
-        web.loadUrl(OfficialPortal.entry(provider,target))
+        web.loadUrl(if(target==PortalSection.ACCOUNT&&!prefs.getBoolean(key,false))OfficialPortal.firstEntry(provider) else OfficialPortal.entry(provider,target))
     }
     fun back(){
         if(web.canGoBack()){
@@ -106,6 +115,7 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
         // Never forward the current URL (it may contain an OAuth transaction).
         val fixed=Uri.parse(OfficialPortal.entry(provider,section))
         runCatching { CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context,fixed) }
+            .onSuccess { browserOpened=true }
             .onFailure { notice="Не удалось открыть браузер." }
     }
 
@@ -124,10 +134,23 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
                     return
                 }
                 // OIDC redirects remain within the provider, with the original session.
-                failure=null
+                failure=null;pageReady=false
+            }
+            override fun onPageCommitVisible(view:WebView,url:String){
+                if(OfficialPortal.allows(provider,url))pageReady=true
+            }
+            override fun onPageFinished(view:WebView,url:String){
+                if(OfficialPortal.allows(provider,url)&&failure==null){inProgress=100;pageReady=true}
             }
             override fun onReceivedError(view:WebView,request:WebResourceRequest,error:WebResourceError){
-                if(request.isForMainFrame)failure="Не удалось загрузить кабинет. Проверьте интернет или откройте в браузере."
+                if(request.isForMainFrame){
+                    failure=when(error.errorCode){
+                        WebViewClient.ERROR_HOST_LOOKUP->"Не найден адрес магазина. Проверьте интернет."
+                        WebViewClient.ERROR_CONNECT->"Не удалось подключиться к магазину."
+                        WebViewClient.ERROR_TIMEOUT->"Магазин не ответил вовремя."
+                        else->"Не удалось загрузить кабинет (код ${error.errorCode})."
+                    };inProgress=100
+                }
             }
             override fun onReceivedHttpError(view:WebView,request:WebResourceRequest,errorResponse:WebResourceResponse){
                 if(request.isForMainFrame&&errorResponse.statusCode>=400)
@@ -141,13 +164,22 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
         web.webChromeClient=object:WebChromeClient(){
             override fun onProgressChanged(view:WebView,newProgress:Int){inProgress=newProgress}
         }
-        web.loadUrl(OfficialPortal.entry(provider,section))
+        web.loadUrl(if(section==PortalSection.ACCOUNT)OfficialPortal.firstEntry(provider) else OfficialPortal.entry(provider,section))
         onDispose {
             runCatching{CookieManager.getInstance().flush()}
             web.stopLoading()
             web.webChromeClient=null
             web.webViewClient=WebViewClient()
             web.destroy()
+        }
+    }
+    // Bounded wait: no permanent spinner when the provider never paints a page.
+    LaunchedEffect(attempt){
+        delay(15_000)
+        if(!pageReady&&failure==null&&inProgress<100){
+            web.stopLoading();inProgress=100
+            failure="Встроенное окно не ответило за 15 секунд."
+            if(!autoFallbackUsed&&!browserOpened){autoFallbackUsed=true;external()}
         }
     }
     BackHandler { back() }
@@ -157,7 +189,7 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
             TopAppBar(
                 title={ WalletTitle(if(provider==OfficialLoyalty.X5)"X5 Клуб" else "Магнит") },
                 navigationIcon={IconButton(onClick=onClose){Icon(Icons.AutoMirrored.Filled.ArrowBack,"К кошельку")}},
-                actions={ IconButton(onClick={failure=null;notice=null;if(web.url?.let{OfficialPortal.allows(provider,it)}==true)web.reload() else navigate(section)}) { Icon(Icons.Default.Refresh,"Обновить кабинет") } }
+                actions={ IconButton(onClick={navigate(section)}) { Icon(Icons.Default.Refresh,"Обновить кабинет") } }
             )
         }
     ){padding->
@@ -181,10 +213,10 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
                 failure?.let { message->
                     Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
                         Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
-                            Text("Кабинет недоступен",style=MaterialTheme.typography.headlineSmall)
+                            Text(if(browserOpened)"Кабинет открыт в браузере" else "Кабинет недоступен",style=MaterialTheme.typography.headlineSmall)
                             Text(message)
-                            Button(onClick={navigate(section)},modifier=Modifier.fillMaxWidth()){Text("Повторить")}
-                            OutlinedButton(onClick={external()},modifier=Modifier.fillMaxWidth()){Text("Открыть в браузере")}
+                            Button(onClick={external()},modifier=Modifier.fillMaxWidth()){Text("Открыть в браузере")}
+                            OutlinedButton(onClick={navigate(section)},modifier=Modifier.fillMaxWidth()){Text("Повторить встроенный вход")}
                         }
                     }
                 }

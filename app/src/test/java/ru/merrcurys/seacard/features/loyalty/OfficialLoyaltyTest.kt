@@ -36,6 +36,8 @@ class OfficialLoyaltyTest {
                 assertTrue(OfficialPortal.allows(p,OfficialPortal.entry(p,section)))
             }
         }
+        assertEquals("https://x5club.ru/",OfficialPortal.firstEntry(OfficialLoyalty.X5))
+        assertEquals("https://my.magnit.ru/",OfficialPortal.firstEntry(OfficialLoyalty.MAGNIT))
         assertEquals("https://x5club.ru/lk/loyalty",OfficialPortal.entry(OfficialLoyalty.X5,PortalSection.CATEGORIES))
         assertEquals("https://my.magnit.ru/",OfficialPortal.entry(OfficialLoyalty.MAGNIT,PortalSection.ACCOUNT))
     }

@@ -314,11 +314,13 @@ fun WalletHome(
                     val interaction=remember{MutableInteractionSource()}
                     val pressed by interaction.collectIsPressedAsState()
                     val pressScale by animateFloatAsState(if(pressed)0.985f else 1f,spring(dampingRatio=0.85f,stiffness=550f),label="card-press")
-                    Surface(onClick={onCard(card)},interactionSource=interaction,modifier=Modifier.fillMaxWidth().height(faceHeight).zIndex(index.toFloat()).graphicsLayer{scaleX=pressScale;scaleY=pressScale},
+                    // The click target is exactly the exposed header, not the obscured full face.
+                    // Otherwise Compose/accessibility taps the center of the hidden card and opens its neighbour.
+                    Surface(modifier=Modifier.fillMaxWidth().height(faceHeight).zIndex(index.toFloat()).graphicsLayer{scaleX=pressScale;scaleY=pressScale},
                         shape=WalletShapes.large,color=tone,border=BorderStroke(1.dp,lerp(tone,foreground,0.12f)),
                         shadowElevation=3.dp) {
-                        if(art!=null){
-                            Box(Modifier.fillMaxSize()){
+                        Box(Modifier.fillMaxSize()){
+                            if(art!=null){
                                 var loaded by remember(art.file){mutableStateOf(false)}
                                 val imageSize=if(front)faceHeight*0.88f else exposed*1.12f
                                 AsyncImage(model="file:///android_asset/"+art.mascotPath,contentDescription=null,
@@ -328,28 +330,32 @@ fun WalletHome(
                                         .size(imageSize)
                                         .then(if(loaded)Modifier.testTag("cover-ready-"+card.name) else Modifier),
                                     onSuccess={loaded=true})
-                                Column(Modifier.align(Alignment.TopStart).fillMaxWidth(if(front)0.58f else 0.70f)
-                                    .heightIn(min=exposed).padding(start=18.dp,end=8.dp,top=if(front)16.dp else 8.dp,bottom=8.dp),
-                                    verticalArrangement=if(front)Arrangement.Top else Arrangement.Center){
-                                    Text(card.name,style=MaterialTheme.typography.titleLarge,fontSize=if(front)24.sp else 20.sp,
-                                        lineHeight=if(front)27.sp else 22.sp,fontWeight=FontWeight.Bold,color=foreground,
-                                        maxLines=2,overflow=TextOverflow.Ellipsis)
-                                    if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(16.dp))
-                                }
-                                if(front)Text("≈",fontSize=28.sp,fontWeight=FontWeight.Medium,color=foreground,
-                                    modifier=Modifier.align(Alignment.BottomStart).padding(18.dp))
                             }
-                        }else{
-                            Column(Modifier.fillMaxSize().padding(horizontal=WalletGrid.M,vertical=WalletGrid.M)){
-                                Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
-                                    val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
-                                    StoreLogo(model,card.name)
-                                    Spacer(Modifier.width(WalletGrid.M))
-                                    Text(card.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=foreground,
-                                        maxLines=2,overflow=TextOverflow.Ellipsis)
-                                    if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(18.dp))
-                                    Spacer(Modifier.width(WalletGrid.S))
-                                    Icon(if(card.type=="none")Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner,null,tint=foreground,modifier=Modifier.size(23.dp))
+                            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(if(front)faceHeight else exposed)
+                                .clickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel="Открыть код"){onCard(card)}){
+                                if(art!=null){
+                                    Column(Modifier.align(Alignment.TopStart).fillMaxWidth(if(front)0.58f else 0.70f)
+                                        .heightIn(min=exposed).padding(start=18.dp,end=8.dp,top=if(front)16.dp else 8.dp,bottom=8.dp),
+                                        verticalArrangement=if(front)Arrangement.Top else Arrangement.Center){
+                                        Text(card.name,style=MaterialTheme.typography.titleLarge,fontSize=if(front)24.sp else 20.sp,
+                                            lineHeight=if(front)27.sp else 22.sp,fontWeight=FontWeight.Bold,color=foreground,
+                                            maxLines=2,overflow=TextOverflow.Ellipsis)
+                                        if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(16.dp))
+                                    }
+                                    if(front)Text("≈",fontSize=28.sp,fontWeight=FontWeight.Medium,color=foreground,
+                                        modifier=Modifier.align(Alignment.BottomStart).padding(18.dp))
+                                }else{
+                                    Row(Modifier.align(Alignment.TopStart).fillMaxWidth().height(exposed).padding(horizontal=WalletGrid.M),
+                                        verticalAlignment=Alignment.CenterVertically){
+                                        val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
+                                        StoreLogo(model,card.name)
+                                        Spacer(Modifier.width(WalletGrid.M))
+                                        Text(card.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=foreground,
+                                            maxLines=2,overflow=TextOverflow.Ellipsis)
+                                        if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(18.dp))
+                                        Spacer(Modifier.width(WalletGrid.S))
+                                        Icon(if(card.type=="none")Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner,null,tint=foreground,modifier=Modifier.size(23.dp))
+                                    }
                                 }
                             }
                         }
