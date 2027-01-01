@@ -1,6 +1,7 @@
 package ru.merrcurys.seacard
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,8 +20,9 @@ class PortalCheckoutFlowTest {
         val image=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
         ui.setContent { SeaCardTheme {
             PortalCheckoutPanel(OfficialLoyalty.MAGNIT,read={
-                val now=System.currentTimeMillis()
-                PortalCheckoutData("55,5",VisibleQr(image,if(calls.getAndIncrement()==0)now-1 else now+60_000))
+                val now=SystemClock.elapsedRealtime()
+                val observed=if(calls.getAndIncrement()==0)now-PortalFreshness.QR_DISPLAY_WINDOW_MS-1 else now
+                PortalCheckoutData(PortalRead.Observed("55,5",now),PortalRead.Observed(VisibleQr(image,observed),observed))
             },onBack={},onOfficial={})
         } }
         ui.waitUntil(10_000){ui.onAllNodesWithText("55,5").fetchSemanticsNodes().isNotEmpty()}
@@ -38,7 +40,7 @@ class PortalCheckoutFlowTest {
     }
     @Test fun missingDataNeverRendersZeroOrDummyQr(){
         ui.setContent { SeaCardTheme {
-            PortalCheckoutPanel(OfficialLoyalty.X5,read={PortalCheckoutData(null,null)},onBack={},onOfficial={})
+            PortalCheckoutPanel(OfficialLoyalty.X5,read={PortalCheckoutData.missing(PortalReadFailure.NOT_VISIBLE)},onBack={},onOfficial={})
         } }
         ui.waitUntil(10_000){ui.onAllNodesWithText("Нет данных").fetchSemanticsNodes().isNotEmpty()}
         ui.onNodeWithText("Нет данных").assertIsDisplayed()

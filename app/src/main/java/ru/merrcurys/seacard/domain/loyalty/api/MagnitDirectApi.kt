@@ -23,6 +23,9 @@ class MagnitDirectApi private constructor(private val engine:LoyaltyRestEngine) 
     }
     companion object{
         internal fun withEngine(engine:LoyaltyRestEngine)=MagnitDirectApi(engine)
-        fun authorized(source:AuthorizedTokenSource)=MagnitDirectApi(LoyaltyRestEngine(source,MagnitApi.transport()))
+        fun authorized(source:AuthorizedTokenSource,grant:ApprovedApiGrant):MagnitDirectApi {
+            require(grant.provider==ru.merrcurys.seacard.domain.loyalty.LoyaltyProvider.MAGNIT&&grant.isConfigured())
+            return MagnitDirectApi(LoyaltyRestEngine(source,grant,MagnitApi.transport(grant)))
+        }
     }
 }

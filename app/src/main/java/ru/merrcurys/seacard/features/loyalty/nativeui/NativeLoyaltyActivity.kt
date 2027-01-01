@@ -5,6 +5,10 @@ import ru.merrcurys.seacard.core.design.wallet.*
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -35,6 +39,7 @@ import ru.merrcurys.seacard.core.design.SeaCardTheme
 import ru.merrcurys.seacard.core.design.wallet.WalletGrid
 import ru.merrcurys.seacard.domain.loyalty.*
 import ru.merrcurys.seacard.domain.loyalty.api.NativeAuthGateway
+import ru.merrcurys.seacard.domain.loyalty.api.ApprovedApiGrant
 import ru.merrcurys.seacard.features.quick.QuickBarcode
 
 /** REST adapters are installed only after approved auth and verified response schemas. */
@@ -42,8 +47,10 @@ object NativeLoyaltyRegistry {
     private val gateways=java.util.concurrent.ConcurrentHashMap<LoyaltyProvider,NativeAuthGateway>()
     private val connected=java.util.concurrent.ConcurrentHashMap<LoyaltyProvider,LoyaltyAdapter>()
     /** Invoked by an approved provider module only; no consumer tokens or browser imports. */
-    internal fun installApprovedGateway(provider:LoyaltyProvider,gateway:NativeAuthGateway){
+    internal fun installApprovedGateway(provider:LoyaltyProvider,gateway:NativeAuthGateway,grant:ApprovedApiGrant):Boolean{
+        if(!grant.isConfigured()||grant.provider!=provider)return false
         gateways[provider]=gateway
+        return true
     }
     fun adapter(provider:LoyaltyProvider):LoyaltyAdapter=connected[provider]?:UnconfiguredLoyaltyAdapter(provider)
     fun authGateway(provider:LoyaltyProvider):NativeAuthGateway?=gateways[provider]
@@ -57,6 +64,7 @@ object NativeLoyaltyRegistry {
 class NativeLoyaltyActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val provider=runCatching{LoyaltyProvider.valueOf(intent.getStringExtra(EXTRA_PROVIDER).orEmpty())}.getOrElse{finish();return}
         setContent{
             SeaCardTheme {
@@ -93,7 +101,13 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
         value=null
         value=runCatching{adapter.account()}.getOrElse{LoyaltyAccount(provider,LoyaltyConnection.UNAVAILABLE)}
     }
-    var requestCode by remember{mutableIntStateOf(0)}
+    var requestCode by remember(provider,adapter){mutableIntStateOf(0)}
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle,adapter){
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP)requestCode=0}
+        lifecycle.addObserver(observer)
+        onDispose{lifecycle.removeObserver(observer)}
+    }
     val code by produceState<CheckoutCode?>(null,provider,adapter,requestCode){
         value=null
         if(requestCode>0)value=runCatching{adapter.checkoutCode()}.getOrNull()
@@ -132,7 +146,7 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
                         },color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=16.sp,lineHeight=24.sp)
                         Spacer(Modifier.height(WalletGrid.L))
                         if(current.state!=LoyaltyConnection.NOT_CONFIGURED)
-                            Button(onClick={reload++}){Text("Повторить")}
+                            Button(onClick={requestCode=0;reload++}){Text("Повторить")}
                         Button(onClick={context.startActivity(ru.merrcurys.seacard.features.loyalty.OfficialPortalActivity.intent(context,official))},modifier=Modifier.fillMaxWidth().heightIn(min=WalletGrid.PrimaryAction)){Text("Открыть официальный кабинет")}
                         TextButton(onClick=onBack){Text("Вернуться к картам")}
                     }
@@ -142,7 +156,7 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
                             Text("Баллы",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(current.balanceLabel,fontWeight=FontWeight.Bold,fontSize=34.sp)
                         }
-                        TextButton(onClick={reload++}){Text("Обновить")}
+                        TextButton(onClick={requestCode=0;reload++}){Text("Обновить")}
                         if(LoyaltyCapability.CARD in current.capabilities){
                             Button(onClick={requestCode++},modifier=Modifier.fillMaxWidth().heightIn(min=WalletGrid.Touch)){
                                 Text("Показать карту")
@@ -247,7 +261,7 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
                         CategoryChange.UNAVAILABLE->"Не удалось подтвердить выбор"
                     }
                     picked=emptySet();categoryBusy=false
-                    if(result!=CategoryChange.RATE_LIMITED)reload++
+                    if(result!=CategoryChange.RATE_LIMITED){requestCode=0;reload++}
                 }
             }){Text("Подтвердить")}})
     }

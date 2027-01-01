@@ -42,7 +42,7 @@ class LoyaltyCheckoutHistoryTest {
             override suspend fun current()=AccessToken("fixture-only")
             override suspend fun refresh():AccessToken?=null
         }
-        val api=MagnitDirectApi.withEngine(LoyaltyRestEngine(source,WireTransport{req->
+        val api=MagnitDirectApi.withEngine(LoyaltyRestEngine(source,syntheticGrant(MagnitApi.balance,MagnitApi.checkout),WireTransport{req->
             calls.add(req.operation.name)
             val payload=when(req.operation.name){"balance"->"""{"totalPointBalance":0}""";"checkout"->"""{"identifier":"1234567890123","totp":"001234"}""";else->error("unexpected")}
             WireResponse(200,payload,"application/json")

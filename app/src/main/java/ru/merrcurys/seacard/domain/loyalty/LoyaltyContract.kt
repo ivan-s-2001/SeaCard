@@ -44,7 +44,9 @@ data class LoyaltyAccount(
     val linkedCards:List<LoyaltyCardSummary> = emptyList(),
     val operations:List<LoyaltyOperation> = emptyList(),
     val historyHasMore:Boolean = false
-)
+) {
+    override fun toString():String="LoyaltyAccount(provider=$provider,state=$state,capabilities=$capabilities)"
+}
 
 /**
  * Independent adapters implement only capabilities actually granted by their service.

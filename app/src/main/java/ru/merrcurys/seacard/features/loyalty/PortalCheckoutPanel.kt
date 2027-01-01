@@ -1,5 +1,6 @@
 package ru.merrcurys.seacard.features.loyalty
 
+import android.os.SystemClock
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -32,7 +33,23 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import ru.merrcurys.seacard.core.design.wallet.WalletTitle
 
-internal data class PortalCheckoutData(val balance:String?,val qr:VisibleQr?)
+internal enum class PortalCheckoutState { READY, PARTIAL, NO_DATA }
+internal class PortalCheckoutData(val balanceResult:PortalRead<String>,val qrResult:PortalRead<VisibleQr>) {
+    val balance get()=balanceResult.valueOrNull()
+    val qr get()=qrResult.valueOrNull()
+    val balanceObservedAt get()=(balanceResult as? PortalRead.Observed<String>)?.atElapsedMillis
+    val state get()=when{
+        balance!=null&&qr!=null->PortalCheckoutState.READY
+        balance!=null||qr!=null->PortalCheckoutState.PARTIAL
+        else->PortalCheckoutState.NO_DATA
+    }
+    override fun toString()="PortalCheckoutData(state=$state)"
+    companion object{
+        fun missing(reason:PortalReadFailure)=PortalCheckoutData(PortalRead.Missing(reason),PortalRead.Missing(reason))
+    }
+}
+private fun PortalRead<*>.reason():PortalReadFailure?=(this as? PortalRead.Missing)?.reason
+
 
 /** Only the two things needed at checkout. No card numbers or secondary account data. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,14 +58,16 @@ internal fun PortalCheckoutPanel(provider:OfficialLoyalty,read:suspend ()->Porta
     var generation by remember{mutableIntStateOf(0)}
     val data by key(generation){produceState<PortalCheckoutData?>(null){
         value=null
-        value=try{read()}catch(e:CancellationException){throw e}catch(_:Exception){PortalCheckoutData(null,null)}
+        value=try{read()}catch(e:CancellationException){throw e}catch(_:Exception){PortalCheckoutData.missing(PortalReadFailure.ERROR)}
     }}
-    val now by produceState(System.currentTimeMillis(),data){
-        value=System.currentTimeMillis()
-        val expiry=data?.qr?.expiresAtMillis
-        if(expiry!=null)while(value<expiry){delay(minOf(250L,(expiry-value).coerceAtLeast(1L)));value=System.currentTimeMillis()}
+    val now by produceState(SystemClock.elapsedRealtime(),data){
+        value=SystemClock.elapsedRealtime()
+        val expiry=listOfNotNull(data?.qr?.displayDeadlineElapsedMillis,
+            data?.balanceObservedAt?.plus(PortalFreshness.BALANCE_FRESH_WINDOW_MS)).maxOrNull()
+        if(expiry!=null)while(value<expiry){delay(minOf(250L,(expiry-value).coerceAtLeast(1L)));value=SystemClock.elapsedRealtime()}
     }
-    val visible=data?.qr?.takeIf{it.expiresAtMillis>now&&it.expiresAtMillis>System.currentTimeMillis()}
+    val visible=data?.qr?.takeIf{it.visibleAt(now)&&it.visibleAt(SystemClock.elapsedRealtime())}
+    val balanceFresh=data?.balanceObservedAt?.let{PortalFreshness.current(it,now,PortalFreshness.BALANCE_FRESH_WINDOW_MS)}==true
     Scaffold(
         contentWindowInsets=WindowInsets.safeDrawing,
         topBar={TopAppBar(title={WalletTitle(if(provider==OfficialLoyalty.X5)storefront.title else "Магнит")},
@@ -57,7 +76,7 @@ internal fun PortalCheckoutPanel(provider:OfficialLoyalty,read:suspend ()->Porta
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
             val d=data
-            OnlineCheckoutTicket(provider,storefront,d,visible)
+            OnlineCheckoutTicket(provider,storefront,d,visible,balanceFresh)
             if(d!=null){
                 if(provider==OfficialLoyalty.MAGNIT){
                     WalletPrimaryButton(onClick={if(onRefresh!=null)onRefresh() else generation++},modifier=Modifier.widthIn(max=420.dp).fillMaxWidth()){Text("Обновить QR и бонусы")}
@@ -72,7 +91,7 @@ internal fun PortalCheckoutPanel(provider:OfficialLoyalty,read:suspend ()->Porta
 
 /** Same plastic/perforated paper grammar as the local checkout ticket. */
 @Composable
-private fun OnlineCheckoutTicket(provider:OfficialLoyalty,storefront:X5Storefront,data:PortalCheckoutData?,visible:VisibleQr?){
+private fun OnlineCheckoutTicket(provider:OfficialLoyalty,storefront:X5Storefront,data:PortalCheckoutData?,visible:VisibleQr?,balanceFresh:Boolean){
     val context=LocalContext.current
     val title=if(provider==OfficialLoyalty.X5)storefront.title else "Магнит"
     val asset=if(provider==OfficialLoyalty.MAGNIT)"cards/magnit.webp" else if(storefront==X5Storefront.PEREKRESTOK)"cards/perekrestok.webp" else "cards/pyaterochka.webp"
@@ -97,12 +116,18 @@ private fun OnlineCheckoutTicket(provider:OfficialLoyalty,storefront:X5Storefron
                     CircularProgressIndicator(Modifier.size(28.dp))
                     Text("Получаем QR и бонусы",color=Color(0xFF17171B))
                 }else{
-                    Text("Бонусы",style=MaterialTheme.typography.titleMedium,color=Color(0xFF656671))
+                    Text(if(data.balance!=null&&!balanceFresh)"Последний баланс" else "Бонусы",style=MaterialTheme.typography.titleMedium,color=Color(0xFF656671))
                     Text(data.balance?:"Нет данных",fontSize=if(data.balance==null)22.sp else 36.sp,fontWeight=FontWeight.Bold,color=Color(0xFF17171B))
                     if(visible!=null){
                         Image(visible.bitmap.asImageBitmap(),"Код карты",Modifier.widthIn(max=270.dp).fillMaxWidth().aspectRatio(1f).padding(8.dp).background(Color.White),contentScale=ContentScale.Fit)
                     }else{
-                        Text(if(data.qr!=null)"Код больше не отображается. Обновите карту." else "Актуальный QR не получен.",style=MaterialTheme.typography.bodyLarge,color=Color(0xFF17171B))
+                        val codeMessage=if(data.qr!=null)"Код больше не отображается. Обновите карту." else when(data.qrResult.reason()){
+                            PortalReadFailure.TIMEOUT->"Карта не ответила вовремя."
+                            PortalReadFailure.PAGE_CHANGED,PortalReadFailure.WRONG_PAGE->"Откройте свежий QR в кабинете."
+                            PortalReadFailure.INVALID_DATA->"Формат кода не подтверждён."
+                            else->"Актуальный QR не получен."
+                        }
+                        Text(codeMessage,style=MaterialTheme.typography.bodyLarge,color=Color(0xFF17171B))
                     }
                 }
             }

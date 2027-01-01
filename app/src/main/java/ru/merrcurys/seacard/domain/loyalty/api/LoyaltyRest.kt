@@ -7,11 +7,37 @@ import java.security.MessageDigest
 import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import ru.merrcurys.seacard.domain.loyalty.LoyaltyProvider
 
 enum class HttpVerb { GET, POST }
 enum class ApiFailure { NOT_CONFIGURED, AUTH_REQUIRED, FORBIDDEN, RATE_LIMITED, REJECTED, NETWORK, INVALID_RESPONSE, CONSENT_REQUIRED }
 enum class ApiEvidence { PUBLIC_CLIENT_ROUTE, VERIFIED_PUBLIC_REQUEST, VERIFIED_RESPONSE_CONTRACT }
-data class ApiOperation(val name:String,val method:HttpVerb,val url:URI,val evidence:ApiEvidence)
+data class ApiOperation(val name:String,val method:HttpVerb,val url:URI,val evidence:ApiEvidence) {
+    override fun toString()="ApiOperation($name,$method,$evidence)"
+}
+
+/**
+ * Explicit grant for an independently registered client and verified operation
+ * contract. Public routes observed by REA or a bundle are evidence, not grants.
+ * None is configured in the shipped app until a provider confirms such access.
+ */
+class ApprovedApiGrant private constructor(
+    val provider:LoyaltyProvider?,
+    private val permitted:Set<OperationKey>
+) {
+    private data class OperationKey(val name:String,val method:HttpVerb,val uri:URI)
+    fun allows(operation:ApiOperation):Boolean=OperationKey(operation.name,operation.method,operation.url) in permitted
+    fun isConfigured():Boolean=permitted.isNotEmpty()
+    companion object{
+        val NONE=ApprovedApiGrant(null,emptySet())
+        /** An approved provider module must supply verified exact contracts, never inferred routes. */
+        internal fun ofVerifiedContracts(provider:LoyaltyProvider,contracts:Collection<ApiOperation>):ApprovedApiGrant {
+            require(contracts.isNotEmpty()&&contracts.all { it.evidence==ApiEvidence.VERIFIED_RESPONSE_CONTRACT &&
+                it.url.scheme=="https"&&it.url.host!=null&&it.url.userInfo==null&&it.url.port in listOf(-1,443)&&it.url.fragment==null })
+            return ApprovedApiGrant(provider,contracts.map{OperationKey(it.name,it.method,it.url)}.toSet())
+        }
+    }
+}
 
 sealed interface ApiResult {
     /** Raw payload stays in the adapter; default toString never exposes personal data. */
@@ -38,8 +64,9 @@ class WireResponse(val status:Int,val body:String,val contentType:String?,val re
 fun interface WireTransport { suspend fun exchange(request:WireRequest):WireResponse }
 
 /** Narrow transport: verified HTTPS endpoint, no redirects, no request/response logging. */
-class HttpsWireTransport(private val allowedHosts:Set<String>):WireTransport {
+class HttpsWireTransport(private val allowedHosts:Set<String>,private val grant:ApprovedApiGrant):WireTransport {
     override suspend fun exchange(request:WireRequest):WireResponse=withContext(Dispatchers.IO){
+        require(grant.allows(request.operation))
         val uri=request.operation.url
         require(uri.scheme=="https"&&uri.host in allowedHosts&&uri.userInfo==null&&(uri.port==-1||uri.port==443)&&uri.fragment==null)
         val c=uri.toURL().openConnection() as HttpsURLConnection
@@ -72,18 +99,21 @@ class HttpsWireTransport(private val allowedHosts:Set<String>):WireTransport {
 class MutationConsent private constructor(private val operation:String,private val hash:String) {
     private var used=false
     @Synchronized fun consume(op:ApiOperation,body:String):Boolean {
-        if(used||operation!=op.url.toString()||hash!=digest(body))return false
+        if(used||operation!=key(op)||hash!=digest(body))return false
         used=true;return true
     }
     companion object{
-        fun fromExplicitConfirmation(op:ApiOperation,body:String)=MutationConsent(op.url.toString(),digest(body))
+        fun fromExplicitConfirmation(op:ApiOperation,body:String)=MutationConsent(key(op),digest(body))
+        private fun key(op:ApiOperation)=op.method.name+" "+op.name+" "+op.url.toString()
         private fun digest(body:String)=MessageDigest.getInstance("SHA-256").digest(body.toByteArray(StandardCharsets.UTF_8)).joinToString(""){"%02x".format(it)}
     }
 }
 
-class LoyaltyRestEngine(private val source:AuthorizedTokenSource,private val wire:WireTransport) {
+class LoyaltyRestEngine(private val source:AuthorizedTokenSource,private val grant:ApprovedApiGrant=ApprovedApiGrant.NONE,private val wire:WireTransport) {
     suspend fun execute(operation:ApiOperation,body:String?=null,consent:MutationConsent?=null):ApiResult {
-        // GET must not carry a body. POST requires a verified schema and exact consent.
+        // Refuse BEFORE token lookup or wire. A public client route alone never grants access.
+        if(!grant.allows(operation))return ApiResult.Failure(ApiFailure.NOT_CONFIGURED)
+        // GET must not carry a body. POST further requires a verified schema and exact consent.
         if(operation.method==HttpVerb.GET&&body!=null)return ApiResult.Failure(ApiFailure.REJECTED)
         if(operation.method==HttpVerb.POST) {
             if(operation.evidence==ApiEvidence.PUBLIC_CLIENT_ROUTE)return ApiResult.Failure(ApiFailure.NOT_CONFIGURED)
@@ -106,12 +136,19 @@ class LoyaltyRestEngine(private val source:AuthorizedTokenSource,private val wir
         when(value.status){
             401->ApiResult.Failure(ApiFailure.AUTH_REQUIRED,401)
             403->ApiResult.Failure(ApiFailure.FORBIDDEN,403)
-            429->ApiResult.Failure(ApiFailure.RATE_LIMITED,429,value.retryAfter?.toLongOrNull()?.coerceAtLeast(0))
-            in 200..299->if(value.status==204||value.contentType?.substringBefore(';')?.trim() in setOf("application/json","application/problem+json"))
-                ApiResult.Success(value.status,value.body) else ApiResult.Failure(ApiFailure.INVALID_RESPONSE,value.status)
+            429->ApiResult.Failure(ApiFailure.RATE_LIMITED,429,value.retryAfter?.trim()?.toLongOrNull()?.takeIf{it>=0}?.coerceAtMost(86_400L))
+            in 200..299->{
+                val media=value.contentType?.substringBefore(';')?.trim()?.lowercase(java.util.Locale.ROOT)
+                when{
+                    value.status==204&&op.method==HttpVerb.POST->ApiResult.Success(value.status,"")
+                    value.status==204||media!="application/json"||value.body.isBlank()->ApiResult.Failure(ApiFailure.INVALID_RESPONSE,value.status)
+                    else->ApiResult.Success(value.status,value.body)
+                }
+            }
             else->ApiResult.Failure(ApiFailure.REJECTED,value.status)
         }
     }catch(c:kotlinx.coroutines.CancellationException){throw c}
+    catch(_:IllegalArgumentException){ApiResult.Failure(ApiFailure.INVALID_RESPONSE)}
     catch(_:Exception){ApiResult.Failure(ApiFailure.NETWORK)}
 }
 
@@ -151,5 +188,5 @@ object MagnitApi {
         require(Regex("[A-Za-z0-9_-]{1,128}").matches(id))
         return URLEncoder.encode(id,StandardCharsets.UTF_8.name())
     }
-    fun transport()=HttpsWireTransport(setOf("my.magnit.ru"))
+    fun transport(grant:ApprovedApiGrant)=HttpsWireTransport(setOf("my.magnit.ru"),grant)
 }

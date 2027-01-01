@@ -22,7 +22,7 @@ class MagnitCategoryApiTest{
             override suspend fun refresh():AccessToken?=null
         }
         val seen=mutableListOf<WireRequest>()
-        val api=MagnitCategoryApi(LoyaltyRestEngine(source){r->
+        val api=MagnitCategoryApi(LoyaltyRestEngine(source,syntheticGrant(MagnitApi.categories,MagnitApi.chooseCategories)){r->
             seen.add(r);if(r.operation.method==HttpVerb.GET)WireResponse(200,fixture,"application/json")else WireResponse(200,"{}","application/json")
         })
         val s=api.fetch(1000L).second!!

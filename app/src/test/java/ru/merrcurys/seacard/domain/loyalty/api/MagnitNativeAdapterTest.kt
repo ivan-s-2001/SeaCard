@@ -37,7 +37,7 @@ class MagnitNativeAdapterTest {
             }
             WireResponse(200,body,"application/json")
         }
-        val api=MagnitDirectApi.withEngine(LoyaltyRestEngine(source(),wire))
+        val api=MagnitDirectApi.withEngine(LoyaltyRestEngine(source(),syntheticGrant(MagnitApi.balance,MagnitApi.categories,MagnitApi.coupons,MagnitApi.offers,MagnitApi.chooseCategories),wire))
         val adapter=MagnitNativeAdapter(api,grants,true){now}
         val account=adapter.account()
         assertEquals(LoyaltyConnection.CONNECTED,account.state)
@@ -52,14 +52,14 @@ class MagnitNativeAdapterTest {
     }
     @Test fun authenticationStopsSubsequentRequests()=runBlocking{
         var calls=0
-        val api=MagnitDirectApi.withEngine(LoyaltyRestEngine(source(),WireTransport{calls++;WireResponse(401,"","application/json")}))
+        val api=MagnitDirectApi.withEngine(LoyaltyRestEngine(source(),syntheticGrant(MagnitApi.balance,MagnitApi.categories,MagnitApi.coupons,MagnitApi.offers),WireTransport{calls++;WireResponse(401,"","application/json")}))
         val adapter=MagnitNativeAdapter(api,grants,true){now}
         assertEquals(LoyaltyConnection.EXPIRED,adapter.account().state)
         assertEquals(1,calls)
         assertEquals(CategoryChange.REFRESH,adapter.chooseConfirmedCategories(listOf("11")))
     }
     @Test fun noGrantedScopeNoRequest()=runBlocking{
-        val api=MagnitDirectApi.withEngine(LoyaltyRestEngine(source(),WireTransport{error("must not call")}))
+        val api=MagnitDirectApi.withEngine(LoyaltyRestEngine(source(),ApprovedApiGrant.NONE,WireTransport{error("must not call")}))
         val adapter=MagnitNativeAdapter(api,emptySet()){now}
         assertEquals(LoyaltyConnection.NOT_CONFIGURED,adapter.account().state)
         assertEquals(CategoryChange.UNAVAILABLE,adapter.chooseConfirmedCategories(listOf("11")))

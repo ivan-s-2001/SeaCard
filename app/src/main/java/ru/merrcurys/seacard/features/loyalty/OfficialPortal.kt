@@ -8,21 +8,21 @@ enum class PortalSection(val label:String) { CARD("Карта"), ACCOUNT("Каб
 
 object OfficialPortal {
     fun firstEntry(provider:OfficialLoyalty)=when(provider){
-        OfficialLoyalty.X5 -> "https://x5club.ru/"
-        OfficialLoyalty.MAGNIT -> "https://my.magnit.ru/"
+        OfficialLoyalty.X5 -> "https://x5club.ru/lk/home"
+        OfficialLoyalty.MAGNIT -> "https://my.magnit.ru/today?src=pwa"
     }
     fun sections(provider:OfficialLoyalty)=listOf(PortalSection.CARD,PortalSection.ACCOUNT)
     fun entry(provider:OfficialLoyalty,section:PortalSection):String = when(provider) {
         OfficialLoyalty.X5 -> when(section) {
             PortalSection.CARD -> provider.url
-            PortalSection.ACCOUNT -> "https://x5club.ru/lk"
+            PortalSection.ACCOUNT -> "https://x5club.ru/lk/home"
             PortalSection.CATEGORIES -> "https://x5club.ru/lk/loyalty"
             PortalSection.HISTORY -> "https://x5club.ru/lk/history"
             PortalSection.COUPONS,PortalSection.OFFERS -> "https://x5club.ru/lk/partners"
         }
         OfficialLoyalty.MAGNIT -> when(section){
             PortalSection.CARD -> provider.url
-            PortalSection.ACCOUNT -> "https://my.magnit.ru/"
+            PortalSection.ACCOUNT -> "https://my.magnit.ru/today?src=pwa"
             PortalSection.CATEGORIES -> "https://my.magnit.ru/profile/favorite-categories?edit=true"
             PortalSection.HISTORY -> "https://my.magnit.ru/profile/mplus"
             PortalSection.COUPONS -> "https://my.magnit.ru/profile/coupons"

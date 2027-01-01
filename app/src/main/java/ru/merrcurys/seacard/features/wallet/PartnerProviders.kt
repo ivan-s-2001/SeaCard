@@ -17,7 +17,7 @@ enum class PartnerProviders(
 ) {
     X5("Пятёрочка","X5 ID","pyaterochka.webp",
         "https://id.x5.ru/auth/realms/ssox5id","https://x5id.ru/partners",
-        "https://x5club.ru/lk/cards","https://x5club.ru/lk"),
+        "https://x5club.ru/lk/cards","https://x5club.ru/lk/home"),
     MAGNIT("Магнит","Магнит ID","magnit.webp",null,"https://id.magnit.ru/",
         "https://my.magnit.ru/qr","https://my.magnit.ru/today");
 
