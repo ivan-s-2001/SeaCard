@@ -1,5 +1,7 @@
 package ru.merrcurys.seacard.features.loyalty.nativeui
 
+import ru.merrcurys.seacard.core.design.wallet.*
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -45,7 +47,7 @@ fun NativeAuthPanel(gateway:NativeAuthGateway,onConnected:(LoyaltyAdapter)->Unit
             Text("Войти в аккаунт",fontSize=24.sp,fontWeight=FontWeight.SemiBold)
             OutlinedTextField(phone,{phone=it.take(20)},label={Text("Номер телефона")},singleLine=true,
                 enabled=!busy,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),modifier=Modifier.fillMaxWidth())
-            Button(onClick={request()},enabled=!busy&&NativePhoneAuth.normalize(phone)!=null,modifier=Modifier.fillMaxWidth().heightIn(min=WalletGrid.Touch)){
+            Button(onClick={request()},enabled=!busy&&NativePhoneAuth.normalize(phone)!=null,modifier=Modifier.fillMaxWidth().heightIn(min=WalletGrid.PrimaryAction)){
                 Text("Получить SMS-код")
             }
         }else{
@@ -66,7 +68,7 @@ fun NativeAuthPanel(gateway:NativeAuthGateway,onConnected:(LoyaltyAdapter)->Unit
                     catch(_:Exception){error=AuthError.NETWORK}
                     finally{busy=false}
                 }
-            },enabled=!busy&&code.length in 4..8&&pending.available(now),modifier=Modifier.fillMaxWidth().heightIn(min=WalletGrid.Touch)){Text("Подтвердить")}
+            },enabled=!busy&&code.length in 4..8&&pending.available(now),modifier=Modifier.fillMaxWidth().heightIn(min=WalletGrid.PrimaryAction)){Text("Подтвердить")}
             TextButton(onClick={request()},enabled=!busy&&now>=pending.resendAtMillis){
                 Text(if(now>=pending.resendAtMillis)"Отправить ещё раз" else "Повтор через ${((pending.resendAtMillis-now+999)/1000).coerceAtLeast(0)} с")
             }

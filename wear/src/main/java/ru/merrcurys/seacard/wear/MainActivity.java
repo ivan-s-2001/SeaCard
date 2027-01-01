@@ -6,6 +6,9 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.WindowManager;
@@ -19,6 +22,7 @@ import java.util.concurrent.Executors;
 
 /** Offline checkout: list of selected cards, then unscaled high contrast code. */
 public class MainActivity extends Activity implements SharedPreferences.OnSharedPreferenceChangeListener {
+    private static final int BG=0xFF11171B, PANEL=0xFF20292E, INK=0xFFF4F7F6, MUTED=0xFFB4C0C4;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private WatchCard shown;
     private long revision=0;
@@ -62,20 +66,22 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         shown=null;generation++;restoreScreen();
         WatchPayload snapshot=WatchStore.read(this);
         revision=snapshot==null?0:snapshot.version;
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(Color.rgb(17,21,26));
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
         LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
         int safe=getResources().getConfiguration().isScreenRound()?dp(24):dp(10);
         list.setPadding(safe,dp(22),safe,dp(24));list.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView title=label("Карты",22,Color.WHITE);title.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView title=label("Карты",22,INK);title.setTypeface(Typeface.DEFAULT_BOLD);
         list.addView(title,new LinearLayout.LayoutParams(-1,dp(42)));
         if(snapshot==null||snapshot.cards.isEmpty()) {
-            TextView empty=label("Выберите карты в «Море карт» на телефоне",15,Color.WHITE);
+            TextView empty=label("Выберите карты в «Море карт» на телефоне",15,MUTED);
             empty.setPadding(dp(6),dp(10),dp(6),dp(10));list.addView(empty,new LinearLayout.LayoutParams(-1,-2));
         }else for(WatchCard c:snapshot.cards) {
-            Button button=new Button(this);button.setAllCaps(false);button.setText(c.name);button.setTextSize(15);
+            Button button=new Button(this);button.setAllCaps(false);button.setText(c.name);button.setTextSize(15);button.setTextColor(INK);button.setMinHeight(dp(52));
+            GradientDrawable tile=new GradientDrawable();tile.setColor(PANEL);tile.setCornerRadius(dp(14));
+            button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x2291E0C8),tile,null));
             button.setMaxLines(2);button.setEllipsize(TextUtils.TruncateAt.END);
             button.setOnClickListener(v->showCard(c));
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(58));p.topMargin=dp(4);list.addView(button,p);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(6);list.addView(button,p);
         }
         scroll.addView(list);setContentView(scroll);
     }

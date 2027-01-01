@@ -1,5 +1,7 @@
 package ru.merrcurys.seacard.features.main
 
+import ru.merrcurys.seacard.core.design.wallet.*
+
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -670,7 +672,7 @@ fun MainScreen(
                                 )
                             }
                         } else {
-                            Text("Карты", color = colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+                            WalletTitle("Управление картами")
                         }
                     },
                     navigationIcon = {
@@ -745,40 +747,11 @@ fun MainScreen(
             },
             floatingActionButton = {
                 if (!selectionMode && cardsFromDbReady) {
-                    val addFabShape = RoundedCornerShape(28.dp)
-                    Surface(
-                        onClick = {
-                            onAddCard(if (foldersEnabled) selectedTab.folderIdOrNull() else null)
-                        },
-                        modifier = Modifier
-                            .semantics { contentDescription = "Добавить карту" }
-                            .height(52.dp)
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), addFabShape),
-                        shape = addFabShape,
-                        color = Color(0xE61C1C20),
-                        contentColor = Color.White,
-                        tonalElevation = 2.dp,
-                        shadowElevation = 10.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                Icons.Filled.Add,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp)
-                            )
-                            Text(
-                                text = "Добавить карту",
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp,
-                                letterSpacing = 0.25.sp
-                            )
-                        }
+                    WalletPrimaryButton(onClick={onAddCard(if(foldersEnabled)selectedTab.folderIdOrNull() else null)},
+                        modifier=Modifier.semantics { contentDescription = "Добавить карту" }){
+                        Icon(Icons.Filled.Add,null,Modifier.size(24.dp))
+                        Spacer(Modifier.width(WalletGrid.S))
+                        Text("Добавить карту")
                     }
                 }
             },
@@ -1335,9 +1308,9 @@ internal fun SortTypeSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF141414),
+        containerColor = Panel,
         contentColor = Color.White,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.3f)) },
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)
     ) {

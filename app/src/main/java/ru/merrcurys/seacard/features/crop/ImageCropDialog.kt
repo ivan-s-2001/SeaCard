@@ -1,5 +1,7 @@
 package ru.merrcurys.seacard.features.crop
 
+import ru.merrcurys.seacard.core.design.wallet.*
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -118,7 +120,7 @@ fun ImageCropDialog(
         var rotationDegrees by remember { mutableFloatStateOf(0f) }
 
         val colorScheme = MaterialTheme.colorScheme
-        val isDark = colorScheme.background == Color(0xFF111111) || colorScheme.background == Color(0xFF232323)
+        val isDark = colorScheme.background == Bg || colorScheme.background == Panel
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text("Кадрирование обложки", color = colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold) },

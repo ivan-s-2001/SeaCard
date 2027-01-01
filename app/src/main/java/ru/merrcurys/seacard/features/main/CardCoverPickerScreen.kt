@@ -1,6 +1,9 @@
 package ru.merrcurys.seacard.features.main
 
-import android.graphics.BitmapFactory
+import ru.merrcurys.seacard.core.design.wallet.*
+
+import coil.compose.AsyncImage
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -117,12 +120,7 @@ fun CardCoverPickerScreen(
             topBar = {
                 TopAppBar(
                     title = {
-                        Text(
-                            "Выберите карту",
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp
-                        )
+                        WalletTitle("Выберите магазин")
                     },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -155,16 +153,8 @@ fun CardCoverPickerScreen(
                         .padding(top = innerPadding.calculateTopPadding()),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        label = { Text("Поиск по названию") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 0.dp)
-                            .padding(bottom = 12.dp),
-                        singleLine = true
-                    )
+                    WalletSearchField(searchQuery,{searchQuery=it},"Найти магазин",
+                        Modifier.padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S))
                     if (filteredCovers.isEmpty()) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -172,21 +162,21 @@ fun CardCoverPickerScreen(
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .padding(bottom = innerPadding.calculateBottomPadding())
-                                .offset(y = (-48).dp),
+                                ,
                             verticalArrangement = Arrangement.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Wallet,
+                                imageVector = Icons.Filled.SearchOff,
                                 contentDescription = "Нет карт",
                                 tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.18f),
                                 modifier = Modifier.size(72.dp)
                             )
                             Spacer(modifier = Modifier.height(20.dp))
                             Text(
-                                text = "Карта не нашлась, попробуйте добавить вручную",
+                                text = "Магазин не найден",
                                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 lineHeight = 30.sp,
                                 modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
                                 textAlign = TextAlign.Center
@@ -195,11 +185,11 @@ fun CardCoverPickerScreen(
                     } else {
                         LazyVerticalGrid(
                             state = gridState,
-                            columns = GridCells.Fixed(2),
+                            columns = GridCells.Adaptive(minSize=136.dp),
                             contentPadding = PaddingValues(
-                                start = 8.dp,
-                                top = 8.dp,
-                                end = 8.dp,
+                                start = WalletGrid.Edge,
+                                top = WalletGrid.S,
+                                end = WalletGrid.Edge,
                                 bottom = innerPadding.calculateBottomPadding() + 84.dp
                             ),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -209,114 +199,31 @@ fun CardCoverPickerScreen(
                         ) {
                             items(filteredCovers, key = { it }) { coverName ->
                                 val assetPath = "cards/$coverName"
-                                val imageBitmap: ImageBitmap? = try {
-                                    val input = assetManager.open(assetPath)
-                                    val bmp = BitmapFactory.decodeStream(input)
-                                    input.close()
-                                    bmp?.asImageBitmap()
-                                } catch (e: Exception) { null }
                                 val displayName = coverNameMap[coverName] ?: coverName.substringBeforeLast('.')
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        // Устанавливаем соотношение сторон 1.574
-                                        .aspectRatio(1.574f)
-                                        .fillMaxWidth()
-                                        .clickable { onCoverSelected(assetPath) },
-                                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
-                                ) {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (imageBitmap != null) {
-                                            Image(
-                                                bitmap = imageBitmap,
-                                                contentDescription = displayName,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        } else {
-                                            Text("Ошибка", color = Color.Red)
+                                Surface(onClick={onCoverSelected(assetPath)},shape=WalletShapes.large,color=Panel) {
+                                    Column(Modifier.fillMaxWidth().padding(WalletGrid.S),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)) {
+                                        var loaded by remember(assetPath){mutableStateOf(false)}
+                                        Box(Modifier.fillMaxWidth().aspectRatio(1.574f)
+                                            .background(Border,WalletShapes.small),contentAlignment=Alignment.Center) {
+                                            if(!loaded)Text(displayName.take(1),style=MaterialTheme.typography.titleLarge,color=Muted)
+                                            AsyncImage(model="file:///android_asset/"+assetPath,contentDescription=null,
+                                                modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit,
+                                                onSuccess={loaded=true})
                                         }
-                                        // Градиентная подложка и текст
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .fillMaxWidth()
-                                                .height(38.dp)
-                                                .background(
-                                                    Brush.verticalGradient(
-                                                        colors = listOf(Color.Transparent, Color(0xCC000000)),
-                                                        startY = 0f,
-                                                        endY = 100f
-                                                    ),
-                                                    shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
-                                                )
-                                        ) {
-                                            Text(
-                                                text = displayName,
-                                                color = Color.White,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 16.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier
-                                                    .align(Alignment.Center)
-                                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                                textAlign = TextAlign.Center,
-                                                style = TextStyle(
-                                                    shadow = Shadow(
-                                                        color = Color.Black.copy(alpha = 0.7f),
-                                                        offset = Offset(0f, 1.5f),
-                                                        blurRadius = 3f
-                                                    )
-                                                )
-                                            )
-                                        }
+                                        Text(displayName,style=MaterialTheme.typography.titleMedium,
+                                            maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=4.dp,vertical=4.dp))
                                     }
                                 }
                             }
                         }
                     }
                 }
-                val addManualShape = RoundedCornerShape(28.dp)
-                Surface(
-                    onClick = { onCoverSelected(null) },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = innerPadding.calculateBottomPadding() + 16.dp)
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .border(1.dp, Color.White.copy(alpha = 0.14f), addManualShape),
-                    shape = addManualShape,
-                    color = Color(0xF21C1C20),
-                    contentColor = Color.White,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(26.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            "Добавить вручную",
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                            letterSpacing = 0.25.sp
-                        )
+                Surface(color=Bg,modifier=Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                    WalletPrimaryButton(onClick={onCoverSelected(null)},modifier=Modifier
+                        .padding(horizontal=WalletGrid.Edge)
+                        .padding(bottom=innerPadding.calculateBottomPadding()+WalletGrid.S,top=WalletGrid.S)
+                        .fillMaxWidth()){
+                        Icon(Icons.Filled.Add,null);Spacer(Modifier.width(WalletGrid.S));Text("Добавить вручную")
                     }
                 }
             }

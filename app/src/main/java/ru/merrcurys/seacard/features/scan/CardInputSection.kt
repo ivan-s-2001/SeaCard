@@ -1,5 +1,7 @@
 package ru.merrcurys.seacard.features.scan
 
+import ru.merrcurys.seacard.core.design.wallet.*
+
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -573,12 +575,7 @@ fun CardInputSection(
                     isEditMode -> {
                         TopAppBar(
                             title = {
-                                Text(
-                                    "Изменить карту",
-                                    color = colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Start
-                                )
+                                WalletTitle("Изменить карту")
                             },
                             navigationIcon = {
                                 IconButton(onClick = onBack) {
@@ -591,12 +588,7 @@ fun CardInputSection(
                     showTopBar -> {
                         TopAppBar(
                             title = {
-                                Text(
-                                    "Добавить карту",
-                                    color = colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Start
-                                )
+                                WalletTitle("Добавить карту")
                             },
                             navigationIcon = {
                                 IconButton(onClick = onBack) {
@@ -610,17 +602,16 @@ fun CardInputSection(
                 }
             },
             bottomBar = {
-                Button(
+                WalletPrimaryButton(
                     onClick = onSaveCard,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                         .navigationBarsPadding()
                         .imePadding(),
-                    colors = ButtonDefaults.buttonColors(containerColor = colorScheme.primary),
                     enabled = canSave
                 ) {
-                    Text("Сохранить карту", color = colorScheme.onPrimary)
+                    Text("Сохранить карту")
                 }
             }
         ) { innerPadding ->

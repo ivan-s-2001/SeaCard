@@ -1,5 +1,7 @@
 package ru.merrcurys.seacard.features.detail
 
+import ru.merrcurys.seacard.core.design.wallet.*
+
 import android.graphics.Bitmap
 import ru.merrcurys.seacard.features.crop.ImageCropDialog
 import ru.merrcurys.seacard.features.scan.CardInputSection
@@ -199,7 +201,7 @@ class CardDetailActivity : ComponentActivity() {
                     backgroundColor
                 )
                 // Вычисляем контрастный цвет для текста на основе базового цвета градиента
-                val contrastTextColor = getContrastTextColor(baseColor)
+                val contrastTextColor = MaterialTheme.colorScheme.onSurface
 
                 if (card == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -504,13 +506,7 @@ fun CardDetailScreen(
             if (!showEditDialog) {
                 TopAppBar(
                     title = {
-                        Text(
-                            text = cardName,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = topBarTextColor,
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
+                        WalletTitle(cardName)
                     },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -706,10 +702,10 @@ fun CardDetailScreen(
                                 .fillMaxWidth()
                                 .padding(top = 16.dp, bottom = 8.dp)
                                 .height(cardHeight)
-                                .shadow(18.dp, RoundedCornerShape(28.dp)),
+                                .shadow(18.dp, WalletShapes.extraLarge),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             elevation = CardDefaults.cardElevation(defaultElevation = 18.dp),
-                            shape = RoundedCornerShape(28.dp),
+                            shape = WalletShapes.extraLarge,
                             border = BorderStroke(1.dp, Color.LightGray.copy(alpha = 0.25f))
                         ) {
                             Box(
@@ -733,10 +729,10 @@ fun CardDetailScreen(
                                 .fillMaxWidth()
                                 .padding(top = 16.dp, bottom = 8.dp)
                                 .height(300.dp)
-                                .shadow(18.dp, RoundedCornerShape(28.dp)),
+                                .shadow(18.dp, WalletShapes.extraLarge),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             elevation = CardDefaults.cardElevation(defaultElevation = 18.dp),
-                            shape = RoundedCornerShape(28.dp),
+                            shape = WalletShapes.extraLarge,
                             border = BorderStroke(1.dp, Color.LightGray.copy(alpha = 0.25f))
                         ) {
                             Box(

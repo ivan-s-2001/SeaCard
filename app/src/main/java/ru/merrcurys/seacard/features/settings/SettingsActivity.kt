@@ -1,5 +1,7 @@
 package ru.merrcurys.seacard.features.settings
 
+import ru.merrcurys.seacard.core.design.wallet.*
+
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -271,9 +273,9 @@ fun SettingsScreen(
     var showWidgetColumnsDialog by remember { mutableStateOf(false) }
     var showGradientDialog by remember { mutableStateOf(false) }
     val appVersion = BuildConfig.VERSION_NAME
-    val sectionCardColor = Color(0xFF141414)
-    val sectionShape = RoundedCornerShape(26.dp)
-    val sectionBorderColor = Color.White.copy(alpha = 0.06f)
+    val sectionCardColor = Panel
+    val sectionShape = WalletShapes.large
+    val sectionBorderColor = Border
     val listItemColors = ListItemDefaults.colors(containerColor = Color.Transparent)
 
     val listState = rememberLazyListState()
@@ -283,7 +285,7 @@ fun SettingsScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text("Настройки", fontWeight = FontWeight.SemiBold) },
+                title = { WalletTitle("Настройки") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
@@ -330,8 +332,8 @@ fun SettingsScreen(
                         ListItem(
                             supportingContent = {
                                 Text(
-                                    text = "Меняет фон приложения",
-                                    fontSize = 12.sp,
+                                    text = "Меняет оттенок фона",
+                                    fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
                             },
@@ -366,13 +368,13 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .noRippleClickable { showGradientDialog = true }
-                        ) { Text("Градиентный цвет") }
+                        ) { Text("Цвет оформления") }
                         HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
                         ListItem(
                             supportingContent = {
                                 Text(
                                     text = "Колонок: ${gridColumns.coerceIn(1, 4)}",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
                             },
@@ -400,7 +402,7 @@ fun SettingsScreen(
                             supportingContent = {
                                 Text(
                                     text = "Группировать карты по вкладкам",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
                             },
@@ -428,7 +430,7 @@ fun SettingsScreen(
                             supportingContent = {
                                 Text(
                                     text = "Колонок: ${widgetColumns.coerceIn(1, 4)}",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
                             },
@@ -483,7 +485,7 @@ fun SettingsScreen(
                                     } else {
                                         "NFC недоступен на этом устройстве"
                                     },
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
                             },
@@ -514,7 +516,7 @@ fun SettingsScreen(
                             supportingContent = {
                                 Text(
                                     text = "Экран не гаснет, пока открыта карта",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
                             },
@@ -542,7 +544,7 @@ fun SettingsScreen(
                             supportingContent = {
                                 Text(
                                     text = "Ставит яркость на максимум при открытии карты — нужно некоторым сканерам",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
                             },
@@ -593,7 +595,7 @@ fun SettingsScreen(
                             supportingContent = {
                                 Text(
                                     text = "Сохранить все карточки в архив",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
                             },
@@ -615,7 +617,7 @@ fun SettingsScreen(
                             supportingContent = {
                                 Text(
                                     text = "Восстановить все карточки из архива",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
                             },
@@ -660,7 +662,7 @@ fun SettingsScreen(
                             supportingContent = {
                                 Text(
                                     text = "Telegram-бот поддержки",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
                             },
@@ -685,7 +687,7 @@ fun SettingsScreen(
                             supportingContent = {
                                 Text(
                                     text = "Telegram-канал разработчика",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
                             },
@@ -733,12 +735,12 @@ fun SettingsScreen(
                             supportingContent = {
                                 Text(
                                     text = "Действие нельзя отменить",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
                             },
                             colors = listItemColors,
-                            leadingContent = { Icon(Icons.Default.WarningAmber, contentDescription = null, tint = Color(0xFFF44336)) },
+                            leadingContent = { Icon(Icons.Default.WarningAmber, contentDescription = null, tint = Color(0xFFFFB4AB)) },
                             trailingContent = {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -822,7 +824,7 @@ fun SettingsScreen(
                         onBack()
                     }
                 ) {
-                    Text("Удалить", color = Color(0xFFF44336))
+                    Text("Удалить", color = Color(0xFFFFB4AB))
                 }
             },
             dismissButton = {
@@ -842,7 +844,7 @@ fun SettingsScreen(
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
         )
         val sheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.65f
-        val aboutSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        val aboutSheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
         ModalBottomSheet(
             onDismissRequest = { showAboutSheet = false },
@@ -961,13 +963,13 @@ fun SettingsScreen(
     if (showGradientDialog) {
         AlertDialog(
             onDismissRequest = { showGradientDialog = false },
-            title = { Text("Градиентный цвет") },
+            title = { Text("Цвет оформления") },
             text = {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     GradientColorOption.entries.forEach { option ->
                         val selected = gradientColor == option.color
@@ -978,7 +980,7 @@ fun SettingsScreen(
                                 .border(
                                     width = if (selected) 3.dp else 1.dp,
                                     color = if (selected) colorScheme.primary else Color.White.copy(alpha = 0.18f),
-                                    shape = CircleShape
+                                    shape = WalletShapes.small
                                 )
                                 .noRippleClickable {
                                     onGradientColorChange(option.color)
@@ -1062,9 +1064,9 @@ private fun AboutBottomSheetContent(
             }
         }
         Spacer(modifier = Modifier.height(20.dp))
-        val sectionCardColor = Color(0xFF141414)
-        val sectionShape = RoundedCornerShape(26.dp)
-        val sectionBorderColor = Color.White.copy(alpha = 0.06f)
+        val sectionCardColor = Panel
+        val sectionShape = WalletShapes.large
+        val sectionBorderColor = Border
         Surface(
             shape = sectionShape,
             color = sectionCardColor,
@@ -1091,7 +1093,7 @@ private fun AboutBottomSheetContent(
                     text = "Политика конфиденциальности",
                     modifier = Modifier.weight(1f),
                     color = colorScheme.onSurface,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1129,7 +1131,7 @@ private fun AboutBottomSheetContent(
                     text = "Исходный код проекта",
                     modifier = Modifier.weight(1f),
                     color = colorScheme.onSurface,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1171,11 +1173,7 @@ private fun AboutMetaLine(
 }
 
 fun Modifier.noRippleClickable(onClick: () -> Unit): Modifier = composed {
-    this.clickable(
-        indication = null,
-        interactionSource = remember { MutableInteractionSource() },
-        onClick = onClick
-    )
+    this.clickable(onClick = onClick)
 }
 
 @Preview(showBackground = true)

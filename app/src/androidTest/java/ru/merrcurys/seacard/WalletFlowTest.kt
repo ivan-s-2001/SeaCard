@@ -89,4 +89,31 @@ class WalletFlowTest {
             ui.onNodeWithText("X5 ID").assertDoesNotExist()
         } finally { if(id in QuickFavorites.ids(c))QuickFavorites.toggle(c,id);runBlocking { dao.deleteById(id) } }
     }
+    @Test fun overlappingCardsRemainIndividuallyClickable(){
+        val c=ui.activity
+        val dao=DatabaseProvider.get(c).cardDao()
+        val names=listOf("Карта магазина А","Карта магазина Б","Карта магазина В")
+        val ids=runBlocking { names.mapIndexed{index,name->
+            dao.insert(CardEntity(name=name,code="1234567890128",type="ean13",addTime=System.currentTimeMillis()+index,usageCount=0,
+                color=listOf(Color.RED,Color.GREEN,Color.BLUE)[index],
+                frontCoverPath="cards/"+listOf("pyaterochka.webp","magnit.webp","x5.webp")[index],backCoverPath=null,note=null))
+        }}
+        try {
+            ui.waitUntil(20_000){ names.all{ui.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty()} }
+            names.forEach{name->ui.onNodeWithText(name).assertIsDisplayed()}
+            ui.waitUntil(10_000){names.all{ui.onAllNodesWithTag("cover-ready-"+it,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
+            capture(c,"deck")
+            for(name in names){
+                ui.onNodeWithText(name).performClick()
+                val end=System.currentTimeMillis()+15_000
+                while(true){
+                    try{onView(withContentDescription("Код карты "+name)).check(matches(isDisplayed()));break}
+                    catch(e:Throwable){if(System.currentTimeMillis()>=end)throw e;Thread.sleep(150)}
+                }
+                androidx.test.espresso.Espresso.pressBack()
+                ui.waitUntil(15_000){ui.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()}
+            }
+        }finally{runBlocking{ids.forEach{dao.deleteById(it)}}}
+    }
+
 }

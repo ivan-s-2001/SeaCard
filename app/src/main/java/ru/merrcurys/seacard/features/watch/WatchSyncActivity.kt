@@ -3,6 +3,11 @@ package ru.merrcurys.seacard.features.watch
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import ru.merrcurys.seacard.core.design.wallet.WalletPalette
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.*
@@ -54,33 +59,33 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
         sentRevision=prefs.getLong("revision",0L)
         val root=ScrollView(this).apply { isFillViewport=true }
         body=LinearLayout(this).apply {
-            orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(12),dp(20),dp(20))
-            setBackgroundColor(Color.rgb(17,21,26))
+            orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(24))
+            setBackgroundColor(WalletPalette.BG)
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, wi->
             val i=wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(i.left,i.top,i.right,i.bottom); wi
         }
-        body.addView(Button(this).apply { text="←  Кошелёк";setOnClickListener{finish()} })
-        body.addView(label("Карты на часах",26f))
+        body.addView(walletButton("←  Кошелёк").apply {setOnClickListener{finish()} })
+        body.addView(label("Карты на часах",28f).apply{typeface=Typeface.DEFAULT_BOLD;setTextColor(WalletPalette.INK)})
         body.addView(label("Выберите только постоянные коды. Одноразовые QR, платёжные данные и официальные онлайн-карты не переносите.",15f))
         list=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         body.addView(list)
         confirm=CheckBox(this).apply {
-            text="Выбранные коды постоянные";setTextColor(Color.WHITE)
+            text="Выбранные коды постоянные";setTextColor(WalletPalette.INK);minHeight=dp(48);buttonTintList=ColorStateList.valueOf(WalletPalette.ACCENT)
             setOnCheckedChangeListener{_,_->updateButtons()}
         }
         body.addView(confirm)
-        sync=Button(this).apply { text="Передать на Wear OS";isEnabled=false;setOnClickListener { push(false) } }
-        export=Button(this).apply { text="Экспорт в Catima";isEnabled=false;setOnClickListener {
+        sync=walletButton("Передать на Wear OS",true).apply {isEnabled=false;setOnClickListener { push(false) } }
+        export=walletButton("Экспорт в Catima").apply {isEnabled=false;setOnClickListener {
             if(confirm.isChecked){pendingExport=selected();if(pendingExport.isNotEmpty()) createDocument.launch("SeaCard-static-cards.zip")}
         }}
-        clear=Button(this).apply { text="Очистить карты Wear OS";setOnClickListener {
+        clear=walletButton("Очистить карты Wear OS").apply {setOnClickListener {
             android.app.AlertDialog.Builder(this@WatchSyncActivity).setTitle("Удалить копии с часов?")
                 .setMessage("Карты на телефоне останутся. При подключении часы получат пустой список.")
                 .setNegativeButton("Отмена",null).setPositiveButton("Очистить"){_,_->push(true)}.show()
         }}
-        body.addView(sync);body.addView(export);body.addView(clear)
+        listOf(sync,export,clear).forEach{btn->body.addView(btn,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})}
         status=label("Карты сохраняются на часах для использования без телефона. Передача Wear OS использует Google Play Services.",15f)
         body.addView(status)
         root.addView(body);setContentView(root)
@@ -92,7 +97,7 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
                     val mapped=runCatching { WatchCard(card.id,card.name.take(100),card.code,card.type) }.getOrNull()
                     if(mapped!=null) {
                         val check=CheckBox(this@WatchSyncActivity).apply {
-                            text=card.name;setTextColor(Color.WHITE);isChecked=card.id.toString() in saved
+                            text=card.name;setTextColor(WalletPalette.INK);minHeight=dp(48);buttonTintList=ColorStateList.valueOf(WalletPalette.ACCENT);isChecked=card.id.toString() in saved
                             setOnCheckedChangeListener{_,_->updateButtons()}
                         }
                         choices+=mapped to check;list.addView(check)
@@ -170,8 +175,17 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
         }
     }
     private fun label(text:String,sp:Float)=TextView(this).apply {
-        this.text=text; textSize=sp;setTextColor(Color.WHITE);gravity=Gravity.START
+        this.text=text; textSize=sp;setTextColor(WalletPalette.MUTED);gravity=Gravity.START
         setPadding(0,dp(8),0,dp(8))
+    }
+    private fun walletButton(caption:String,primary:Boolean=false)=Button(this).apply{
+        text=caption;isAllCaps=false;textSize=14f;minHeight=dp(if(primary)56 else 48)
+        setPadding(dp(12),dp(10),dp(12),dp(10))
+        setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),intArrayOf(WalletPalette.MUTED,if(primary)WalletPalette.ACCENT_INK else WalletPalette.INK)))
+        val normal=GradientDrawable().apply{setColor(if(primary)WalletPalette.ACCENT else WalletPalette.PANEL);cornerRadius=dp(14).toFloat()}
+        val disabled=GradientDrawable().apply{setColor(WalletPalette.BORDER);cornerRadius=dp(14).toFloat()}
+        val states=android.graphics.drawable.StateListDrawable().apply{addState(intArrayOf(-android.R.attr.state_enabled),disabled);addState(intArrayOf(),normal)}
+        background=RippleDrawable(ColorStateList.valueOf(0x2291E0C8),states,null)
     }
     private fun dp(value:Int)=(value*resources.displayMetrics.density+0.5f).toInt()
 }

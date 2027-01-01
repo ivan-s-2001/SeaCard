@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -85,7 +87,7 @@ fun WalletHome(
     BackHandler(enabled=query.isNotEmpty()||adding||choosingAccount||menu) {
         when { choosingAccount->choosingAccount=false; adding->adding=false;menu->menu=false;else->query="" }
     }
-    MaterialTheme(colorScheme=WalletColorScheme,typography=ru.merrcurys.seacard.core.design.Typography) {
+    MaterialTheme(colorScheme=WalletColorScheme,typography=ru.merrcurys.seacard.core.design.Typography,shapes=WalletShapes) {
         Box(Modifier.fillMaxSize().background(Bg),contentAlignment=Alignment.TopCenter) {
         Scaffold(
             modifier=Modifier.widthIn(max=WalletGrid.MaxContent).fillMaxSize(),
@@ -93,7 +95,7 @@ fun WalletHome(
             contentWindowInsets=WindowInsets.safeDrawing,
             topBar={
                 TopAppBar(
-                    title={ Text("Мои карты",style=MaterialTheme.typography.headlineMedium) },
+                    title={ WalletTitle("Мои карты",large=true) },
                     actions={
                         Box {
                             IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,"Инструменты")}
@@ -115,8 +117,7 @@ fun WalletHome(
             },
             bottomBar={
                 Surface(color=Bg,modifier=Modifier.navigationBarsPadding()) {
-                    Button(onClick={adding=true},modifier=Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S).heightIn(min=WalletGrid.PrimaryAction),
-                        shape=RoundedCornerShape(WalletGrid.Radius)) {
+                    WalletPrimaryButton(onClick={adding=true},modifier=Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S)) {
                         Icon(Icons.Default.Add,null,Modifier.size(24.dp));Spacer(Modifier.width(10.dp));Text("Добавить карту",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
                     }
                 }
@@ -128,35 +129,27 @@ fun WalletHome(
                 verticalArrangement=Arrangement.spacedBy(WalletGrid.XS)
             ) {
                 item(key="search") {
-                    TextField(
-                        value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),
-                        singleLine=true,shape=RoundedCornerShape(WalletGrid.Radius),
-                        placeholder={Text("Найти карту",color=Muted)},
-                        leadingIcon={Icon(Icons.Default.Search,null,tint=Muted)},
-                        trailingIcon={if(query.isNotEmpty())IconButton(onClick={query=""}){Icon(Icons.Default.Close,"Очистить поиск")}},
-                        keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
-                        colors=TextFieldDefaults.colors(
-                            focusedContainerColor=Panel,unfocusedContainerColor=Panel,
-                            focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent
-                        )
-                    )
+                    WalletSearchField(query,{query=it},"Найти карту")
                 }
                 if(quick.isNotEmpty()) {
                     item(key="favorite-heading"){Section("Избранное",quick.size,walletMotion())}
                     if(compactRows || query.isNotBlank()) {
                         items(quick,key={"fav-"+it.id}){card->WalletCardRow(card,true,walletMotion()){onCard(card)}}
                     } else {
-                        items(quick.chunked(2),key={row->"fav-row-"+row.first().id}){row->
-                            Row(walletMotion().fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(WalletGrid.M)) {
-                                row.forEach { card->FavoriteTile(card,Modifier.weight(1f)){onCard(card)} }
-                                if(row.size==1)Spacer(Modifier.weight(1f))
-                            }
+                        items(quick.chunked(8),key={deck->"fav-deck-"+deck.first().id}){deck->
+                            WalletDeck(deck,true,walletMotion(),onCard)
                         }
                     }
                 }
                 if(others.isNotEmpty()) {
                     item(key="all-heading"){Section(if(quick.isEmpty())"Все карты" else "Остальные карты",others.size,walletMotion())}
-                    items(others,key={"card-"+it.id}){card->WalletCardRow(card,false,walletMotion()){onCard(card)}}
+                    if(compactRows || query.isNotBlank()){
+                        items(others,key={"card-"+it.id}){card->WalletCardRow(card,false,walletMotion()){onCard(card)}}
+                    } else {
+                        items(others.chunked(8),key={deck->"all-deck-"+deck.first().id}){deck->
+                            WalletDeck(deck,false,walletMotion(),onCard)
+                        }
+                    }
                 }
                 if(!ready) item(key="loading") {
                     Row(Modifier.fillMaxWidth().padding(vertical=WalletGrid.L),verticalAlignment=Alignment.CenterVertically) {
@@ -272,18 +265,37 @@ fun WalletHome(
     }
 }
 
-/** Saved card is the only promoted object; the brand comes from its original cover. */
-@Composable private fun FavoriteTile(card:Card,modifier:Modifier=Modifier,onClick:()->Unit) {
-    Surface(onClick=onClick,modifier=modifier,shape=RoundedCornerShape(WalletGrid.CardRadius),
-        color=Panel,border=BorderStroke(1.dp,Border)) {
-        Column(Modifier.fillMaxWidth().heightIn(min=112.dp).padding(WalletGrid.M),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
-                StoreLogo(model,card.name)
-                Spacer(Modifier.weight(1f))
-                Icon(Icons.Default.Star,"Избранная карта",tint=Accent,modifier=Modifier.size(18.dp))
+
+/** A real overlapping wallet stack: 72dp of each 120dp card remains exposed.
+ * Limit each lazy block to eight cards so even very large wallets stay virtualized.
+ * The visible header always holds the merchant, logo and scan affordance.
+ */
+@Composable private fun WalletDeck(cards:List<Card>,star:Boolean,modifier:Modifier=Modifier,onCard:(Card)->Unit) {
+    Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy((-48).dp)) {
+        cards.forEachIndexed { index,card->
+            key(card.id){
+                val tone=lerp(Panel,Color(card.color).copy(alpha=1f),0.27f)
+                Surface(onClick={onCard(card)},modifier=Modifier.fillMaxWidth().height(120.dp).zIndex(index.toFloat()),
+                    shape=WalletShapes.large,color=tone,border=BorderStroke(1.dp,lerp(tone,Ink,0.12f)),
+                    shadowElevation=2.dp) {
+                    Column(Modifier.fillMaxSize().padding(horizontal=WalletGrid.M,vertical=WalletGrid.M)){
+                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+                            val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
+                            StoreLogo(model,card.name)
+                            Spacer(Modifier.width(WalletGrid.M))
+                            Text(card.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=Ink,
+                                maxLines=2,overflow=TextOverflow.Ellipsis)
+                            if(star)Icon(Icons.Default.Star,"Избранная карта",tint=Accent,modifier=Modifier.size(18.dp))
+                            Spacer(Modifier.width(WalletGrid.S))
+                            Icon(if(card.type=="none")Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner,
+                                null,tint=Ink,modifier=Modifier.size(23.dp))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        // A subtle edge gives the uncovered final card physical depth without artificial labels.
+                        HorizontalDivider(color=Ink.copy(alpha=0.10f))
+                    }
+                }
             }
-            Text(card.name,style=MaterialTheme.typography.titleMedium,color=Ink,maxLines=2,overflow=TextOverflow.Ellipsis)
         }
     }
 }

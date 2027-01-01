@@ -1,5 +1,7 @@
 package ru.merrcurys.seacard.features.loyalty.nativeui
 
+import ru.merrcurys.seacard.core.design.wallet.*
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -81,7 +83,7 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
     val valid=code?.takeIf{it.usableAt(now)}
     Scaffold(
         containerColor=MaterialTheme.colorScheme.background,
-        topBar={TopAppBar(title={Text(title,fontSize=24.sp,fontWeight=FontWeight.SemiBold)},
+        topBar={TopAppBar(title={WalletTitle(title)},
             navigationIcon={IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Назад")}},
             colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background))},
         contentWindowInsets=WindowInsets.safeDrawing

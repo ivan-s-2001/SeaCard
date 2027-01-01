@@ -1,5 +1,7 @@
 package ru.merrcurys.seacard.features.folders
 
+import ru.merrcurys.seacard.core.design.wallet.*
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -81,7 +83,7 @@ fun FolderPickerRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.06f))
+            .background(Border)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -141,9 +143,9 @@ fun FolderPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF141414),
+        containerColor = Panel,
         contentColor = Color.White,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.3f)) }
     ) {
         Column(
@@ -177,7 +179,7 @@ fun FolderPickerSheet(
             Text(
                 text = "Можно выбрать несколько вкладок",
                 fontSize = 13.sp,
-                color = Color.White.copy(alpha = 0.6f),
+                color = Muted,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -187,7 +189,7 @@ fun FolderPickerSheet(
                         Text(
                             text = "Пока нет вкладок — создайте первую",
                             fontSize = 14.sp,
-                            color = Color.White.copy(alpha = 0.6f),
+                            color = Muted,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                         )
                     }
@@ -270,14 +272,14 @@ private fun FolderOptionRow(
             onCheckedChange = null,
             colors = CheckboxDefaults.colors(
                 checkedColor = colorScheme.primary,
-                uncheckedColor = Color.White.copy(alpha = 0.5f),
+                uncheckedColor = Muted,
                 checkmarkColor = colorScheme.onPrimary
             )
         )
         Icon(
             imageVector = Icons.Filled.Folder,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.75f),
+            tint = Muted,
             modifier = Modifier.size(22.dp)
         )
         Text(
@@ -442,9 +444,9 @@ fun FolderOrderSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF141414),
+        containerColor = Panel,
         contentColor = Color.White,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.3f)) }
     ) {
         Column(
@@ -464,7 +466,7 @@ fun FolderOrderSheet(
             Text(
                 text = "Зажмите вкладку и перетащите вверх или вниз",
                 fontSize = 13.sp,
-                color = Color.White.copy(alpha = 0.6f),
+                color = Muted,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -474,7 +476,7 @@ fun FolderOrderSheet(
                         Text(
                             text = "Вкладок пока нет",
                             fontSize = 14.sp,
-                            color = Color.White.copy(alpha = 0.6f),
+                            color = Muted,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                         )
                     }
@@ -518,7 +520,7 @@ private fun FolderOrderRow(
             }
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(if (dragging) Color(0xFF1E1E22) else Color.Transparent)
+            .background(if (dragging) Panel else Color.Transparent)
             .pointerInput(Unit) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { currentOnDragStart() },
@@ -544,7 +546,7 @@ private fun FolderOrderRow(
         Icon(
             imageVector = Icons.Filled.DragHandle,
             contentDescription = "Перетащить",
-            tint = Color.White.copy(alpha = 0.5f)
+            tint = Muted
         )
     }
 }
@@ -568,9 +570,9 @@ fun FolderActionsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF141414),
+        containerColor = Panel,
         contentColor = Color.White,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.3f)) }
     ) {
         Column(
@@ -594,7 +596,7 @@ fun FolderActionsSheet(
                     Text(
                         text = "Карт: $cardCount",
                         fontSize = 13.sp,
-                        color = Color.White.copy(alpha = 0.6f)
+                        color = Muted
                     )
                 }
             }
@@ -607,7 +609,7 @@ fun FolderActionsSheet(
             FolderActionRow(
                 text = "Удалить вкладку",
                 icon = Icons.Filled.Delete,
-                tint = Color(0xFFFF6B6B),
+                tint = Color(0xFFFFB4AB),
                 onClick = onDelete
             )
         }
@@ -619,7 +621,7 @@ private fun FolderActionRow(
     text: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
-    tint: Color = Color.White.copy(alpha = 0.75f)
+    tint: Color = Muted
 ) {
     Row(
         modifier = Modifier
@@ -660,7 +662,7 @@ fun FolderDeleteConfirmDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("Удалить", color = Color(0xFFFF6B6B))
+                Text("Удалить", color = Color(0xFFFFB4AB))
             }
         },
         dismissButton = {

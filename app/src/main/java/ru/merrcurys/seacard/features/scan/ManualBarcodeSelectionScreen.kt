@@ -1,5 +1,8 @@
 package ru.merrcurys.seacard.features.scan
 
+import ru.merrcurys.seacard.core.design.wallet.*
+import androidx.activity.compose.BackHandler
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -45,6 +48,7 @@ fun ManualBarcodeSelectionScreen(
     onBack: () -> Unit,
     onBarcodeSelected: (code: String, type: String) -> Unit
 ) {
+    BackHandler(onBack=onBack)
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
     val gradientColor = GradientUtils.loadGradientColorPref(context)
@@ -85,11 +89,7 @@ fun ManualBarcodeSelectionScreen(
             topBar = {
                 TopAppBar(
                     title = {
-                        Text(
-                            "Выбор штрих-кода",
-                            color = colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold
-                        )
+                        WalletTitle("Номер карты")
                     },
                     navigationIcon = {
                         IconButton(onClick = onBack) {

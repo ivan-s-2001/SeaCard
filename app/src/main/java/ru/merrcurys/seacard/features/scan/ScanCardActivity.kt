@@ -1,5 +1,7 @@
 package ru.merrcurys.seacard.features.scan
 
+import ru.merrcurys.seacard.core.design.wallet.*
+
 import android.app.Application
 import android.Manifest
 import ru.merrcurys.seacard.features.crop.ImageCropDialog
@@ -390,7 +392,7 @@ private fun barcodeFormatToCodeType(format: Int): String = when (format) {
     else -> "code128"
 }
 
-private val sectionCardColor = Color(0xFF141414)
+private val sectionCardColor = Panel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -409,7 +411,7 @@ private fun AddCardOptionsSheet(
         sheetState = sheetState,
         containerColor = sectionCardColor,
         contentColor = Color.White,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.3f)) },
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)
     ) {
@@ -428,8 +430,8 @@ private fun AddCardOptionsContent(
     onManualInput: () -> Unit,
     onNoBarcode: () -> Unit
 ) {
-    val sheetTextColor = Color.White
-    val sheetMutedColor = Color.White.copy(alpha = 0.55f)
+    val sheetTextColor = Ink
+    val sheetMutedColor = Muted
 
     Column(
         modifier = Modifier
@@ -745,115 +747,23 @@ fun CameraSection(
                     }
                 }
             }
-            // Затемнение сверху
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(150.dp)
-                    .background(if (isDark) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.5f))
-            )
-            // Затемнение снизу
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(250.dp)
-                    .align(Alignment.BottomCenter)
-                    .background(if (isDark) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.5f))
-            )
-            // Область сканирования в центре
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(150.dp)
-                    .align(Alignment.TopCenter)
-                    .offset(y = 225.dp)
-                    .padding(horizontal = 60.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.05f))
-                        .border(2.dp, if (isDark) Color.White.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                ) {
-                    if (!scanSuccess) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .offset(y = 70.dp)
-                                .background(
-                                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            if (isDark) Color.White else Color.Black,
-                                            Color.Transparent
-                                        )
-                                    )
-                                )
-                        )
-                    }
-                    
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(32.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        repeat(20) { index ->
-                            Box(
-                                modifier = Modifier
-                                    .width(if (index % 2 == 0) 4.dp else 2.dp)
-                                    .height(80.dp)
-                                    .background(
-                                        if (index % 3 == 0) {
-                                            if (isDark) Color.White.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.3f)
-                                        } else {
-                                            if (isDark) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.1f)
-                                        }
-                                    )
-                            )
-                        }
-                    }
-                }
+            // The camera is live; a single guide stays centered on every screen size.
+            Box(Modifier.fillMaxWidth().height(100.dp).background(Color.Black.copy(alpha=0.36f)))
+            Box(Modifier.fillMaxWidth().height(176.dp).align(Alignment.BottomCenter).background(Color.Black.copy(alpha=0.64f)))
+            Box(Modifier.align(Alignment.Center).padding(horizontal=WalletGrid.L).fillMaxWidth()
+                .height(150.dp).border(2.dp,if(scanSuccess)Accent else Color.White.copy(alpha=0.85f),WalletShapes.large),
+                contentAlignment=Alignment.Center) {
+                if(!scanSuccess)Box(Modifier.fillMaxWidth(0.82f).height(2.dp).background(Accent.copy(alpha=0.8f)))
             }
-            // Текст инструкции в затемненной зоне
-            Text(
-                text = "Поднесите карту к камере,\nчтобы отсканировать код",
-                color = if (isDark) Color.White else Color.Black,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 76.dp, start = 32.dp, end = 32.dp)
-            )
-            // Кнопка альтернативного способа (варианты / галерея)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 20.dp)
-            ) {
-                Button(
-                    onClick = onOptionsClick,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDark) Color.Black.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.35f),
-                        contentColor = if (isDark) Color.White else Color.Black
-                    ),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
-                    modifier = Modifier
-                        .width(140.dp)
-                        .height(44.dp)
-                ) {
-                    Icon(
-                        imageVector = alternativeOptionsIcon,
-                        contentDescription = alternativeOptionsLabel,
-                        tint = if (isDark) Color.White else Color.Black,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(alternativeOptionsLabel, fontWeight = FontWeight.Medium)
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+                .padding(horizontal=WalletGrid.L,vertical=WalletGrid.M),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(WalletGrid.M)){
+                Text("Наведите камеру на код карты",color=Color.White,
+                    style=MaterialTheme.typography.bodyLarge,textAlign=TextAlign.Center)
+                WalletPrimaryButton(onClick=onOptionsClick,modifier=Modifier.fillMaxWidth()){
+                    Icon(alternativeOptionsIcon,null,Modifier.size(24.dp))
+                    Spacer(Modifier.width(WalletGrid.S))
+                    Text(alternativeOptionsLabel)
                 }
             }
         } else {
@@ -863,7 +773,11 @@ fun CameraSection(
                     .background(colorScheme.background),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Нет разрешения на камеру", color = colorScheme.onSurface)
+                Column(Modifier.fillMaxWidth().padding(WalletGrid.L),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(WalletGrid.M)){
+                    WalletTitle("Камера недоступна")
+                    Text("Можно добавить карту из изображения или вручную.",color=Muted,textAlign=TextAlign.Center)
+                    WalletPrimaryButton(onClick=onOptionsClick,modifier=Modifier.fillMaxWidth()){Text(alternativeOptionsLabel)}
+                }
             }
         }
     }
