@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.CreditCardOff
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import ru.merrcurys.seacard.core.design.applySeaCardSystemBarColors
 import ru.merrcurys.seacard.core.design.SeaCardTheme
 import ru.merrcurys.seacard.core.prefs.SettingsKeys
@@ -68,12 +71,10 @@ import android.os.Build
 import kotlin.time.Duration.Companion.milliseconds
 
 class ScanCardActivity : ComponentActivity() {
-    private lateinit var cameraExecutor: ExecutorService
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applySeaCardSystemBarColors()
-        cameraExecutor = Executors.newSingleThreadExecutor()
         val coverAsset = intent.getStringExtra("cover_asset")
         val initialFolderId = intent.getLongExtra(EXTRA_FOLDER_ID, -1L).takeIf { it >= 0L }
         val barcodePickOnly = intent.getBooleanExtra(EXTRA_BARCODE_PICK_ONLY, false)
@@ -111,6 +112,8 @@ class ScanCardActivity : ComponentActivity() {
             val scanSuccess by viewModel.scanSuccess.collectAsState()
             val codeTypeState by viewModel.codeTypeState.collectAsState()
             val frontCoverUri by viewModel.frontCoverUri.collectAsState()
+            val activeCoverAsset by viewModel.activeCoverAsset.collectAsState()
+            var saving by remember{mutableStateOf(false)}
             val backCoverUri by viewModel.backCoverUri.collectAsState()
             val showFrontCropDialog by viewModel.showFrontCropDialog.collectAsState()
             val showBackCropDialog by viewModel.showBackCropDialog.collectAsState()
@@ -140,7 +143,6 @@ class ScanCardActivity : ComponentActivity() {
                 }
             }
 
-            var pendingCoverPick by remember { mutableStateOf<String?>(null) }
             var showOptionsSheet by remember { mutableStateOf(false) }
             var showManualInputWarning by remember { mutableStateOf(false) }
             var showManualBarcodeSelection by remember { mutableStateOf(false) }
@@ -149,7 +151,8 @@ class ScanCardActivity : ComponentActivity() {
                 if (uri != null) {
                     try {
                         val image = InputImage.fromFilePath(context, uri)
-                        BarcodeScanning.getClient().process(image)
+                        val galleryScanner=BarcodeScanning.getClient()
+                        galleryScanner.process(image)
                             .addOnSuccessListener { barcodes ->
                                 for (barcode in barcodes) {
                                     val codeType = barcodeFormatToCodeType(barcode.format)
@@ -177,7 +180,7 @@ class ScanCardActivity : ComponentActivity() {
                                     "Ошибка сканирования: ${e.message}",
                                     android.widget.Toast.LENGTH_SHORT,
                                 ).show()
-                            }
+                            }.addOnCompleteListener{galleryScanner.close()}
                     } catch (e: Exception) {
                         android.widget.Toast.makeText(context, "Ошибка загрузки изображения", android.widget.Toast.LENGTH_SHORT).show()
                     }
@@ -187,22 +190,6 @@ class ScanCardActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) hasCameraPermission = true
                 else permissionLauncher.launch(Manifest.permission.CAMERA)
-            }
-            LaunchedEffect(hasCameraPermission, pendingCoverPick) {
-                if (!hasCameraPermission || pendingCoverPick == null) return@LaunchedEffect
-                when (pendingCoverPick) {
-                    "front" -> {
-                        val (intent, cameraUri) = createImagePickerChooserIntent(this@ScanCardActivity)
-                        pendingFrontCameraUri = cameraUri
-                        frontCoverPicker.launch(intent)
-                    }
-                    "back" -> {
-                        val (intent, cameraUri) = createImagePickerChooserIntent(this@ScanCardActivity)
-                        pendingBackCameraUri = cameraUri
-                        backCoverPicker.launch(intent)
-                    }
-                }
-                pendingCoverPick = null
             }
 
 
@@ -227,42 +214,28 @@ class ScanCardActivity : ComponentActivity() {
                             onCardCodeChange = { viewModel.setCardCode(it) },
                             onColorChange = { viewModel.setSelectedColor(it) },
                             onSaveCard = {
-                                coroutineScope.launch {
-                                    val type = codeTypeState.ifBlank { if (cardCode.isBlank()) "none" else "code128" }
-                                    val code = cardCode
-                                    val color = viewModel.selectedColor.value
-                                    if (viewModel.coverAsset != null) {
-                                        viewModel.saveCardWithCover(cardName, code, type, color, viewModel.coverAsset, null)
-                                    } else {
-                                        viewModel.saveCardWithCoverUris(cardName, code, type, color)
+                                if(!saving){
+                                    saving=true
+                                    coroutineScope.launch{
+                                        val type=codeTypeState.ifBlank{if(cardCode.isBlank())"none" else "code128"}
+                                        val ok=runCatching{viewModel.saveCardWithCoverUris(cardName,cardCode,type,selectedColor)}.getOrDefault(false)
+                                        saving=false
+                                        if(ok){setResult(RESULT_OK);finish()}else android.widget.Toast.makeText(context,"Не удалось сохранить карту. Проверьте обложку и повторите.",android.widget.Toast.LENGTH_LONG).show()
                                     }
-                                    setResult(RESULT_OK)
-                                    finish()
                                 }
                             },
-                            coverAsset = viewModel.coverAsset,
+                            coverAsset = activeCoverAsset,
+                            saving = saving,
                             onBack = { finish() },
                             frontCoverUri = frontCoverUri,
                             backCoverUri = backCoverUri,
                             onFrontCoverPick = {
-                                if (hasCameraPermission) {
-                                    val (intent, cameraUri) = createImagePickerChooserIntent(this@ScanCardActivity)
-                                    pendingFrontCameraUri = cameraUri
-                                    frontCoverPicker.launch(intent)
-                                } else {
-                                    pendingCoverPick = "front"
-                                    permissionLauncher.launch(Manifest.permission.CAMERA)
-                                }
+                                val (imageIntent,cameraUri)=createImagePickerChooserIntent(this@ScanCardActivity,hasCameraPermission)
+                                pendingFrontCameraUri=cameraUri;frontCoverPicker.launch(imageIntent)
                             },
                             onBackCoverPick = {
-                                if (hasCameraPermission) {
-                                    val (intent, cameraUri) = createImagePickerChooserIntent(this@ScanCardActivity)
-                                    pendingBackCameraUri = cameraUri
-                                    backCoverPicker.launch(intent)
-                                } else {
-                                    pendingCoverPick = "back"
-                                    permissionLauncher.launch(Manifest.permission.CAMERA)
-                                }
+                                val (imageIntent,cameraUri)=createImagePickerChooserIntent(this@ScanCardActivity,hasCameraPermission)
+                                pendingBackCameraUri=cameraUri;backCoverPicker.launch(imageIntent)
                             },
                             onFrontCoverRemove = { viewModel.setFrontCoverUri(null) },
                             onBackCoverRemove = { viewModel.setBackCoverUri(null) },
@@ -289,6 +262,8 @@ class ScanCardActivity : ComponentActivity() {
                                     viewModel.onScanResult(code, type)
                                 }
                             },
+                            onBack={finish()},
+                            onRequestPermission={permissionLauncher.launch(Manifest.permission.CAMERA)},
                             alternativeOptionsLabel = if (barcodePickOnly) "Галерея" else "Варианты",
                             alternativeOptionsIcon = if (barcodePickOnly) Icons.Filled.Photo else Icons.Filled.Tune,
                             onOptionsClick = {
@@ -352,11 +327,6 @@ class ScanCardActivity : ComponentActivity() {
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        cameraExecutor.shutdown()
-    }
-
     companion object {
         const val EXTRA_BARCODE_PICK_ONLY = "barcode_pick_only"
         const val EXTRA_FOLDER_ID = "folder_id"
@@ -392,7 +362,7 @@ private fun barcodeFormatToCodeType(format: Int): String = when (format) {
     else -> "code128"
 }
 
-private val sectionCardColor = Panel
+private val sectionCardColor get()=Panel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -410,9 +380,9 @@ private fun AddCardOptionsSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sectionCardColor,
-        contentColor = Color.White,
+        contentColor = Ink,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.3f)) },
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Muted.copy(alpha = 0.65f)) },
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)
     ) {
         BackHandler(onBack = onDismiss)
@@ -504,7 +474,7 @@ private fun OptionRow(
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp)),
+                .background(Bg, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(imageVector = icon, contentDescription = iconContentDescription, tint = tint, modifier = Modifier.size(22.dp))
@@ -519,266 +489,131 @@ private fun OptionRow(
         HorizontalDivider(
             modifier = Modifier.padding(horizontal = 16.dp),
             thickness = 1.dp,
-            color = Color.White.copy(alpha = 0.12f)
+            color = Border
         )
     }
 }
 
 @Composable
-private fun ManualInputWarningDialog(
-    onContinue: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Ручной ввод", color = Color.White) },
-        text = {
-            Text(
-                "В некоторых картах значение штрих-кода может отличаться от написанного на карте номера, " +
-                    "из-за чего введение номера вручную не всегда работает. " +
-                    "Настоятельно советуем вместо этого отсканировать штрих-код камерой.",
-                color = Color.White.copy(alpha = 0.9f)
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onContinue) {
-                Text("Продолжить", color = Color.White)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Отмена", color = Color.White.copy(alpha = 0.7f))
-            }
-        },
-        containerColor = sectionCardColor,
-        titleContentColor = Color.White,
-        textContentColor = Color.White
-    )
+private fun ManualInputWarningDialog(onContinue:()->Unit,onDismiss:()->Unit){
+    AlertDialog(onDismissRequest=onDismiss,title={Text("Ручной ввод")},
+        text={Text("Номер карты иногда отличается от значения штрих-кода. Сканирование надёжнее, но можно продолжить вручную.",color=Ink)},
+        confirmButton={TextButton(onClick=onContinue){Text("Продолжить")}},
+        dismissButton={TextButton(onClick=onDismiss){Text("Отмена")}},
+        containerColor=Panel,titleContentColor=Ink,textContentColor=Ink)
 }
 
 @Composable
 fun ScanCardScreen(
-    hasCameraPermission: Boolean,
-    scanned: Boolean,
-    scanSuccess: Boolean,
-    onScanResult: (String, String) -> Unit,
-    alternativeOptionsLabel: String = "Варианты",
-    alternativeOptionsIcon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Filled.Tune,
-    onOptionsClick: () -> Unit,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colorScheme.background)
-    ) {
-        CameraSection(
-            hasCameraPermission = hasCameraPermission,
-            scanSuccess = scanSuccess,
-            scanned = scanned,
-            onScanResult = onScanResult,
-            alternativeOptionsLabel = alternativeOptionsLabel,
-            alternativeOptionsIcon = alternativeOptionsIcon,
-            onOptionsClick = onOptionsClick,
-        )
+    hasCameraPermission:Boolean,scanned:Boolean,scanSuccess:Boolean,
+    onScanResult:(String,String)->Unit,onBack:()->Unit,onRequestPermission:()->Unit,
+    alternativeOptionsLabel:String="Варианты",
+    alternativeOptionsIcon:androidx.compose.ui.graphics.vector.ImageVector=Icons.Filled.Tune,
+    onOptionsClick:()->Unit
+){
+    val context=LocalContext.current
+    val activity=context as? ComponentActivity
+    DisposableEffect(activity,hasCameraPermission){
+        if(hasCameraPermission&&activity!=null){
+            val bars=WindowCompat.getInsetsController(activity.window,activity.window.decorView)
+            bars.isAppearanceLightStatusBars=false;bars.isAppearanceLightNavigationBars=false
+        }
+        onDispose{activity?.applySeaCardSystemBarColors()}
     }
+    CameraSection(hasCameraPermission,scanSuccess,scanned,onScanResult,onBack,onRequestPermission,alternativeOptionsLabel,alternativeOptionsIcon,onOptionsClick)
 }
 
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
 @Composable
 fun CameraSection(
-    hasCameraPermission: Boolean,
-    scanSuccess: Boolean,
-    scanned: Boolean,
-    onScanResult: (String, String) -> Unit,
-    alternativeOptionsLabel: String = "Варианты",
-    alternativeOptionsIcon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Filled.Tune,
-    onOptionsClick: () -> Unit,
-) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val colorScheme = MaterialTheme.colorScheme
-    val isDark = colorScheme.background == BlackBackground
-    
-    // Состояние для управления сканированием
-    var lastScanTime by remember { mutableLongStateOf(0L) }
-    val scanCooldown = 1000L // Задержка 1 секунда между сканированиями
-    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
-    var previewUseCase by remember { mutableStateOf<Preview?>(null) }
-    var imageAnalysisUseCase by remember { mutableStateOf<ImageAnalysis?>(null) }
-    
-    Box(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        if (hasCameraPermission) {
-            AndroidView(
-                factory = { ctx ->
-                    PreviewView(ctx).apply {
-                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-                update = { previewView ->
-                    val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
-                    cameraProviderFuture.addListener({
-                        val provider = cameraProviderFuture.get()
-                        cameraProvider = provider
-                        
-                        // Создаем use case для предпросмотра
-                        val preview = Preview.Builder().build()
-                        previewUseCase = preview
-                        
-                        // Улучшенный анализ изображений с высоким разрешением и троттлингом
-                        val resolutionSelector = ResolutionSelector.Builder()
-                            .setResolutionStrategy(
-                                ResolutionStrategy(
-                                    android.util.Size(1280, 720),
-                                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
-                                )
-                            )
-                            .build()
-                        val imageAnalysis = ImageAnalysis.Builder()
-                            .setResolutionSelector(resolutionSelector) // Высокое разрешение для лучшего распознавания
-                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                            .build()
-                        imageAnalysisUseCase = imageAnalysis
-                            
-                        imageAnalysis.setAnalyzer(
-                            Executors.newSingleThreadExecutor()
-                        ) { imageProxy ->
-                            // Если код уже отсканирован, прекращаем анализ
-                            if (scanned) {
-                                imageProxy.close()
-                                return@setAnalyzer
-                            }
-                            
-                            val currentTime = System.currentTimeMillis()
-                            
-                            // Троттлинг: пропускаем кадры, которые приходят слишком быстро после успешного сканирования
-                            if (currentTime - lastScanTime < scanCooldown) {
-                                imageProxy.close()
-                                return@setAnalyzer
-                            }
-                            
-                            val image = InputImage.fromMediaImage(
-                                imageProxy.image!!,
-                                imageProxy.imageInfo.rotationDegrees
-                            )
-                            val scanner = BarcodeScanning.getClient()
-                            scanner.process(image)
-                                .addOnSuccessListener { barcodes ->
-                                    for (barcode in barcodes) {
-                                        val codeType = barcodeFormatToCodeType(barcode.format)
-                                        
-                                        // Проверяем, является ли это поддерживаемым форматом штрихкода
-                                        if (barcode.format == Barcode.FORMAT_CODE_128 ||
-                                            barcode.format == Barcode.FORMAT_CODE_39 ||
-                                            barcode.format == Barcode.FORMAT_CODE_93 ||
-                                            barcode.format == Barcode.FORMAT_CODABAR ||
-                                            barcode.format == Barcode.FORMAT_EAN_13 ||
-                                            barcode.format == Barcode.FORMAT_EAN_8 ||
-                                            barcode.format == Barcode.FORMAT_ITF ||
-                                            barcode.format == Barcode.FORMAT_UPC_A ||
-                                            barcode.format == Barcode.FORMAT_UPC_E ||
-                                            barcode.format == Barcode.FORMAT_QR_CODE ||
-                                            barcode.format == Barcode.FORMAT_AZTEC ||
-                                            barcode.format == Barcode.FORMAT_DATA_MATRIX ||
-                                            barcode.format == Barcode.FORMAT_PDF417) {
-                                            
-                                            // Обновляем время последнего сканирования перед вызовом onScanResult
-                                            lastScanTime = System.currentTimeMillis()
-                                            onScanResult(barcode.rawValue ?: "", codeType)
-                                            break // Обрабатываем только первый найденный штрихкод
+    hasCameraPermission:Boolean,scanSuccess:Boolean,scanned:Boolean,
+    onScanResult:(String,String)->Unit,onBack:()->Unit,onRequestPermission:()->Unit,
+    alternativeOptionsLabel:String="Варианты",
+    alternativeOptionsIcon:androidx.compose.ui.graphics.vector.ImageVector=Icons.Filled.Tune,
+    onOptionsClick:()->Unit
+){
+    val context=LocalContext.current
+    val lifecycleOwner=LocalLifecycleOwner.current
+    val latestScan by rememberUpdatedState(onScanResult)
+    val latestScanned by rememberUpdatedState(scanned)
+    var cameraError by remember{mutableStateOf(false)}
+    var retry by remember{mutableIntStateOf(0)}
+    Box(Modifier.fillMaxSize().background(if(hasCameraPermission)Color.Black else Bg)){
+        if(hasCameraPermission){
+            val cameraView=remember(context){PreviewView(context).apply{implementationMode=PreviewView.ImplementationMode.COMPATIBLE}}
+            AndroidView(factory={cameraView},modifier=Modifier.fillMaxSize())
+            DisposableEffect(lifecycleOwner,cameraView,retry){
+                cameraError=false
+                val active=AtomicBoolean(true)
+                val delivered=AtomicBoolean(false)
+                val executor=Executors.newSingleThreadExecutor()
+                val scanner=BarcodeScanning.getClient()
+                val future=ProcessCameraProvider.getInstance(context)
+                var provider:ProcessCameraProvider?=null
+                var preview:Preview?=null
+                var analysis:ImageAnalysis?=null
+                future.addListener({
+                    if(active.get()){
+                        try{
+                            val p=future.get();provider=p
+                            val pr=Preview.Builder().build()
+                            val a=ImageAnalysis.Builder()
+                                .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(ResolutionStrategy(android.util.Size(1280,720),ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build())
+                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+                            preview=pr;analysis=a
+                            a.setAnalyzer(executor){proxy->
+                                val media=proxy.image
+                                if(!active.get()||delivered.get()||latestScanned||media==null){proxy.close();return@setAnalyzer}
+                                try{
+                                    scanner.process(InputImage.fromMediaImage(media,proxy.imageInfo.rotationDegrees))
+                                        .addOnSuccessListener{codes->
+                                            if(active.get()&&!latestScanned){
+                                                val first=codes.firstOrNull{!it.rawValue.isNullOrBlank()&&it.format!=Barcode.FORMAT_UNKNOWN}
+                                                if(first!=null&&delivered.compareAndSet(false,true))latestScan(first.rawValue!!,barcodeFormatToCodeType(first.format))
+                                            }
                                         }
-                                    }
-                                }
-                                .addOnFailureListener {
-                                    // Закрываем прокси изображения в случае ошибки
-                                    imageProxy.close()
-                                }
-                                .addOnCompleteListener {
-                                    // Всегда закрываем прокси изображения по завершении
-                                    imageProxy.close()
-                                }
-                        }
-                        
-                        try {
-                            provider.unbindAll()
-                            provider.bindToLifecycle(
-                                lifecycleOwner,
-                                CameraSelector.DEFAULT_BACK_CAMERA,
-                                preview,
-                                imageAnalysis
-                            )
-                            preview.setSurfaceProvider(previewView.surfaceProvider)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
-                    }, ContextCompat.getMainExecutor(context))
-                }
-            )
-            
-            // Останавливаем камеру при изменении состояния scanned
-            LaunchedEffect(scanned) {
-                if (scanned && cameraProvider != null) {
-                    try {
-                        previewUseCase?.let { preview ->
-                            imageAnalysisUseCase?.let { imageAnalysis ->
-                                cameraProvider?.unbind(preview, imageAnalysis)
+                                        .addOnCompleteListener{proxy.close()}
+                                }catch(_:Exception){proxy.close()}
                             }
-                        }
-                    } catch (e: Exception) {
-                        e.printStackTrace()
+                            p.bindToLifecycle(lifecycleOwner,CameraSelector.DEFAULT_BACK_CAMERA,pr,a)
+                            pr.setSurfaceProvider(cameraView.surfaceProvider)
+                        }catch(_:Exception){cameraError=true}
                     }
+                },ContextCompat.getMainExecutor(context))
+                onDispose{
+                    active.set(false)
+                    analysis?.clearAnalyzer()
+                    val uses=listOfNotNull<androidx.camera.core.UseCase>(preview,analysis).toTypedArray()
+                    if(uses.isNotEmpty())runCatching{provider?.unbind(*uses)}
+                    scanner.close();executor.shutdown()
                 }
             }
-            
-            // Останавливаем камеру при уничтожении компонента
-            DisposableEffect(Unit) {
-                onDispose {
-                    try {
-                        previewUseCase?.let { preview ->
-                            imageAnalysisUseCase?.let { imageAnalysis ->
-                                cameraProvider?.unbind(preview, imageAnalysis)
-                            }
-                        }
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-                }
-            }
-            // The camera is live; a single guide stays centered on every screen size.
             Box(Modifier.fillMaxWidth().height(100.dp).background(Color.Black.copy(alpha=0.36f)))
             Box(Modifier.fillMaxWidth().height(176.dp).align(Alignment.BottomCenter).background(Color.Black.copy(alpha=0.64f)))
-            Box(Modifier.align(Alignment.Center).padding(horizontal=WalletGrid.L).fillMaxWidth()
-                .height(150.dp).border(2.dp,if(scanSuccess)Accent else Color.White.copy(alpha=0.85f),WalletShapes.large),
-                contentAlignment=Alignment.Center) {
+            if(!cameraError)Box(Modifier.align(Alignment.Center).padding(horizontal=WalletGrid.L).fillMaxWidth()
+                .height(150.dp).border(2.dp,if(scanSuccess)Accent else Color.White.copy(alpha=0.85f),WalletShapes.large),contentAlignment=Alignment.Center){
                 if(!scanSuccess)Box(Modifier.fillMaxWidth(0.82f).height(2.dp).background(Accent.copy(alpha=0.8f)))
             }
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                .padding(horizontal=WalletGrid.L,vertical=WalletGrid.M),
-                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(WalletGrid.M)){
-                Text("Наведите камеру на код карты",color=Color.White,
-                    style=MaterialTheme.typography.bodyLarge,textAlign=TextAlign.Center)
-                WalletPrimaryButton(onClick=onOptionsClick,modifier=Modifier.fillMaxWidth()){
-                    Icon(alternativeOptionsIcon,null,Modifier.size(24.dp))
-                    Spacer(Modifier.width(WalletGrid.S))
-                    Text(alternativeOptionsLabel)
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.M),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(WalletGrid.S)){
+                Text(if(cameraError)"Камера не запустилась" else "Наведите камеру на код карты",color=Color.White,style=MaterialTheme.typography.bodyLarge,textAlign=TextAlign.Center)
+                if(cameraError)TextButton(onClick={retry++}){Text("Повторить",color=Color.White)}
+                Button(onClick=onOptionsClick,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=WalletShapes.large,
+                    colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Color(0xFF17171B))){
+                    Icon(alternativeOptionsIcon,null,Modifier.size(24.dp));Spacer(Modifier.width(WalletGrid.S));Text(alternativeOptionsLabel)
                 }
             }
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(colorScheme.background),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(Modifier.fillMaxWidth().padding(WalletGrid.L),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(WalletGrid.M)){
-                    WalletTitle("Камера недоступна")
-                    Text("Можно добавить карту из изображения или вручную.",color=Muted,textAlign=TextAlign.Center)
-                    WalletPrimaryButton(onClick=onOptionsClick,modifier=Modifier.fillMaxWidth()){Text(alternativeOptionsLabel)}
-                }
+        }else{
+            Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(WalletGrid.L),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(WalletGrid.M)){
+                WalletTitle("Камера недоступна")
+                Text("Можно добавить карту из изображения или вручную.",color=Muted,textAlign=TextAlign.Center)
+                WalletPrimaryButton(onClick=onOptionsClick,modifier=Modifier.fillMaxWidth()){Text(alternativeOptionsLabel)}
+                TextButton(onClick=onRequestPermission){Text("Разрешить камеру")}
             }
         }
+        Surface(modifier=Modifier.align(Alignment.TopStart).statusBarsPadding().padding(WalletGrid.Edge).size(48.dp),
+            color=if(hasCameraPermission)Color.Black.copy(alpha=0.55f) else Panel,shape=WalletShapes.large){
+            IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Назад",tint=if(hasCameraPermission)Color.White else Ink)}
+        }
     }
-} 
+}

@@ -1,247 +1,100 @@
 package ru.merrcurys.seacard.features.scan
 
-import ru.merrcurys.seacard.core.design.wallet.*
-import androidx.activity.compose.BackHandler
-
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import ru.merrcurys.seacard.core.barcode.MANUAL_BARCODE_PREVIEW_TYPES
-import ru.merrcurys.seacard.core.barcode.barcodePreviewCacheKey
 import ru.merrcurys.seacard.core.barcode.generateBarcodePreviewBitmap
-import ru.merrcurys.seacard.core.design.GradientBackground
-import ru.merrcurys.seacard.core.design.GradientUtils
-import kotlin.time.Duration.Companion.milliseconds
+import ru.merrcurys.seacard.core.barcode.validateBarcodeCode
+import ru.merrcurys.seacard.core.design.wallet.*
 
-private val PreviewCardHeight = 96.dp
-private const val INPUT_DEBOUNCE_MS = 350L
+/** A displayed and selectable preview is always bound to the exact input that created it. */
+internal data class ManualPreviewBatch(val number:String,val previews:Map<String,Bitmap>){
+    fun isCurrent(input:String)=number==input
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ManualBarcodeSelectionScreen(
-    onBack: () -> Unit,
-    onBarcodeSelected: (code: String, type: String) -> Unit
-) {
+fun ManualBarcodeSelectionScreen(onBack:()->Unit,onBarcodeSelected:(String,String)->Unit){
     BackHandler(onBack=onBack)
-    val context = LocalContext.current
-    val colorScheme = MaterialTheme.colorScheme
-    val gradientColor = GradientUtils.loadGradientColorPref(context)
-    var cardNumber by remember { mutableStateOf("") }
-    var debouncedNumber by remember { mutableStateOf("") }
-    var previewCache by remember { mutableStateOf<Map<String, Bitmap?>>(emptyMap()) }
-    var isGenerating by remember { mutableStateOf(false) }
-
-    LaunchedEffect(cardNumber) {
-        isGenerating = cardNumber.isNotBlank()
-        delay(INPUT_DEBOUNCE_MS.milliseconds)
-        debouncedNumber = cardNumber
-    }
-
-    LaunchedEffect(debouncedNumber) {
-        val code = debouncedNumber
-        if (code.isBlank()) {
-            previewCache = emptyMap()
-            isGenerating = false
-            return@LaunchedEffect
-        }
-        val generated = withContext(Dispatchers.Default) {
-            buildMap {
-                MANUAL_BARCODE_PREVIEW_TYPES.forEach { type ->
-                    val key = barcodePreviewCacheKey(type.key)
-                    put(key, generateBarcodePreviewBitmap(code, type.key))
+    var cardNumber by rememberSaveable{mutableStateOf("")}
+    val batch by produceState<ManualPreviewBatch?>(null,cardNumber){
+        value=null
+        val number=cardNumber
+        if(number.isBlank())return@produceState
+        delay(300)
+        val previews=withContext(Dispatchers.Default){
+            buildMap<String,Bitmap>{
+                MANUAL_BARCODE_PREVIEW_TYPES.forEach{type->
+                    if(validateBarcodeCode(number,type.key)==null)generateBarcodePreviewBitmap(number,type.key)?.let{put(type.key,it)}
                 }
             }
         }
-        previewCache = generated
-        isGenerating = false
+        value=ManualPreviewBatch(number,previews)
     }
-
-    GradientBackground(gradientColor = gradientColor) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            topBar = {
-                TopAppBar(
-                    title = {
-                        WalletTitle("Номер карты")
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Назад",
-                                tint = colorScheme.onSurface
-                            )
+    val current=batch?.takeIf{it.isCurrent(cardNumber)}
+    Scaffold(containerColor=Bg,contentWindowInsets=WindowInsets.safeDrawing,
+        topBar={TopAppBar(title={WalletTitle("Номер карты")},navigationIcon={
+            IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Назад")}
+        },colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg))}
+    ){insets->
+        LazyColumn(Modifier.fillMaxSize().padding(insets).imePadding().testTag("manual-code-list"),contentPadding=PaddingValues(WalletGrid.Edge),
+            verticalArrangement=Arrangement.spacedBy(WalletGrid.M)){
+            item{
+                WalletFormField(cardNumber,{cardNumber=it.take(4096)},"Номер карты",singleLine=true)
+                Spacer(Modifier.height(WalletGrid.S))
+                Text("Введите номер и выберите формат, который совпадает с кодом на карте.",color=Muted,style=MaterialTheme.typography.bodyMedium)
+            }
+            if(cardNumber.isBlank())item{
+                Column(Modifier.fillMaxWidth().padding(vertical=36.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Icon(Icons.Default.QrCode2,null,Modifier.size(48.dp),tint=Muted)
+                    Text("Сначала введите номер",style=MaterialTheme.typography.titleMedium)
+                    Text("Здесь появятся подходящие варианты кодов.",color=Muted,textAlign=TextAlign.Center)
+                }
+            }else if(current==null)item{
+                Row(Modifier.fillMaxWidth().padding(vertical=20.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp)
+                    Text("Проверяем форматы",color=Muted)
+                }
+            }else if(current.previews.isEmpty())item{
+                Text("Для этого номера не найден подходящий формат. Проверьте номер карты.",color=MaterialTheme.colorScheme.error)
+            }else{
+                items(MANUAL_BARCODE_PREVIEW_TYPES.filter{it.key in current.previews},key={it.key}){type->
+                    val bitmap=current.previews[type.key]?:return@items
+                    Surface(onClick={if(current.isCurrent(cardNumber))onBarcodeSelected(current.number,type.key)},shape=WalletShapes.large,color=Panel){
+                        Column(Modifier.fillMaxWidth().padding(WalletGrid.M),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)){
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                Text(type.label,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                                Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
+                            }
+                            Image(bitmap.asImageBitmap(),type.label+" — образец",Modifier.fillMaxWidth().height(if(type.key in setOf("qr","aztec","datamatrix"))108.dp else 82.dp).background(Color.White,WalletShapes.medium).padding(6.dp),contentScale=ContentScale.Fit,filterQuality=FilterQuality.None)
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                )
-            }
-        ) { innerPadding ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .consumeWindowInsets(innerPadding),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = innerPadding.calculateTopPadding() + 8.dp,
-                    end = 16.dp,
-                    bottom = innerPadding.calculateBottomPadding() + 24.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                item {
-                    OutlinedTextField(
-                        value = cardNumber,
-                        onValueChange = { cardNumber = it },
-                        label = { Text("Номер карты") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = colorScheme.onSurface,
-                            unfocusedTextColor = colorScheme.onSurface,
-                            focusedBorderColor = colorScheme.primary,
-                            unfocusedBorderColor = colorScheme.onSurface.copy(alpha = 0.5f),
-                            focusedLabelColor = colorScheme.primary,
-                            unfocusedLabelColor = colorScheme.onSurface.copy(alpha = 0.7f)
-                        )
-                    )
+                    }
                 }
-                item {
-                    Text(
-                        text = "Введите номер с карты и нажмите тот штрих-код, который выглядит так же, как на карте.",
-                        color = colorScheme.onSurface.copy(alpha = 0.75f),
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
-                    )
-                }
-
-                items(MANUAL_BARCODE_PREVIEW_TYPES, key = { it.key }) { typeOption ->
-                    BarcodePreviewRow(
-                        typeKey = typeOption.key,
-                        typeLabel = typeOption.label,
-                        previewCache = previewCache,
-                        isGenerating = isGenerating && cardNumber.isNotBlank(),
-                        onSelect = {
-                            onBarcodeSelected(cardNumber, typeOption.key)
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BarcodePreviewRow(
-    typeKey: String,
-    typeLabel: String,
-    previewCache: Map<String, Bitmap?>,
-    isGenerating: Boolean,
-    onSelect: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val bitmap = previewCache[barcodePreviewCacheKey(typeKey)]
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = typeLabel,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            color = colorScheme.onSurface,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center
-        )
-        BarcodePreviewCell(
-            modifier = Modifier.fillMaxWidth(),
-            typeKey = typeKey,
-            bitmap = bitmap,
-            isGenerating = isGenerating,
-            onClick = onSelect
-        )
-    }
-}
-
-@Composable
-private fun BarcodePreviewCell(
-    modifier: Modifier = Modifier,
-    typeKey: String,
-    bitmap: Bitmap?,
-    isGenerating: Boolean,
-    onClick: () -> Unit
-) {
-    val isActive = bitmap != null
-
-    Box(
-        modifier = modifier
-            .height(PreviewCardHeight)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White)
-            .then(if (isActive) Modifier.clickable(onClick = onClick) else Modifier),
-        contentAlignment = Alignment.Center
-    ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = typeKey,
-                contentScale = ContentScale.Fit,
-                filterQuality = FilterQuality.None,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(8.dp)
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Filled.QrCode2,
-                contentDescription = null,
-                tint = Color.LightGray,
-                modifier = Modifier
-                    .size(28.dp)
-                    .alpha(0.35f)
-            )
-            if (isGenerating) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(Color.White.copy(alpha = 0.45f))
-                )
-                CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
-                    strokeWidth = 2.dp,
-                    color = Color.Gray
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(Color.Gray.copy(alpha = 0.28f))
-                )
             }
         }
     }

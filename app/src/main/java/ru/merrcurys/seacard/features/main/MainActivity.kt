@@ -678,7 +678,7 @@ fun MainScreen(
                                 )
                             }
                         } else {
-                            WalletTitle("Управление картами")
+                            WalletTitle("Карты")
                         }
                     },
                     navigationIcon = {
@@ -751,13 +751,13 @@ fun MainScreen(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
             },
-            floatingActionButton = {
+            bottomBar = {
                 if (!selectionMode && cardsFromDbReady) {
-                    WalletPrimaryButton(onClick={onAddCard(if(foldersEnabled)selectedTab.folderIdOrNull() else null)},
-                        modifier=Modifier.semantics { contentDescription = "Добавить карту" }){
-                        Icon(Icons.Filled.Add,null,Modifier.size(24.dp))
-                        Spacer(Modifier.width(WalletGrid.S))
-                        Text("Добавить карту")
+                    Surface(color=Bg,modifier=Modifier.navigationBarsPadding()){
+                        WalletPrimaryButton(onClick={onAddCard(if(foldersEnabled)selectedTab.folderIdOrNull() else null)},
+                            modifier=Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S).semantics{contentDescription="Добавить карту"}){
+                            Icon(Icons.Filled.Add,null,Modifier.size(24.dp));Spacer(Modifier.width(WalletGrid.S));Text("Добавить карту")
+                        }
                     }
                 }
             },
@@ -765,7 +765,7 @@ fun MainScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding())
+                        .padding(top = innerPadding.calculateTopPadding(),bottom=innerPadding.calculateBottomPadding())
                         .consumeWindowInsets(innerPadding)
                 ) {
                     if (foldersEnabled) {
@@ -860,8 +860,7 @@ fun MainScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .padding(bottom = innerPadding.calculateBottomPadding())
-                                .offset(y = (-64).dp)
+
                                 .semantics { contentDescription = "Загружаем ваши карты из хранилища" }
                         ) {
                             Icon(
@@ -886,8 +885,7 @@ fun MainScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .align(Alignment.Center)
-                                .padding(bottom = innerPadding.calculateBottomPadding())
-                                .offset(y = (-64).dp)
+
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Wallet,
@@ -1042,7 +1040,7 @@ fun MainScreen(
                                     start = 8.dp,
                                     top = 8.dp,
                                     end = 8.dp,
-                                    bottom = innerPadding.calculateBottomPadding() + 80.dp
+                                    bottom = 16.dp
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),

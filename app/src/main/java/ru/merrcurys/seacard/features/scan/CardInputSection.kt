@@ -23,6 +23,14 @@ import androidx.compose.material.icons.filled.Colorize
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import java.io.InputStream
+import coil.compose.AsyncImage
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -67,51 +75,31 @@ import ru.merrcurys.seacard.domain.entity.NO_FOLDER_LABEL
 import ru.merrcurys.seacard.features.folders.FolderPickerRow
 import ru.merrcurys.seacard.features.folders.FolderPickerSheet
 
-// Функция для загрузки bitmap из URI или asset
-@Composable
-fun loadBitmap(frontCoverUri: Uri?, coverAsset: String?): android.graphics.Bitmap? {
-    val context = LocalContext.current
-    return remember(frontCoverUri, coverAsset) {
-        try {
-            var result: android.graphics.Bitmap? = null
-            frontCoverUri?.let { uri ->
-                try {
-                    val input = context.contentResolver.openInputStream(uri)
-                    val bmp = BitmapFactory.decodeStream(input)
-                    input?.close()
-                    result = bmp
-                } catch (_: Exception) { }
-            }
-            if (result == null && coverAsset != null) {
-                try {
-                    val input = context.assets.open(coverAsset)
-                    val bmp = BitmapFactory.decodeStream(input)
-                    input.close()
-                    result = bmp
-                } catch (_: Exception) { }
-            }
-            result
-        } catch (_: Exception) { null }
-    }
-}
-
-private val CoverPickerShape = RoundedCornerShape(18.dp)
+/** Sample preview images off the UI thread, never allocate the full camera photograph. */
+private fun sampled(open:()->InputStream?):android.graphics.Bitmap?=runCatching{
+    val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+    open()?.use{BitmapFactory.decodeStream(it,null,opts)}
+    if(opts.outWidth<=0||opts.outHeight<=0)return null
+    var sample=1
+    while(maxOf(opts.outWidth,opts.outHeight)/sample>1024)sample*=2
+    opts.inJustDecodeBounds=false;opts.inSampleSize=sample
+    open()?.use{BitmapFactory.decodeStream(it,null,opts)}
+}.getOrNull()
 
 @Composable
-private fun loadBitmapFromUri(uri: Uri?): android.graphics.Bitmap? {
-    val context = LocalContext.current
-    return remember(uri) {
-        uri?.let {
-            try {
-                context.contentResolver.openInputStream(it)?.use { input ->
-                    BitmapFactory.decodeStream(input)
-                }
-            } catch (_: Exception) {
-                null
-            }
+fun loadBitmap(frontCoverUri:Uri?,coverAsset:String?):android.graphics.Bitmap?{
+    val context=LocalContext.current
+    val result by produceState<android.graphics.Bitmap?>(null,frontCoverUri,coverAsset){
+        value=null
+        value=withContext(Dispatchers.IO){
+            frontCoverUri?.let{u->sampled{context.contentResolver.openInputStream(u)}}
+                ?:coverAsset?.let{path->sampled{context.assets.open(path)}}
         }
     }
+    return result
 }
+private val CoverPickerShape=RoundedCornerShape(18.dp)
+@Composable private fun loadBitmapFromUri(uri:Uri?)=loadBitmap(uri,null)
 
 @Composable
 private fun CoverPickerSlot(
@@ -138,7 +126,7 @@ private fun CoverPickerSlot(
                     clip = true
                     compositingStrategy = CompositingStrategy.Offscreen
                 }
-                .background(Color.LightGray)
+                .background(Panel).border(1.dp,Border,CoverPickerShape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -157,8 +145,8 @@ private fun CoverPickerSlot(
                 Icon(
                     Icons.Default.Image,
                     contentDescription = null,
-                    tint = Color.Gray,
-                    modifier = Modifier.size(40.dp),
+                    tint = Muted,
+                    modifier = Modifier.size(32.dp),
                 )
             }
         }
@@ -517,6 +505,7 @@ fun CardInputSection(
     showFolderPicker: Boolean = false,
     onFolderChange: ((Set<Long>) -> Unit)? = null,
     onCreateFolder: (suspend (String) -> FolderCreationResult)? = null,
+    saving:Boolean=false,
 ) {
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
@@ -533,11 +522,11 @@ fun CardInputSection(
         if (isEditMode && key == initialCoverKey) return@LaunchedEffect
 
         colorManuallyOverridden = false
-        val accentColor = when {
+        val accentColor = withContext(Dispatchers.IO){when {
             frontCoverUri != null -> DominantColorExtractor.fromUri(context, frontCoverUri)
             coverAsset != null -> DominantColorExtractor.fromAsset(context, coverAsset)
             else -> null
-        }
+        }}
         if (accentColor != null && !colorManuallyOverridden) {
             onColorChange(accentColor)
         }
@@ -550,12 +539,15 @@ fun CardInputSection(
         }
     }
 
-    val barcodeBitmap by remember(cardCode, codeType, showBarcodeFields, codeError) {
-        derivedStateOf {
-            if (!showBarcodeFields || codeType == "none" || codeError != null) null
-            else generateBarcodeBitmap(cardCode, codeType)
+    val barcodeBitmap by key(cardCode,codeType,showBarcodeFields,codeError){produceState<android.graphics.Bitmap?>(null){
+        value=null
+        if(showBarcodeFields&&codeType!="none"&&codeError==null&&cardCode.isNotBlank()){
+            delay(180)
+            value=withContext(Dispatchers.Default){generateBarcodeBitmap(cardCode,codeType)}
         }
-    }
+    }}
+    val frontBitmap=loadBitmap(frontCoverUri,coverAsset)
+    val backBitmap=loadBitmapFromUri(backCoverUri)
 
     val canSave by remember(cardName, cardCode, codeType, codeError, showBarcodeFields) {
         derivedStateOf {
@@ -609,9 +601,9 @@ fun CardInputSection(
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                         .navigationBarsPadding()
                         .imePadding(),
-                    enabled = canSave
+                    enabled = canSave&&!saving
                 ) {
-                    Text("Сохранить карту")
+                    Text(if(saving)"Сохраняем…" else "Сохранить карту")
                 }
             }
         ) { innerPadding ->
@@ -627,22 +619,9 @@ fun CardInputSection(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    OutlinedTextField(
-                        value = cardName,
-                        onValueChange = onCardNameChange,
-                        label = { Text("Название") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = colorScheme.onSurface,
-                            unfocusedTextColor = colorScheme.onSurface,
-                            focusedBorderColor = colorScheme.primary,
-                            unfocusedBorderColor = colorScheme.onSurface.copy(alpha = 0.5f),
-                            focusedLabelColor = colorScheme.primary,
-                            unfocusedLabelColor = colorScheme.onSurface.copy(alpha = 0.7f)
-                        )
-                    )
+                    DraftPlastic(cardName,selectedColor,frontBitmap,frontCoverUri,coverAsset)
+                    WalletFormField(cardName,onCardNameChange,"Название",modifier=Modifier.padding(horizontal=WalletGrid.Edge))
+
 
                     if (showFolderPicker && onFolderChange != null && onCreateFolder != null) {
                         val currentFolderNames = folders
@@ -670,40 +649,15 @@ fun CardInputSection(
                         }
                     }
 
-                    val showCodeError = codeError != null && cardCode.isNotBlank() && codeType != "none" && showBarcodeFields
-                    OutlinedTextField(
-                        value = cardCode,
-                        onValueChange = { if (showBarcodeFields) onCardCodeChange(it) },
-                        label = { Text("Номер карты") },
-                        readOnly = !showBarcodeFields,
-                        singleLine = true,
-                        isError = showCodeError,
-                        supportingText = if (showCodeError) {
-                            { Text(codeError!!, color = colorScheme.error) }
-                        } else null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = colorScheme.onSurface,
-                            unfocusedTextColor = colorScheme.onSurface,
-                            focusedBorderColor = colorScheme.primary,
-                            unfocusedBorderColor = colorScheme.onSurface.copy(alpha = 0.5f),
-                            focusedLabelColor = colorScheme.primary,
-                            unfocusedLabelColor = colorScheme.onSurface.copy(alpha = 0.7f)
-                        )
-                    )
-
                     if (showBarcodeFields && onCodeTypeChange != null) {
-                        BarcodeDropdownField(
-                            label = "Тип штрих-кода",
-                            value = codeType,
-                            options = BARCODE_TYPE_OPTIONS.map { it.key to it.label },
-                            onValueChange = onCodeTypeChange,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                        )
+                        BarcodeDropdownField(label="Тип штрих-кода",value=codeType,options=BARCODE_TYPE_OPTIONS.map{it.key to it.label},
+                            onValueChange=onCodeTypeChange,modifier=Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge))
+                    }
+                    if(codeType!="none"){
+                        val showCodeError=codeError!=null&&cardCode.isNotBlank()&&showBarcodeFields
+                        WalletFormField(cardCode,{if(showBarcodeFields)onCardCodeChange(it)},"Номер карты",
+                            modifier=Modifier.padding(horizontal=WalletGrid.Edge),readOnly=!showBarcodeFields,isError=showCodeError,
+                            supportingText=if(showCodeError){{Text(codeError!!,color=colorScheme.error)}}else null)
                     }
 
                     if (barcodeBitmap != null) {
@@ -767,9 +721,6 @@ fun CardInputSection(
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        val frontBitmap = loadBitmap(frontCoverUri, coverAsset)
-                        val backBitmap = loadBitmapFromUri(backCoverUri)
-
                         CoverPickerSlot(
                             label = "Лицевая обложка",
                             modifier = Modifier.weight(1f),
@@ -791,5 +742,27 @@ fun CardInputSection(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DraftPlastic(name:String,tone:Int,bitmap:android.graphics.Bitmap?,uri:Uri?,asset:String?){
+    val context=LocalContext.current
+    val illustrated=rememberMascotStyle()
+    val art=remember(asset,uri,illustrated){if(illustrated&&uri==null)MascotCatalog.art(context,asset) else null}
+    val background=art?.background ?: (tone or 0xff000000.toInt())
+    val foreground=Color(art?.foreground?:WalletPalette.cardForeground(background))
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge).aspectRatio(1.62f).clip(WalletShapes.large).background(Color(background)).border(1.dp,foreground.copy(alpha=0.15f),WalletShapes.large)){
+        val width=maxWidth
+        if(art!=null){
+            AsyncImage(model="file:///android_asset/"+art.mascotPath,contentDescription=null,contentScale=ContentScale.Fit,
+                modifier=Modifier.align(Alignment.CenterEnd).padding(end=width*0.027f).size(width*0.49f))
+        }else if(bitmap!=null){
+            Image(bitmap.asImageBitmap(),null,contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha=0.56f),Color.Transparent))))
+        }
+        Text(name.ifBlank{"Название карты"},modifier=Modifier.align(Alignment.TopStart).fillMaxWidth(if(art!=null||bitmap!=null)0.58f else 0.9f).padding(width*0.06f),
+            color=if(art==null&&bitmap!=null)Color.White else foreground,fontWeight=FontWeight.Bold,
+            fontSize=(width.value*0.08f).coerceIn(22f,30f).sp,maxLines=3,overflow=TextOverflow.Ellipsis)
     }
 }

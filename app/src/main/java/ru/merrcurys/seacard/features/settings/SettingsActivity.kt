@@ -327,7 +327,7 @@ fun SettingsScreen(
                 Surface(
                     shape = sectionShape,
                     color = sectionCardColor,
-                    tonalElevation = 2.dp,
+                    tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                     ,
                     modifier = Modifier.border(1.dp, sectionBorderColor, sectionShape)
@@ -492,7 +492,7 @@ fun SettingsScreen(
                 Surface(
                     shape = sectionShape,
                     color = sectionCardColor,
-                    tonalElevation = 2.dp,
+                    tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                     ,
                     modifier = Modifier.border(1.dp, sectionBorderColor, sectionShape)
@@ -606,7 +606,7 @@ fun SettingsScreen(
                 Surface(
                     shape = sectionShape,
                     color = sectionCardColor,
-                    tonalElevation = 2.dp,
+                    tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                     ,
                     modifier = Modifier.border(1.dp, sectionBorderColor, sectionShape)
@@ -673,7 +673,7 @@ fun SettingsScreen(
                 Surface(
                     shape = sectionShape,
                     color = sectionCardColor,
-                    tonalElevation = 2.dp,
+                    tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                     ,
                     modifier = Modifier.border(1.dp, sectionBorderColor, sectionShape)
@@ -746,7 +746,7 @@ fun SettingsScreen(
                 Surface(
                     shape = sectionShape,
                     color = sectionCardColor,
-                    tonalElevation = 2.dp,
+                    tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                     ,
                     modifier = Modifier.border(1.dp, sectionBorderColor, sectionShape)
@@ -791,7 +791,7 @@ fun SettingsScreen(
                 Surface(
                     shape = sectionShape,
                     color = sectionCardColor,
-                    tonalElevation = 2.dp,
+                    tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                     ,
                     modifier = Modifier.border(1.dp, sectionBorderColor, sectionShape)
@@ -1000,28 +1000,24 @@ fun SettingsScreen(
             onDismissRequest = { showGradientDialog = false },
             title = { Text("Цвет оформления") },
             text = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    GradientColorOption.entries.forEach { option ->
-                        val selected = gradientColor == option.color
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .background(option.color, CircleShape)
-                                .border(
-                                    width = if (selected) 3.dp else 1.dp,
-                                    color = if (selected) colorScheme.primary else Color.White.copy(alpha = 0.18f),
-                                    shape = WalletShapes.small
-                                )
-                                .noRippleClickable {
-                                    onGradientColorChange(option.color)
-                                    showGradientDialog = false
+                val names=mapOf(GradientColorOption.BLUE to "Синий",GradientColorOption.GREEN to "Зелёный",GradientColorOption.PURPLE to "Фиолетовый",GradientColorOption.RED to "Красный",GradientColorOption.ORANGE to "Янтарный")
+                Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+                    GradientColorOption.entries.chunked(2).forEach{options->
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            options.forEach{option->
+                                val selected=gradientColor==option.color
+                                Surface(onClick={onGradientColorChange(option.color);showGradientDialog=false},modifier=Modifier.weight(1f),shape=WalletShapes.medium,
+                                    color=androidx.compose.ui.graphics.lerp(colorScheme.background,option.color,0.12f),
+                                    border=androidx.compose.foundation.BorderStroke(if(selected)2.dp else 1.dp,if(selected)colorScheme.primary else colorScheme.outlineVariant)){
+                                    Column(Modifier.padding(10.dp).heightIn(min=54.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                        Box(Modifier.size(26.dp).background(option.color,CircleShape))
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(names.getValue(option),style=MaterialTheme.typography.labelLarge)
+                                    }
                                 }
-                        )
+                            }
+                            if(options.size==1)Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             },
@@ -1105,7 +1101,7 @@ private fun AboutBottomSheetContent(
         Surface(
             shape = sectionShape,
             color = sectionCardColor,
-            tonalElevation = 2.dp,
+            tonalElevation = 0.dp,
             shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
@@ -1143,7 +1139,7 @@ private fun AboutBottomSheetContent(
         Surface(
             shape = sectionShape,
             color = sectionCardColor,
-            tonalElevation = 2.dp,
+            tonalElevation = 0.dp,
             shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()

@@ -52,3 +52,16 @@ fun WalletPrimaryButton(onClick:()->Unit,modifier:Modifier=Modifier,enabled:Bool
     Button(onClick=onClick,modifier=modifier.heightIn(min=WalletGrid.PrimaryAction),enabled=enabled,
         shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.onBackground,contentColor=MaterialTheme.colorScheme.background),content=content)
 }
+
+@Composable
+fun WalletFormField(value:String,onValueChange:(String)->Unit,label:String,modifier:Modifier=Modifier,
+    singleLine:Boolean=true,readOnly:Boolean=false,isError:Boolean=false,supportingText:(@Composable ()->Unit)?=null){
+    OutlinedTextField(value=value,onValueChange=onValueChange,label={Text(label)},singleLine=singleLine,
+        readOnly=readOnly,isError=isError,supportingText=supportingText,modifier=modifier.fillMaxWidth(),
+        shape=WalletShapes.medium,
+        colors=OutlinedTextFieldDefaults.colors(
+            focusedContainerColor=MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor=MaterialTheme.colorScheme.surface,
+            focusedBorderColor=MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor=MaterialTheme.colorScheme.outlineVariant))
+}

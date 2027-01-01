@@ -8,6 +8,9 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import ru.merrcurys.seacard.core.design.wallet.WalletPalette
+import ru.merrcurys.seacard.core.design.applySeaCardSystemBarColors
+import androidx.core.content.res.ResourcesCompat
+import ru.merrcurys.seacard.R
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.*
@@ -56,18 +59,22 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
 
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
+        applySeaCardSystemBarColors()
         sentRevision=prefs.getLong("revision",0L)
-        val root=ScrollView(this).apply { isFillViewport=true }
+        val root=ScrollView(this).apply { isFillViewport=true;setBackgroundColor(WalletPalette.BG) }
         body=LinearLayout(this).apply {
-            orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(24))
+            orientation=LinearLayout.VERTICAL; setPadding(dp(18),dp(12),dp(18),dp(24))
             setBackgroundColor(WalletPalette.BG)
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, wi->
             val i=wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(i.left,i.top,i.right,i.bottom); wi
         }
-        body.addView(walletButton("←  Кошелёк").apply {setOnClickListener{finish()} })
-        body.addView(label("Карты на часах",28f).apply{typeface=Typeface.DEFAULT_BOLD;setTextColor(WalletPalette.INK)})
+        val header=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
+        header.addView(walletButton("‹").apply{contentDescription="Кошелёк";setOnClickListener{finish()}},LinearLayout.LayoutParams(dp(48),dp(48)))
+        header.addView(label("Карты на часах",24f).apply{typeface=ResourcesCompat.getFont(this@WatchSyncActivity,R.font.manrope_700)?:Typeface.DEFAULT_BOLD;setTextColor(WalletPalette.INK)},
+            LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(12)})
+        body.addView(header)
         body.addView(label("Выберите только постоянные коды. Одноразовые QR, платёжные данные и официальные онлайн-карты не переносите.",15f))
         list=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         body.addView(list)
@@ -175,15 +182,15 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
         }
     }
     private fun label(text:String,sp:Float)=TextView(this).apply {
-        this.text=text; textSize=sp;setTextColor(WalletPalette.MUTED);gravity=Gravity.START
+        this.text=text; textSize=sp;setTextColor(WalletPalette.MUTED);gravity=Gravity.START;typeface=ResourcesCompat.getFont(this@WatchSyncActivity,R.font.inter_400)?:Typeface.DEFAULT
         setPadding(0,dp(8),0,dp(8))
     }
     private fun walletButton(caption:String,primary:Boolean=false)=Button(this).apply{
-        text=caption;isAllCaps=false;textSize=14f;minHeight=dp(if(primary)56 else 48)
+        text=caption;isAllCaps=false;textSize=14f;minHeight=dp(if(primary)56 else 48);typeface=ResourcesCompat.getFont(this@WatchSyncActivity,R.font.inter_700)?:Typeface.DEFAULT_BOLD
         setPadding(dp(12),dp(10),dp(12),dp(10))
-        setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),intArrayOf(WalletPalette.MUTED,if(primary)WalletPalette.ACCENT_INK else WalletPalette.INK)))
-        val normal=GradientDrawable().apply{setColor(if(primary)WalletPalette.ACCENT else WalletPalette.PANEL);cornerRadius=dp(14).toFloat()}
-        val disabled=GradientDrawable().apply{setColor(WalletPalette.BORDER);cornerRadius=dp(14).toFloat()}
+        setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),intArrayOf(WalletPalette.MUTED,if(primary)WalletPalette.BG else WalletPalette.INK)))
+        val normal=GradientDrawable().apply{setColor(if(primary)WalletPalette.INK else WalletPalette.PANEL);cornerRadius=dp(22).toFloat()}
+        val disabled=GradientDrawable().apply{setColor(WalletPalette.BORDER);cornerRadius=dp(22).toFloat()}
         val states=android.graphics.drawable.StateListDrawable().apply{addState(intArrayOf(-android.R.attr.state_enabled),disabled);addState(intArrayOf(),normal)}
         background=RippleDrawable(ColorStateList.valueOf(0x2291E0C8),states,null)
     }

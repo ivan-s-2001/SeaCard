@@ -12,7 +12,11 @@ import java.io.File
  * Использует Intent.ACTION_CHOOSER с EXTRA_INTENT (галерея) и EXTRA_INITIAL_INTENTS (камера).
  * Возвращает интент и Uri снимка камеры — если пользователь выберет камеру, результат приходит по этому Uri (result.data?.data часто null).
  */
-fun createImagePickerChooserIntent(context: Context): Pair<Intent, Uri?> {
+fun createImagePickerChooserIntent(context: Context,includeCamera:Boolean=true): Pair<Intent, Uri?> {
+    if(!includeCamera){
+        val gallery=Intent(Intent.ACTION_GET_CONTENT).apply{type="image/*";addCategory(Intent.CATEGORY_OPENABLE)}
+        return Intent.createChooser(gallery,"Выберите изображение") to null
+    }
     val photoFile = File(context.cacheDir, "cover_${System.currentTimeMillis()}.jpg")
     val cameraUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", photoFile)
     val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {

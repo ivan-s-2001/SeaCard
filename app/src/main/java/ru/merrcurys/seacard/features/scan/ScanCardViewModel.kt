@@ -75,6 +75,7 @@ class ScanCardViewModel(
     // true — форма «Добавить карту» открыта (любой способ добавления)
     val manualMode = MutableStateFlow(false)
 
+    val activeCoverAsset=MutableStateFlow(coverAsset)
     val frontCoverUri = MutableStateFlow<Uri?>(null)
     val backCoverUri = MutableStateFlow<Uri?>(null)
     val showFrontCropDialog = MutableStateFlow(false)
@@ -131,6 +132,7 @@ class ScanCardViewModel(
     fun onFrontCropResult(bitmap: Bitmap) {
         val file = File.createTempFile("front_crop_", ".webp", app.cacheDir)
         CoverBitmapStorage.saveBitmapAsWebpFile(file, bitmap)
+        activeCoverAsset.value=null
         frontCoverUri.value = Uri.fromFile(file)
         showFrontCropDialog.value = false
         frontCropImageUri.value = null
@@ -154,7 +156,7 @@ class ScanCardViewModel(
         backCropImageUri.value = null
     }
 
-    fun setFrontCoverUri(uri: Uri?) { frontCoverUri.value = uri }
+    fun setFrontCoverUri(uri: Uri?) { activeCoverAsset.value=null;frontCoverUri.value = uri }
     fun setBackCoverUri(uri: Uri?) { backCoverUri.value = uri }
 
     private fun saveBitmapAsWebp(bitmap: Bitmap, fileName: String): String? =
@@ -238,7 +240,9 @@ class ScanCardViewModel(
                 }
             } catch (_: Exception) { }
         }
-        if (frontPath == null && coverAsset == null) {
+        if(frontCoverUri.value!=null&&frontPath==null)return@withContext false
+        if(frontPath==null)frontPath=activeCoverAsset.value
+        if (frontPath == null) {
             val safeName = CoverBitmapStorage.safeFileNamePart(normalizedName)
             frontPath = ColorCoverGenerator.generateAndSaveAsWebp(app, normalizedName, color, "front_${safeName}_$timestamp.webp")
         }
@@ -253,6 +257,7 @@ class ScanCardViewModel(
                 }
             } catch (_: Exception) { }
         }
+        if(backCoverUri.value!=null&&backPath==null)return@withContext false
         saveCardWithCover(normalizedName, code, codeType, color, frontPath, backPath)
         cardSaved.value = true
         true
@@ -260,7 +265,7 @@ class ScanCardViewModel(
 
     /** Для сценария с coverAsset: сохранить и вернуть true один раз. */
     suspend fun saveIfCoverAssetReady(): Boolean {
-        val asset = coverAsset ?: return false
+        val asset = activeCoverAsset.value ?: return false
         val name = normalizeCardName(cardName.value)
         val code = cardCode.value
         val codeType = codeTypeState.value.ifBlank { "barcode" }
