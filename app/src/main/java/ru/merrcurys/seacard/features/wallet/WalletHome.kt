@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -241,10 +242,12 @@ fun WalletHome(
     }
 }
 @Composable private fun StoreLogo(model:Any?,name:String) {
-    if(model!=null) AsyncImage(model=model,contentDescription=null,contentScale=ContentScale.Crop,
-        modifier=Modifier.size(WalletGrid.LogoWidth,WalletGrid.LogoHeight).clip(RoundedCornerShape(WalletGrid.S)).background(Border))
-    else Box(Modifier.size(WalletGrid.LogoWidth,WalletGrid.LogoHeight).clip(RoundedCornerShape(WalletGrid.S)).background(Border),contentAlignment=Alignment.Center) {
-        Text(name.take(1).ifBlank{"К"},fontSize=20.sp,fontWeight=FontWeight.Bold,color=Ink)
+    var loaded by remember(model){mutableStateOf(false)}
+    Box(Modifier.size(WalletGrid.LogoWidth,WalletGrid.LogoHeight).clip(RoundedCornerShape(WalletGrid.S)).background(Border),contentAlignment=Alignment.Center) {
+        if(!loaded)Text(name.take(1).ifBlank{"К"},fontSize=20.sp,fontWeight=FontWeight.Bold,color=Ink)
+        if(model!=null)AsyncImage(model=model,contentDescription=null,contentScale=ContentScale.Crop,
+            modifier=Modifier.fillMaxSize().then(if(loaded)Modifier.testTag("cover-ready-"+name) else Modifier),
+            onSuccess={loaded=true},onError={loaded=false})
     }
 }
 @Composable private fun WalletCardRow(card:Card,star:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {

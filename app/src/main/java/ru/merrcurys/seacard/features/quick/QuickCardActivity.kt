@@ -70,7 +70,7 @@ class QuickCardActivity : ComponentActivity() {
         }
         root.addView(codeBox,LinearLayout.LayoutParams(-1,0,1f))
         valueView = label("",16f,false).apply {setTextColor(WalletPalette.MUTED);maxLines=2}
-        root.addView(valueView,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
+        // Number and scan glyph share one centered group; actions remain at the bottom.
         val quickTools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         favorite = action("В избранное").apply { setOnClickListener { card?.let {
             val selected=QuickFavorites.ids(this@QuickCardActivity)
@@ -121,7 +121,8 @@ class QuickCardActivity : ComponentActivity() {
             favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ Избранное" else "☆ В избранное"
             codeBox.post {
                 if(generation!=token) return@post
-                val side=minOf(codeBox.width-codeBox.paddingLeft-codeBox.paddingRight,codeBox.height-codeBox.paddingTop-codeBox.paddingBottom)
+                val numberReserve=if(valueView.text.isNotBlank())dp(56) else 0
+                val side=minOf(codeBox.width-codeBox.paddingLeft-codeBox.paddingRight,codeBox.height-codeBox.paddingTop-codeBox.paddingBottom-numberReserve)
                 lifecycleScope.launch {
                     val bitmap=withContext(Dispatchers.Default) { QuickBarcode.bitmap(result.code,result.type,side) }
                     if(generation!=token) { bitmap?.recycle(); return@launch }
@@ -134,7 +135,15 @@ class QuickCardActivity : ComponentActivity() {
                             setImageDrawable(BitmapDrawable(resources,bitmap).apply { isFilterBitmap=false })
                             setBackgroundColor(Color.WHITE)
                         }
-                        codeBox.addView(image,FrameLayout.LayoutParams(bitmap.width,bitmap.height,Gravity.CENTER))
+                        val scanGroup=LinearLayout(this@QuickCardActivity).apply {
+                            orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER
+                            addView(image,LinearLayout.LayoutParams(bitmap.width,bitmap.height))
+                            if(valueView.text.isNotBlank()){
+                                (valueView.parent as? android.view.ViewGroup)?.removeView(valueView)
+                                addView(valueView,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
+                            }
+                        }
+                        codeBox.addView(scanGroup,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER))
                     }
                 }
             }
@@ -147,7 +156,15 @@ class QuickCardActivity : ComponentActivity() {
     private fun showMessage(message: String) {
         codeBox.removeAllViews()
         val text=label(message,18f,false).apply {setTextColor(WalletPalette.INK);gravity=Gravity.CENTER;setPadding(dp(18),0,dp(18),0)}
-        codeBox.addView(text,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
+        val group=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER
+            addView(text,LinearLayout.LayoutParams(-1,-2))
+            if(valueView.text.isNotBlank()){
+                (valueView.parent as? android.view.ViewGroup)?.removeView(valueView)
+                addView(valueView,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
+            }
+        }
+        codeBox.addView(group,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER))
     }
     private fun pin(card: Card) {
         val manager=getSystemService(ShortcutManager::class.java)

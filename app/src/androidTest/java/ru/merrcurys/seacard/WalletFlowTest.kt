@@ -37,12 +37,13 @@ class WalletFlowTest {
         val c=ui.activity
         val dao=DatabaseProvider.get(c).cardDao()
         val name="Тестовая карта для кассы"
-        val id=runBlocking { dao.insert(CardEntity(name=name,code="1234567890128",type="ean13",addTime=System.currentTimeMillis(),usageCount=0,color=Color.BLUE,frontCoverPath=null,backCoverPath=null,note=null)) }
+        val id=runBlocking { dao.insert(CardEntity(name=name,code="1234567890128",type="ean13",addTime=System.currentTimeMillis(),usageCount=0,color=Color.BLUE,frontCoverPath="cards/pyaterochka.webp",backCoverPath=null,note=null)) }
         try {
             ui.waitUntil(20_000){ ui.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
             ui.onNode(hasSetTextAction()).assertIsDisplayed()
             ui.onNodeWithText("X5 ID").assertDoesNotExist()
             ui.onNodeWithText("Магнит ID").assertDoesNotExist()
+            ui.waitUntil(10_000){ui.onAllNodesWithTag("cover-ready-"+name,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
             capture(c,"wallet")
             ui.onNodeWithText(name).performClick()
             // Wait for the database and barcode background task, not only Activity visibility.
@@ -52,6 +53,12 @@ class WalletFlowTest {
                 catch(e:Throwable) { if(System.currentTimeMillis()>=end) throw e;Thread.sleep(250) }
             }
             onView(withText("1234567890128")).check(matches(isDisplayed()))
+            // Explicit geometry check: the digits belong directly under the scannable glyph.
+            onView(withText("1234567890128")).check { view, _ ->
+                val parent=view.parent as android.view.ViewGroup
+                val image=parent.getChildAt(0)
+                check(image is android.widget.ImageView && view.top>=image.bottom && view.top-image.bottom <= 24*view.resources.displayMetrics.density)
+            }
             capture(c,"checkout")
             onView(withText("☆ В избранное")).perform(click())
             onView(withText("★ Избранное")).check(matches(isDisplayed()))
@@ -59,6 +66,7 @@ class WalletFlowTest {
             ui.waitUntil(15_000){ui.onAllNodesWithText("Найти карту").fetchSemanticsNodes().isNotEmpty()}
             ui.onNodeWithText("Избранное").assertIsDisplayed()
             ui.onNodeWithText(name).assertIsDisplayed()
+            ui.waitUntil(10_000){ui.onAllNodesWithTag("cover-ready-"+name,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
             capture(c,"favorites")
             ui.onNode(hasSetTextAction()).performTextInput("несуществующий магазин")
             ui.onNodeWithText("По запросу ничего не найдено").assertIsDisplayed()
@@ -74,6 +82,7 @@ class WalletFlowTest {
             ui.onNodeWithText("Аккаунт магазина").performScrollTo().performClick()
             ui.onNodeWithText("X5 ID").assertIsDisplayed()
             ui.onNodeWithText("Магнит ID").performScrollTo().assertIsDisplayed()
+            ui.waitUntil(10_000){listOf("Пятёрочка / Перекрёсток","Магнит").all{ui.onAllNodesWithTag("cover-ready-"+it,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
             capture(c,"accounts")
             ui.onNodeWithContentDescription("Назад к добавлению").performClick()
             ui.onNodeWithText("Сканировать карту").assertIsDisplayed()

@@ -1,5 +1,10 @@
 package ru.merrcurys.seacard
 import androidx.compose.ui.test.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,6 +21,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 class NativeAuthFlowTest{
     @get:Rule val ui=createComposeRule()
     private fun capture(name:String){
+        ui.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        Thread.sleep(250)
         android.os.ParcelFileDescriptor.AutoCloseInputStream(
             InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("screencap -p /sdcard/Download/seacard-$name.png")
         ).use{it.readBytes()}
@@ -28,7 +36,7 @@ class NativeAuthFlowTest{
                 if(code=="1234")AuthReply.Connected(UnconfiguredLoyaltyAdapter(LoyaltyProvider.MAGNIT))
                 else AuthReply.Failure(AuthError.INVALID_CODE)
         }
-        ui.setContent { SeaCardTheme{NativeAuthPanel(g){connected.set(true)}} }
+        ui.setContent { SeaCardTheme{Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)){NativeAuthPanel(g){connected.set(true)}}}} }
         ui.onNodeWithText("Получить SMS-код").assertIsNotEnabled()
         capture("auth-phone")
         ui.onNode(hasSetTextAction()).performTextInput("9000000000")

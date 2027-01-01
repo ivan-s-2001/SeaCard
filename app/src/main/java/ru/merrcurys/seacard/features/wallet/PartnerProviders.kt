@@ -15,7 +15,7 @@ enum class PartnerProviders(
     val officialCardUrl:String,
     val officialAccountUrl:String
 ) {
-    X5("Пятёрочка / Перекрёсток","X5 ID","pyaterochka.webp",
+    X5("Пятёрочка / Перекрёсток","X5 ID","x5.webp",
         "https://id.x5.ru/auth/realms/ssox5id","https://x5id.ru/partners",
         "https://x5club.ru/lk/cards","https://x5club.ru/lk"),
     MAGNIT("Магнит","Магнит ID","magnit.webp",null,"https://id.magnit.ru/",
