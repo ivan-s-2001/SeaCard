@@ -26,33 +26,9 @@ object X5PageReadPolicy {
 object X5PageSnapshotCodec {
     fun decode(raw:String,now:Long):LoyaltyAccount?=runCatching{
         val value=JSONObject(raw)
-        val cap=linkedSetOf<LoyaltyCapability>()
         val balance=value.optString("balance").takeIf{it.matches(Regex("-?[0-9]{1,14}(\\.[0-9]{1,8})?"))}
-            ?.let{BigDecimal(it).stripTrailingZeros().toPlainString().replace('.',',')}
-        if(balance!=null)cap+=LoyaltyCapability.BALANCE
-        val cards=value.optJSONArray("cards")
-        val mappedCards=if(cards!=null){
-            require(cards.length()<=100)
-            (0 until cards.length()).map{i->
-                val row=cards.getJSONObject(i)
-                val label=row.getString("name");val tail=row.getString("last4")
-                require(label.length in 1..160&&tail.matches(Regex("[0-9]{4}")))
-                LoyaltyCardSummary("x5-card-"+i,label,"•••• "+tail)
-            }.also{cap+=LoyaltyCapability.CARDS_LIST}
-        }else emptyList()
-        val categories=value.optJSONArray("categories")
-        val mappedCategories=if(categories!=null){
-            require(categories.length()<=500)
-            (0 until categories.length()).map{i->
-                val row=categories.getJSONObject(i);val chain=row.getString("chain")
-                val name=row.getString("name")
-                require(chain in setOf("Пятёрочка","Перекрёсток")&&name.length in 1..240)
-                CashbackCategory("x5-category-"+i,chain+" · "+name,"",true)
-            }.also{cap+=LoyaltyCapability.CATEGORIES}
-        }else emptyList()
-        if(cap.isEmpty())return null
-        LoyaltyAccount(LoyaltyProvider.X5,LoyaltyConnection.CONNECTED,cap,balance,mappedCategories,
-            fetchedAtMillis=now,linkedCards=mappedCards)
+            ?.let{BigDecimal(it).stripTrailingZeros().toPlainString().replace('.',',')}?:return null
+        LoyaltyAccount(LoyaltyProvider.X5,LoyaltyConnection.CONNECTED,setOf(LoyaltyCapability.BALANCE),balance,fetchedAtMillis=now)
     }.getOrNull()
 }
 
@@ -70,28 +46,11 @@ internal class X5PageReadAdapter(private val web:WebView):LoyaltyAdapter {
         const out={};
         const ids=["routes/_auth.lk","routes/_auth.lk.cards","routes/_auth.lk.cards._index",
             "routes/_auth.lk.cards.${'$'}cardNo","routes/_auth.lk.loyalty","routes/_auth.lk.loyalty.selectedFavoriteCategories"];
-        const text=(x,max)=>typeof x==="string"&&x.length>0&&x.length<=max&&!/[\x00-\x1f]/.test(x)?x:null;
         for(const id of ids){
             const d=state.loaderData[id];if(!d||typeof d!=="object")continue;
             const b=d.balanceResponse;
             if(b&&b.error!==true&&b.data&&typeof b.data.balance!=="undefined"){
                 const v=String(b.data.balance);if(/^-?[0-9]{1,14}(\.[0-9]{1,8})?$/.test(v))out.balance=v;
-            }
-            const c=d.cardsResponse;
-            if(c&&c.status===200&&Array.isArray(c.data)&&c.data.length<=100){
-                out.cards=c.data.flatMap(x=>{
-                    const n=String(x.cardNo??""),label=text(x.cardName,160);
-                    return /^[0-9]{6,32}$/.test(n)&&label?[{name:label,last4:n.slice(-4)}]:[];
-                });
-            }
-            const cat=d.selectedCategoriesResponse;
-            if(cat&&cat.data){
-                const rows=[];
-                for(const [code,label] of [["D","Пятёрочка"],["S","Перекрёсток"]]){
-                    const g=cat.data[code];if(!g||!Array.isArray(g.category)||g.category.length>250)continue;
-                    for(const item of g.category){const n=text(item.name,240);if(n)rows.push({chain:label,name:n})}
-                }
-                if(rows.length)out.categories=rows;
             }
         }
         return Object.keys(out).length?JSON.stringify(out):null;
@@ -106,7 +65,7 @@ internal class X5PageReadAdapter(private val web:WebView):LoyaltyAdapter {
                 }
             }
         }
-        if(raw==null||raw.length>100_000||web.url!=url)return@withContext LoyaltyAccount(provider,LoyaltyConnection.UNAVAILABLE)
+        if(raw==null||raw.length>256||web.url!=url)return@withContext LoyaltyAccount(provider,LoyaltyConnection.UNAVAILABLE)
         X5PageSnapshotCodec.decode(raw,System.currentTimeMillis())?:LoyaltyAccount(provider,LoyaltyConnection.UNAVAILABLE)
     }
     // A native X5 image is rendered separately, from the official visible QR only.

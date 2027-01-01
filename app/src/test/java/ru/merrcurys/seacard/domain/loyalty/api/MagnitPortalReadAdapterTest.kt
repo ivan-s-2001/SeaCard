@@ -13,7 +13,10 @@ class MagnitPortalReadAdapterTest{
             assertFalse(MagnitPortalReadPolicy.pageAllowed(it))
         }
         assertTrue(MagnitPortalReadPolicy.operationAllowed(MagnitApi.balance))
-        assertTrue(MagnitPortalReadPolicy.operationAllowed(MagnitApi.transactionsPage(2,"2027-01-01T10:00:00+03:00")))
+        assertFalse(MagnitPortalReadPolicy.operationAllowed(MagnitApi.transactionsPage(2,"2027-01-01T10:00:00+03:00")))
+        assertFalse(MagnitPortalReadPolicy.operationAllowed(MagnitApi.categories))
+        assertFalse(MagnitPortalReadPolicy.operationAllowed(MagnitApi.coupons))
+        assertFalse(MagnitPortalReadPolicy.operationAllowed(MagnitApi.offers))
         assertFalse(MagnitPortalReadPolicy.operationAllowed(MagnitApi.chooseCategories))
         assertFalse(MagnitPortalReadPolicy.operationAllowed(MagnitApi.balance.copy(url=URI("https://my.magnit.ru.evil.invalid/webgate/v3/user/balance"))))
         assertFalse(MagnitPortalReadPolicy.operationAllowed(MagnitApi.balance.copy(url=URI("https://my.magnit.ru/webgate/v3/user/balance?arbitrary=1"))))
@@ -46,9 +49,11 @@ class MagnitPortalReadAdapterTest{
         val account=adapter.account()
         assertEquals(LoyaltyConnection.CONNECTED,account.state)
         assertEquals("55,5",account.balanceLabel)
-        assertEquals("•••• 3456",account.linkedCards.single().maskedNumber)
-        assertEquals("Молоко",account.categories.single().title)
-        assertTrue(account.historyHasMore)
+        assertEquals(setOf(LoyaltyCapability.BALANCE,LoyaltyCapability.CARD),account.capabilities)
+        assertTrue(account.linkedCards.isEmpty())
+        assertTrue(account.categories.isEmpty())
+        assertFalse(account.historyHasMore)
+        assertEquals(listOf("balance","cards"),calls)
         assertFalse(calls.contains("checkout"))
         val code=adapter.checkoutCode()!!
         assertFalse(code.exportableOffline());assertEquals("E1234567890123T001234",code.value)
@@ -65,7 +70,7 @@ class MagnitPortalReadAdapterTest{
             })
             val data=adapter.account()
             assertEquals(setOf(LoyaltyCapability.BALANCE),data.capabilities)
-            assertNull(adapter.checkoutCode());assertEquals(listOf("balance","categories"),calls)
+            assertNull(adapter.checkoutCode());assertEquals(listOf("balance","cards"),calls)
         }
     }
 }

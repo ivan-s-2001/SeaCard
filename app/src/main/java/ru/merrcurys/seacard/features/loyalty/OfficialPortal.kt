@@ -11,10 +11,7 @@ object OfficialPortal {
         OfficialLoyalty.X5 -> "https://x5club.ru/"
         OfficialLoyalty.MAGNIT -> "https://my.magnit.ru/"
     }
-    fun sections(provider:OfficialLoyalty)=when(provider) {
-        OfficialLoyalty.X5 -> listOf(PortalSection.CARD,PortalSection.ACCOUNT,PortalSection.CATEGORIES,PortalSection.HISTORY,PortalSection.OFFERS)
-        OfficialLoyalty.MAGNIT -> listOf(PortalSection.CARD,PortalSection.ACCOUNT,PortalSection.CATEGORIES,PortalSection.HISTORY,PortalSection.COUPONS,PortalSection.OFFERS)
-    }
+    fun sections(provider:OfficialLoyalty)=listOf(PortalSection.CARD,PortalSection.ACCOUNT)
     fun entry(provider:OfficialLoyalty,section:PortalSection):String = when(provider) {
         OfficialLoyalty.X5 -> when(section) {
             PortalSection.CARD -> provider.url

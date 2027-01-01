@@ -14,9 +14,9 @@ class X5PageReadAdapterTest {
     @Test fun sanitizedDisplayDataNeverIncludesFullCard(){
         val data=X5PageSnapshotCodec.decode("""{"balance":"25.40","cards":[{"name":"X5 Клуб","last4":"1234"}],"categories":[{"chain":"Пятёрочка","name":"Молоко"}]}""",10000)!!
         assertEquals("25,4",data.balanceLabel)
-        assertEquals("•••• 1234",data.linkedCards.single().maskedNumber)
-        assertEquals("Пятёрочка · Молоко",data.categories.single().title)
-        assertEquals(setOf(LoyaltyCapability.BALANCE,LoyaltyCapability.CARDS_LIST,LoyaltyCapability.CATEGORIES),data.capabilities)
+        assertTrue(data.linkedCards.isEmpty())
+        assertTrue(data.categories.isEmpty())
+        assertEquals(setOf(LoyaltyCapability.BALANCE),data.capabilities)
         assertFalse(LoyaltyCapability.CARD in data.capabilities)
     }
     @Test fun missingOrUnmaskedFieldsFailClosed(){

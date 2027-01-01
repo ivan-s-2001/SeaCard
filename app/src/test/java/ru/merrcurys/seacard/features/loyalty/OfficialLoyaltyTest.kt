@@ -32,6 +32,7 @@ class OfficialLoyaltyTest {
     @Test fun sectionsUseFixedVerifiedOfficialRoutes() {
         OfficialLoyalty.entries.forEach { p->
             assertEquals(p.url,OfficialPortal.entry(p,PortalSection.CARD))
+            assertEquals(listOf(PortalSection.CARD,PortalSection.ACCOUNT),OfficialPortal.sections(p))
             OfficialPortal.sections(p).forEach { section ->
                 assertTrue(OfficialPortal.allows(p,OfficialPortal.entry(p,section)))
             }

@@ -34,7 +34,10 @@ import kotlinx.coroutines.launch
 import ru.merrcurys.seacard.domain.loyalty.api.MagnitPortalReadAdapter
 import ru.merrcurys.seacard.domain.loyalty.api.MagnitPortalReadPolicy
 import ru.merrcurys.seacard.domain.loyalty.LoyaltyProvider
-import ru.merrcurys.seacard.features.loyalty.nativeui.NativeLoyaltyScreen
+import ru.merrcurys.seacard.domain.loyalty.LoyaltyCapability
+import ru.merrcurys.seacard.features.quick.QuickBarcode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -92,9 +95,6 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
     var browserOpened by remember { mutableStateOf(false) }
     var currentPage by remember { mutableStateOf<String?>(null) }
     var showNative by remember { mutableStateOf(false) }
-    var visibleQr by remember { mutableStateOf<VisibleQr?>(null) }
-    var qrBusy by remember { mutableStateOf(false) }
-    val scope=rememberCoroutineScope()
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var inProgress by remember { mutableIntStateOf(0) }
     var failure by remember { mutableStateOf<String?>(null) }
@@ -120,17 +120,14 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
     val magnitNative=remember(web){MagnitPortalReadAdapter(PortalReadTransport(web))}
     val x5Native=remember(web){X5PageReadAdapter(web)}
     DisposableEffect(lifecycle){
-        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP){visibleQr=null;showNative=false}}
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP){showNative=false}}
         lifecycle.addObserver(observer)
         onDispose{lifecycle.removeObserver(observer)}
-    }
-    LaunchedEffect(visibleQr){
-        visibleQr?.let{q->delay((q.expiresAtMillis-System.currentTimeMillis()).coerceAtLeast(0));visibleQr=null;notice="Код обновляется в официальном кабинете. Откройте его снова."}
     }
     fun navigate(target:PortalSection){
         section=target
         if(target==PortalSection.CARD)prefs.edit().putBoolean(key,true).apply()
-        browserOpened=false;visibleQr=null;showNative=false;currentPage=null
+        browserOpened=false;showNative=false;currentPage=null
         failure=null;notice=null;inProgress=0;pageReady=false;attempt++
         web.stopLoading()
         web.loadUrl(if(target==PortalSection.ACCOUNT&&!prefs.getBoolean(key,false))OfficialPortal.firstEntry(provider) else OfficialPortal.entry(provider,target))
@@ -163,7 +160,7 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
                     return
                 }
                 // OIDC redirects remain within the provider, with the original session.
-                failure=null;pageReady=false;currentPage=null;visibleQr=null;showNative=false
+                failure=null;pageReady=false;currentPage=null;showNative=false
             }
             override fun onPageCommitVisible(view:WebView,url:String){
                 if(OfficialPortal.allows(provider,url)){pageReady=true;currentPage=url}
@@ -214,7 +211,7 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
             if(!autoFallbackUsed&&!browserOpened){autoFallbackUsed=true;external()}
         }
     }
-    BackHandler { if(visibleQr!=null)visibleQr=null else if(showNative)showNative=false else back() }
+    BackHandler { if(showNative)showNative=false else back() }
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         contentWindowInsets=WindowInsets.safeDrawing,
@@ -239,25 +236,14 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
                 Text("Официальный кабинет",style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick={external()}){Text("В браузере")}
             }
-            if(provider==OfficialLoyalty.MAGNIT&&pageReady&&MagnitPortalReadPolicy.pageAllowed(currentPage)){
-                Button(onClick={showNative=true},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)){Text("Баллы, категории и карта")}
+            val canRead=pageReady&&failure==null&&when(provider){
+                OfficialLoyalty.MAGNIT->MagnitPortalReadPolicy.pageAllowed(currentPage)
+                OfficialLoyalty.X5->X5PageReadPolicy.allows(currentPage)
             }
-            if(provider==OfficialLoyalty.X5&&pageReady&&X5PageReadPolicy.allows(currentPage)){
-                Button(onClick={showNative=true},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)){Text("Баллы и данные карты")}
-            }
-            if(provider==OfficialLoyalty.X5&&pageReady&&X5VisibleQrPolicy.allows(currentPage)){
-                Button(onClick={
-                    if(!qrBusy){qrBusy=true;notice=null
-                        scope.launch{
-                            val result=PortalVisibleX5Qr.read(web)
-                            qrBusy=false
-                            if(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)){
-                                if(result!=null&&result.expiresAtMillis>System.currentTimeMillis())visibleQr=result
-                                else notice="Сначала откройте сам QR на странице X5 Клуба, затем повторите."
-                            }
-                        }
-                    }
-                },enabled=!qrBusy,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)){Text(if(qrBusy)"Получаем код…" else "Показать QR крупно")}
+            if(canRead){
+                Button(onClick={showNative=true},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)){
+                    Text("QR и бонусы")
+                }
             }
             if(inProgress in 0..99&&failure==null)LinearProgressIndicator(progress={inProgress/100f},modifier=Modifier.fillMaxWidth())
             notice?.let { Text(it,modifier=Modifier.padding(12.dp),style=MaterialTheme.typography.bodySmall) }
@@ -279,16 +265,23 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
     if(showNative){
         // Keep the official WebView attached behind the native read-only screen.
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
-            NativeLoyaltyScreen(if(provider==OfficialLoyalty.MAGNIT)LoyaltyProvider.MAGNIT else LoyaltyProvider.X5,
-                if(provider==OfficialLoyalty.MAGNIT)magnitNative else x5Native,null,{}){showNative=false}
+            PortalCheckoutPanel(provider,read={
+                if(provider==OfficialLoyalty.MAGNIT){
+                    val account=magnitNative.account()
+                    val code=if(LoyaltyCapability.CARD in account.capabilities)magnitNative.checkoutCode() else null
+                    val qr=if(code!=null&&code.usableAt(System.currentTimeMillis())){
+                        val bitmap=withContext(Dispatchers.Default){runCatching{QuickBarcode.bitmap(code.value,code.format,640)}.getOrNull()}
+                        val expiry=code.expiresAtMillis
+                        if(bitmap!=null&&expiry!=null)VisibleQr(bitmap,expiry) else null
+                    }else null
+                    PortalCheckoutData(account.balanceLabel,qr)
+                }else{
+                    val account=x5Native.account()
+                    val qr=PortalVisibleX5Qr.read(web)
+                    PortalCheckoutData(account.balanceLabel,qr)
+                }
+            },onBack={showNative=false},onOfficial={navigate(PortalSection.CARD)})
         }
     }
-    }
-    visibleQr?.let { code->
-        AlertDialog(onDismissRequest={visibleQr=null},title={Text("QR из X5 Клуба")},
-            text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
-                Image(code.bitmap.asImageBitmap(),"Код карты X5",modifier=Modifier.fillMaxWidth().aspectRatio(1f).background(Color.White),contentScale=ContentScale.Fit)
-                Text("Код показан на короткое время. Для обновления откройте его снова.",style=MaterialTheme.typography.bodySmall)
-            }},confirmButton={TextButton(onClick={visibleQr=null}){Text("Закрыть")}})
     }
 }
