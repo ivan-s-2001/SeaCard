@@ -25,6 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,6 +61,8 @@ fun CardCoverPickerScreen(
     val context = LocalContext.current
     val assetManager = context.assets
     val illustrated=rememberMascotStyle()
+    val largeText=LocalDensity.current.fontScale>1.15f
+    var loading by remember { mutableStateOf(true) }
     var coverList by remember { mutableStateOf(listOf<String>()) }
     var searchQuery by remember { mutableStateOf("") }
     var currentSortType by remember { mutableStateOf(SortType.NAME_ASC) }
@@ -76,10 +81,10 @@ fun CardCoverPickerScreen(
         BackHandler(onBack = onBack)
         LaunchedEffect(Unit) {
             try {
-                coverList = assetManager.list("cards")?.filter { it.endsWith(".webp") } ?: emptyList()
+                coverList = withContext(Dispatchers.IO){assetManager.list("cards")?.filter { it.endsWith(".webp") } ?: emptyList()}
             } catch (e: IOException) {
                 coverList = emptyList()
-            }
+            } finally { loading=false }
         }
         val ruCollator = Collator.getInstance(Locale.forLanguageTag("ru")).apply { strength = Collator.PRIMARY }
         val enCollator = Collator.getInstance(Locale.ENGLISH).apply { strength = Collator.PRIMARY }
@@ -157,7 +162,9 @@ fun CardCoverPickerScreen(
                 ) {
                     WalletSearchField(searchQuery,{searchQuery=it},"Найти магазин",
                         Modifier.padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S))
-                    if (filteredCovers.isEmpty()) {
+                    if(loading){
+                        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+                    } else if (filteredCovers.isEmpty()) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
@@ -187,7 +194,7 @@ fun CardCoverPickerScreen(
                     } else {
                         LazyVerticalGrid(
                             state = gridState,
-                            columns = GridCells.Adaptive(minSize=136.dp),
+                            columns = GridCells.Adaptive(minSize=if(largeText)220.dp else 136.dp),
                             contentPadding = PaddingValues(
                                 start = WalletGrid.Edge,
                                 top = WalletGrid.S,
@@ -212,7 +219,7 @@ fun CardCoverPickerScreen(
                                                 modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop,
                                                 onSuccess={loaded=true})
                                         }
-                                        if(!illustrated)Text(displayName,style=MaterialTheme.typography.bodyMedium,
+                                        if(!illustrated||largeText)Text(displayName,style=MaterialTheme.typography.bodyMedium,
                                             maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=4.dp,vertical=2.dp))
                                     }
                                 }

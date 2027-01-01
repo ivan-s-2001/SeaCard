@@ -9,6 +9,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Bitmap
 import android.view.View
 import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.text.TextUtils
+import androidx.core.widget.TextViewCompat
 import android.animation.ValueAnimator
 import androidx.core.content.res.ResourcesCompat
 import ru.merrcurys.seacard.core.design.wallet.MascotCatalog
@@ -27,6 +30,7 @@ import android.view.WindowManager
 import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.core.view.ViewCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +58,10 @@ class QuickCardActivity : ComponentActivity() {
     private var card: Card? = null
     private var job: Job? = null
     private var generation = 0
+    private var scanReady=false
+    private var headerHasArt=false
+    private var renderedStyle=true
+    private var renderedDark=false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,13 +77,11 @@ class QuickCardActivity : ComponentActivity() {
             val i = wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(i.left+dp(16),i.top+dp(8),i.right+dp(16),i.bottom+dp(10)); wi
         }
-        val close = action("←  Кошелёк").apply { gravity=Gravity.CENTER_VERTICAL or Gravity.START; setOnClickListener {
-            if (isTaskRoot) startActivity(Intent(this@QuickCardActivity,MainActivity::class.java))
-            finish()
-        }}
+        val close = action("←  Кошелёк").apply { gravity=Gravity.CENTER_VERTICAL or Gravity.START; setOnClickListener {closeToWallet()} }
         root.addView(close, LinearLayout.LayoutParams(-2,-2).apply {gravity=Gravity.START})
         titleView = label("Открываем карту",24f,true).apply {
-            maxLines=3;gravity=Gravity.START or Gravity.TOP
+            maxLines=3;ellipsize=TextUtils.TruncateAt.END;gravity=Gravity.START or Gravity.TOP
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,15,24,1,android.util.TypedValue.COMPLEX_UNIT_SP)
             setTextColor(WalletPalette.INK);setPadding(dp(18),dp(16),dp(6),dp(6))
         }
         brandLogo=ImageView(this).apply {scaleType=ImageView.ScaleType.FIT_CENTER;visibility=View.INVISIBLE}
@@ -87,32 +93,43 @@ class QuickCardActivity : ComponentActivity() {
             addOnLayoutChangeListener{_,left,_,right,_,oldLeft,_,oldRight,_->
                 val w=right-left
                 if(w>0&&w!=oldRight-oldLeft){
-                    brandLogo.layoutParams=(brandLogo.layoutParams as FrameLayout.LayoutParams).apply{width=(w*0.46f).toInt()}
-                    titleView.layoutParams=(titleView.layoutParams as FrameLayout.LayoutParams).apply{width=(w*0.54f).toInt()}
+                    updateHeaderWidth(w)
                 }
             }
         }
-        val coverHeight=if(resources.configuration.screenHeightDp<700)140 else 164
+        val compact=resources.configuration.screenHeightDp<520||resources.configuration.fontScale>1.3f
+        val coverHeight=if(compact)124 else if(resources.configuration.screenHeightDp<700)140 else 164
         root.addView(brandHeader,LinearLayout.LayoutParams(-1,dp(coverHeight)).apply{topMargin=dp(8)})
         codeBox = FrameLayout(this).apply {
             background=rounded(Color.WHITE,24)
             setPadding(dp(12),dp(12),dp(12),dp(12))
         }
-        root.addView(codeBox,LinearLayout.LayoutParams(-1,0,1f).apply{topMargin=-dp(8)})
+        root.addView(codeBox,(if(compact)LinearLayout.LayoutParams(-1,dp(300)) else LinearLayout.LayoutParams(-1,0,1f)).apply{topMargin=-dp(8)})
         valueView = label("",16f,false).apply {setTextColor(0xFF17171B.toInt());maxLines=2}
         // One continuous card-and-ticket. Dragging only its artwork down returns to the wallet.
         var downY=0f
+        var downX=0f
         var distance=0f
-        brandHeader.setOnTouchListener { _,event->
+        var dragging=false
+        var horizontal=false
+        val slop=ViewConfiguration.get(this).scaledTouchSlop
+        if(!compact)brandHeader.setOnTouchListener { _,event->
             when(event.actionMasked){
-                MotionEvent.ACTION_DOWN->{downY=event.rawY;distance=0f;root.animate().cancel();true}
-                MotionEvent.ACTION_MOVE->{distance=(event.rawY-downY).coerceAtLeast(0f);root.translationY=distance*0.75f;true}
+                MotionEvent.ACTION_DOWN->{downY=event.rawY;downX=event.rawX;distance=0f;dragging=false;horizontal=false;root.animate().cancel();root.alpha=1f;root.translationY=0f;true}
+                MotionEvent.ACTION_MOVE->{
+                    val dx=kotlin.math.abs(event.rawX-downX);val dy=event.rawY-downY
+                    if(!dragging&&!horizontal&&(dx>slop||kotlin.math.abs(dy)>slop)){
+                        if(dy>slop&&dy>dx)dragging=true else horizontal=true
+                    }
+                    if(dragging){distance=dy.coerceAtLeast(0f);root.translationY=distance*0.75f}
+                    true
+                }
                 MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{
-                    if(event.actionMasked==MotionEvent.ACTION_UP&&distance>=dp(80)){
-                        if(ValueAnimator.areAnimatorsEnabled())root.animate().translationY(root.height.toFloat()).setDuration(180).withEndAction{finish()}.start()
-                        else finish()
-                    }else if(ValueAnimator.areAnimatorsEnabled())root.animate().translationY(0f).setDuration(180).start()
-                    else root.translationY=0f
+                    if(event.actionMasked==MotionEvent.ACTION_UP&&dragging&&distance>=dp(80)){
+                        if(ValueAnimator.areAnimatorsEnabled())root.animate().translationY(root.height.toFloat()).setDuration(180).withEndAction{closeToWallet()}.start()
+                        else closeToWallet()
+                    }else if(ValueAnimator.areAnimatorsEnabled())root.animate().translationY(0f).alpha(1f).setDuration(180).start()
+                    else {root.translationY=0f;root.alpha=1f}
                     true
                 }
                 else->true
@@ -136,7 +153,7 @@ class QuickCardActivity : ComponentActivity() {
             startActivity(Intent(this@QuickCardActivity, CardDetailActivity::class.java).putExtra("card_id",it.id))
         }}}
         root.addView(edit,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
-        setContentView(root)
+        if(compact)setContentView(ScrollView(this).apply{isFillViewport=true;setBackgroundColor(WalletPalette.BG);addView(root,FrameLayout.LayoutParams(-1,-2))}) else setContentView(root)
         if(ValueAnimator.areAnimatorsEnabled()){root.alpha=0.88f;root.translationY=dp(18).toFloat();root.animate().alpha(1f).translationY(0f).setDuration(230).start()}
         load(intent.getLongExtra("card_id",-1))
     }
@@ -146,15 +163,30 @@ class QuickCardActivity : ComponentActivity() {
     }
     override fun onRestart() { super.onRestart(); load(intent.getLongExtra("card_id",-1),false) }
 
-    private fun load(id: Long, countUsage: Boolean = true) {
-        job?.cancel(); card=null
-        val token=++generation
+    private fun closeToWallet(){
+        if(isTaskRoot)startActivity(Intent(this,MainActivity::class.java))
+        finish()
+    }
+    private fun updateHeaderWidth(containerWidth:Int=brandHeader.width){
+        if(containerWidth<=0)return
+        brandLogo.layoutParams=(brandLogo.layoutParams as FrameLayout.LayoutParams).apply{width=(containerWidth*0.46f).toInt()}
+        titleView.layoutParams=(titleView.layoutParams as FrameLayout.LayoutParams).apply{width=if(headerHasArt)(containerWidth*0.54f).toInt() else containerWidth}
+    }
+    private fun prepareLoading(){
+        card=null;scanReady=false;headerHasArt=false
         titleView.text="Открываем карту"; valueView.text=""
         brandHeader.background=rounded(WalletPalette.PANEL,24);titleView.setTextColor(WalletPalette.INK)
-        brandLogo.setImageDrawable(null);brandLogo.visibility=View.GONE
+        brandLogo.setImageDrawable(null);brandLogo.visibility=View.GONE;updateHeaderWidth()
         favorite.isEnabled=false; shortcut.isEnabled=false; edit.isEnabled=false
         codeBox.removeAllViews()
         codeBox.addView(ProgressBar(this),FrameLayout.LayoutParams(dp(42),dp(42),Gravity.CENTER))
+    }
+    private fun load(id: Long, countUsage: Boolean = true) {
+        job?.cancel()
+        val previous=card
+        val reuse=!countUsage&&scanReady&&previous?.id==id
+        val token=++generation
+        if(!reuse)prepareLoading()
         job=lifecycleScope.launch {
             val result=runCatching { withContext(Dispatchers.IO) {
                 val dao=DatabaseProvider.get(this@QuickCardActivity).cardDao()
@@ -164,28 +196,41 @@ class QuickCardActivity : ComponentActivity() {
             }}.getOrNull()
             if(generation!=token) return@launch
             if(result==null) {
+                if(reuse)prepareLoading()
                 titleView.text="Карта не найдена"; showMessage("Откройте кошелёк и выберите другую карту"); return@launch
             }
+            val style=MascotCatalog.enabled(this@QuickCardActivity)
+            if(reuse&&previous!=null&&previous.copy(usageCount=result.usageCount)==result&&renderedStyle==style&&renderedDark==WalletPalette.isDark){
+                card=result
+                favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ Избранное" else "☆ В избранное"
+                return@launch
+            }
+            if(reuse)prepareLoading()
+            renderedStyle=style;renderedDark=WalletPalette.isDark
             card=result; titleView.text=result.name
-            val art=if(MascotCatalog.enabled(this@QuickCardActivity))MascotCatalog.art(this@QuickCardActivity,result.frontCoverPath) else null
+            val art=if(style)MascotCatalog.art(this@QuickCardActivity,result.frontCoverPath) else null
             val tone=art?.background?:WalletPalette.cardTone(result.color)
             brandHeader.background=rounded(tone,24)
             titleView.setTextColor(art?.foreground?:WalletPalette.cardForeground(tone))
             // Reserve cover space before measuring the code, so late artwork cannot reflow it.
-            brandLogo.visibility=if(result.frontCoverPath.isNullOrBlank()) View.GONE else View.INVISIBLE
-            brandHeader.alpha=0.82f;brandHeader.animate().alpha(1f).setDuration(140).start()
+            headerHasArt=!result.frontCoverPath.isNullOrBlank();updateHeaderWidth()
+            brandLogo.visibility=if(headerHasArt) View.INVISIBLE else View.GONE
             // Artwork loads independently; the scannable code is never gated by it.
             lifecycleScope.launch {
                 val cover=withContext(Dispatchers.IO){loadCover(result.frontCoverPath,art?.mascotPath)}
                 if(generation!=token){cover?.recycle();return@launch}
                 if(cover!=null){brandLogo.setImageBitmap(cover);brandLogo.visibility=View.VISIBLE}
+                else {headerHasArt=false;updateHeaderWidth()}
             }
             valueView.text=if(result.code.length <= 45) result.code else ""
             favorite.isEnabled=true; shortcut.isEnabled=true; edit.isEnabled=true
             favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ Избранное" else "☆ В избранное"
-            codeBox.post {
-                if(generation!=token) return@post
-                val numberReserve=if(valueView.text.isNotBlank())dp(56) else 0
+            codeBox.doOnLayout {
+                if(generation!=token) return@doOnLayout
+                val numberReserve=if(valueView.text.isNotBlank()){
+                    valueView.measure(View.MeasureSpec.makeMeasureSpec((codeBox.width-codeBox.paddingLeft-codeBox.paddingRight).coerceAtLeast(0),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
+                    valueView.measuredHeight+dp(12)
+                }else 0
                 val side=minOf(codeBox.width-codeBox.paddingLeft-codeBox.paddingRight,codeBox.height-codeBox.paddingTop-codeBox.paddingBottom-numberReserve)
                 lifecycleScope.launch {
                     val bitmap=withContext(Dispatchers.Default) { QuickBarcode.bitmap(result.code,result.type,side) }
@@ -207,7 +252,7 @@ class QuickCardActivity : ComponentActivity() {
                                 addView(valueView,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
                             }
                         }
-                        codeBox.addView(scanGroup,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER))
+                        codeBox.addView(scanGroup,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));scanReady=true
                     }
                 }
             }
@@ -259,7 +304,7 @@ class QuickCardActivity : ComponentActivity() {
     }
     private fun rounded(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
     private fun action(caption:String)=Button(this).apply{
-        text=caption;isAllCaps=false;textSize=14f;minHeight=dp(48);minimumHeight=dp(48)
+        text=caption;isAllCaps=false;textSize=14f;minHeight=dp(48);minimumHeight=dp(48);maxLines=2
         setPadding(dp(10),dp(10),dp(10),dp(10));setTextColor(WalletPalette.INK)
         typeface=ResourcesCompat.getFont(this@QuickCardActivity,R.font.inter_700)?:Typeface.DEFAULT_BOLD
         background=RippleDrawable(ColorStateList.valueOf(0x224D65FF),rounded(WalletPalette.PANEL,20),rounded(Color.WHITE,20))

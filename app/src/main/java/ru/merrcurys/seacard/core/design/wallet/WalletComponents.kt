@@ -3,6 +3,8 @@ package ru.merrcurys.seacard.core.design.wallet
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -31,12 +33,14 @@ fun WalletTitle(text:String,modifier:Modifier=Modifier,large:Boolean=false) {
 
 @Composable
 fun WalletSearchField(value:String,onValueChange:(String)->Unit,placeholder:String,modifier:Modifier=Modifier){
+    val keyboard=LocalSoftwareKeyboardController.current
     TextField(
         value=value,onValueChange=onValueChange,modifier=modifier.fillMaxWidth(),singleLine=true,
         shape=WalletShapes.medium,placeholder={Text(placeholder,color=MaterialTheme.colorScheme.onSurfaceVariant)},
         leadingIcon={Icon(Icons.Default.Search,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)},
         trailingIcon={if(value.isNotEmpty())IconButton(onClick={onValueChange("")}){Icon(Icons.Default.Close,"Очистить поиск")}},
         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
+        keyboardActions=KeyboardActions(onSearch={keyboard?.hide()}),
         colors=TextFieldDefaults.colors(
             focusedContainerColor=MaterialTheme.colorScheme.surface,unfocusedContainerColor=MaterialTheme.colorScheme.surface,
             focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent)

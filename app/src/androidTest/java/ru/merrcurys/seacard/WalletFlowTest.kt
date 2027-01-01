@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.swipeDown
+import androidx.test.espresso.action.ViewActions.swipeLeft
 import ru.merrcurys.seacard.features.quick.QuickFavorites
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
@@ -63,6 +64,8 @@ class WalletFlowTest {
             capture(c,"checkout")
             onView(withText("☆ В избранное")).perform(click())
             onView(withText("★ Избранное")).check(matches(isDisplayed()))
+            onView(withText(name)).perform(swipeLeft())
+            onView(withContentDescription("Код карты "+name)).check(matches(isDisplayed()))
             onView(withText(name)).perform(swipeDown())
             ui.waitUntil(15_000){ui.onAllNodesWithText("Найти карту").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
             ui.onNodeWithText("Избранное").assertIsDisplayed()
@@ -92,6 +95,29 @@ class WalletFlowTest {
             ui.onNodeWithText("Сканировать карту").assertIsDisplayed()
             ui.onNodeWithText("X5 ID").assertDoesNotExist()
         } finally { if(id in QuickFavorites.ids(c))QuickFavorites.toggle(c,id);runBlocking { dao.deleteById(id) } }
+    }
+    @Test fun noCoverLongNameUsesWholeHeaderAndCodeRemainsVisible(){
+        val c=ui.activity
+        val dao=DatabaseProvider.get(c).cardDao()
+        val name="Длинное название собственной карты для покупок в магазине"
+        val id=runBlocking{dao.insert(CardEntity(name=name,code="LOCAL-TEST-1234",type="qr",addTime=System.currentTimeMillis(),usageCount=0,color=Color.BLUE,frontCoverPath=null,backCoverPath=null,note=null))}
+        try{
+            ui.waitUntil(20_000){ui.onAllNodesWithText(name).fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithText(name).performClick()
+            val until=System.currentTimeMillis()+15_000
+            while(true){
+                try{onView(withContentDescription("Код карты "+name)).check(matches(isDisplayed()));break}
+                catch(e:Throwable){if(System.currentTimeMillis()>=until)throw e;Thread.sleep(150)}
+            }
+            onView(withText(name)).check{view,_->
+                val header=view.parent as android.view.ViewGroup
+                check(view.width>=header.width*0.9f)
+                check(view is android.widget.TextView&&view.lineCount<=3)
+            }
+            onView(withText("LOCAL-TEST-1234")).check(matches(isDisplayed()))
+            androidx.test.espresso.Espresso.pressBack()
+            ui.waitUntil(15_000){ui.onAllNodesWithText(name).fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+        }finally{runBlocking{dao.deleteById(id)}}
     }
     @Test fun overlappingCardsRemainIndividuallyClickable(){
         val c=ui.activity

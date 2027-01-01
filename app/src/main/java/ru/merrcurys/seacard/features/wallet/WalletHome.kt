@@ -82,7 +82,8 @@ fun WalletHome(
     var removingOnline by remember { mutableStateOf<PartnerProviders?>(null) }
     var listMode by remember { mutableStateOf(prefs.getBoolean("list-mode",false)) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
-    val compactRows=listMode||LocalDensity.current.fontScale>1.15f
+    val largeText=LocalDensity.current.fontScale>1.15f
+    val compactRows=listMode||largeText
     val illustrated=rememberMascotStyle()
     var query by rememberSaveable { mutableStateOf("") }
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -97,8 +98,8 @@ fun WalletHome(
     }
     val quick=remember(searched,favorites){ QuickFavorites.ordered(searched,favorites) }
     val others=remember(searched,quick,favoritesOnly){if(favoritesOnly)emptyList() else searched.filterNot { c->quick.any{it.id==c.id} }}
-    BackHandler(enabled=query.isNotEmpty()||adding||choosingAccount||menu) {
-        when { choosingAccount->choosingAccount=false; adding->adding=false;menu->menu=false;else->query="" }
+    BackHandler(enabled=query.isNotEmpty()||adding||choosingAccount||menu||favoritesOnly) {
+        when { choosingAccount->choosingAccount=false; adding->adding=false;menu->menu=false;query.isNotEmpty()->query="";else->favoritesOnly=false }
     }
     MaterialTheme(colorScheme=WalletColorScheme,typography=ru.merrcurys.seacard.core.design.Typography,shapes=WalletShapes) {
         Box(Modifier.fillMaxSize().background(Bg),contentAlignment=Alignment.TopCenter) {
@@ -110,7 +111,7 @@ fun WalletHome(
                 TopAppBar(
                     title={ WalletTitle("Мои карты",large=true) },
                     actions={
-                        IconButton(onClick={listMode=!listMode;prefs.edit().putBoolean("list-mode",listMode).apply()}){
+                        if(!largeText)IconButton(onClick={listMode=!listMode;prefs.edit().putBoolean("list-mode",listMode).apply()}){
                             Icon(if(listMode)Icons.Default.ViewAgenda else Icons.Default.ViewList,if(listMode)"Показать стопку" else "Показать список")
                         }
                         Box {
@@ -168,7 +169,7 @@ fun WalletHome(
                     }
                 }
                 if(quick.isNotEmpty()) {
-                    item(key="favorite-heading"){Section("Избранное",quick.size,walletMotion())}
+                    item(key="favorite-heading"){Section(if(favoritesOnly)"Избранные карты" else "Избранное",quick.size,walletMotion())}
                     if(compactRows || query.isNotBlank()) {
                         items(quick,key={"fav-"+it.id}){card->WalletCardRow(card,true,illustrated,walletMotion()){onCard(card)}}
                     } else {
@@ -353,26 +354,35 @@ fun WalletHome(
                                 .clickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel="Открыть код"){onCard(card)}){
                                 if(art!=null){
                                     Column(Modifier.align(Alignment.TopStart).fillMaxWidth(if(front)0.54f else 0.70f)
-                                        .heightIn(min=exposed).padding(start=18.dp,end=8.dp,top=if(front)16.dp else 8.dp,bottom=8.dp),
+                                        .heightIn(min=exposed).padding(start=18.dp,end=8.dp,top=if(front)16.dp else 6.dp,bottom=if(front)8.dp else 4.dp),
                                         verticalArrangement=if(front)Arrangement.Top else Arrangement.Center){
-                                        Text(card.name,style=MaterialTheme.typography.titleLarge,fontSize=if(front)24.sp else if(cards.size>=6)18.sp else 20.sp,
-                                            lineHeight=if(front)27.sp else if(cards.size>=6)20.sp else 22.sp,fontWeight=FontWeight.Bold,color=foreground,
-                                            maxLines=2,overflow=TextOverflow.Ellipsis)
-                                        if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(16.dp))
+                                        Row(verticalAlignment=Alignment.CenterVertically){
+                                            Text(card.name,modifier=Modifier.weight(1f,fill=false),style=MaterialTheme.typography.titleLarge,
+                                                fontSize=if(front)24.sp else if(cards.size>=6)18.sp else 20.sp,
+                                                lineHeight=if(front)27.sp else if(cards.size>=6)20.sp else 22.sp,fontWeight=FontWeight.Bold,color=foreground,
+                                                maxLines=if(front)3 else 2,overflow=TextOverflow.Ellipsis)
+                                            if(star){Spacer(Modifier.width(4.dp));Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(16.dp))}
+                                        }
                                     }
                                     if(front)Text("≈",fontSize=28.sp,fontWeight=FontWeight.Medium,color=foreground,
                                         modifier=Modifier.align(Alignment.BottomStart).padding(18.dp))
                                 }else{
+                                    val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
+                                    if(front&&model!=null){
+                                        var artworkReady by remember(model){mutableStateOf(false)}
+                                        AsyncImage(model=model,contentDescription=null,contentScale=ContentScale.Fit,
+                                            modifier=Modifier.fillMaxSize().padding(top=exposed,bottom=8.dp,start=12.dp,end=12.dp)
+                                                .then(if(artworkReady)Modifier.testTag("cover-ready-"+card.name) else Modifier),
+                                            onSuccess={artworkReady=true},onError={artworkReady=false})
+                                    }
                                     Row(Modifier.align(Alignment.TopStart).fillMaxWidth().height(exposed).padding(horizontal=WalletGrid.M),
                                         verticalAlignment=Alignment.CenterVertically){
-                                        val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
-                                        StoreLogo(model,card.name)
-                                        Spacer(Modifier.width(WalletGrid.M))
+                                        if(!front||model==null){StoreLogo(model,card.name);Spacer(Modifier.width(WalletGrid.M))}
                                         Text(card.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=foreground,
                                             maxLines=2,overflow=TextOverflow.Ellipsis)
                                         if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(18.dp))
                                         Spacer(Modifier.width(WalletGrid.S))
-                                        Icon(if(card.type=="none")Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner,null,tint=foreground,modifier=Modifier.size(23.dp))
+                                        Icon(if(card.type=="none") Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner,null,tint=foreground,modifier=Modifier.size(23.dp))
                                     }
                                 }
                             }
