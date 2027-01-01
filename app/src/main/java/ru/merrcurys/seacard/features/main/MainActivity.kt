@@ -382,7 +382,12 @@ class MainActivity : ComponentActivity() {
                         )
                     } else if (!showManager) {
                         WalletHome(walletCards,cardsFromDbReady,walletFavorites,
-                            onCard={card -> cardDetailLauncher.launch(Intent(context,QuickCardActivity::class.java).putExtra("card_id",card.id))},
+                            onCard={card,origin ->
+                                val launch=Intent(context,QuickCardActivity::class.java).putExtra("card_id",card.id)
+                                origin?.writeTo(launch)
+                                cardDetailLauncher.launch(launch)
+                                if(origin!=null)overridePendingTransition(0,0)
+                            },
                             onAdd={viewModel.selectTab(TabSelection.All);scanCardLauncher.launch(Intent(context,ScanCardActivity::class.java))},
                             onChooseCover={viewModel.selectTab(TabSelection.All);viewModel.setShowCoverPicker(true)},
                             onManage={showManager=true},

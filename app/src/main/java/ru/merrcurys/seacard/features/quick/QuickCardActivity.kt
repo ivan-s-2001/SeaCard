@@ -13,6 +13,11 @@ import android.view.ViewConfiguration
 import android.text.TextUtils
 import androidx.core.widget.TextViewCompat
 import android.animation.ValueAnimator
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.graphics.Rect
+import android.view.animation.PathInterpolator
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.res.ResourcesCompat
 import ru.merrcurys.seacard.core.design.wallet.MascotCatalog
 import ru.merrcurys.seacard.core.design.applySeaCardSystemBarColors
@@ -49,6 +54,14 @@ class QuickCardActivity : ComponentActivity() {
     private lateinit var root: LinearLayout
     private lateinit var titleView: TextView
     private lateinit var brandHeader: FrameLayout
+    private lateinit var ticket: LinearLayout
+    private lateinit var seam: TicketSeamView
+    private var origin:CardMotionOrigin?=null
+    private var openMotion:ValueAnimator?=null
+    private var opened=false
+    private var closing=false
+    private var compactTicket=false
+    private var faceHeightDp=164
     private lateinit var brandLogo: ImageView
     private lateinit var codeBox: FrameLayout
     private lateinit var valueView: TextView
@@ -66,27 +79,29 @@ class QuickCardActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applySeaCardSystemBarColors()
+        origin=CardMotionOrigin.from(intent)
         val prefs = getSharedPreferences(SettingsKeys.PREFS_NAME, MODE_PRIVATE)
         if (prefs.getBoolean(SettingsKeys.KEY_KEEP_SCREEN_ON,true)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (prefs.getBoolean(SettingsKeys.KEY_MAX_BRIGHTNESS,true)) window.attributes = window.attributes.apply { screenBrightness = 1f }
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            clipChildren=false;clipToPadding=false
             setBackgroundColor(WalletPalette.BG)
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, wi ->
             val i = wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(i.left+dp(16),i.top+dp(8),i.right+dp(16),i.bottom+dp(10)); wi
+            view.setPadding(i.left+dp(18),i.top+dp(8),i.right+dp(18),i.bottom+dp(10)); wi
         }
         val close = action("←  Кошелёк").apply { gravity=Gravity.CENTER_VERTICAL or Gravity.START; setOnClickListener {closeToWallet()} }
         root.addView(close, LinearLayout.LayoutParams(-2,-2).apply {gravity=Gravity.START})
-        titleView = label("Открываем карту",24f,true).apply {
+        titleView = label("Открываем карту",29f,true).apply {
             maxLines=3;ellipsize=TextUtils.TruncateAt.END;gravity=Gravity.START or Gravity.TOP
-            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,15,24,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,15,29,1,android.util.TypedValue.COMPLEX_UNIT_SP)
             setTextColor(WalletPalette.INK);setPadding(dp(18),dp(16),dp(6),dp(6))
         }
         brandLogo=ImageView(this).apply {scaleType=ImageView.ScaleType.FIT_CENTER;visibility=View.INVISIBLE}
         brandHeader=FrameLayout(this).apply {
-            background=rounded(WalletPalette.PANEL,24)
+            background=roundedEdge(WalletPalette.PANEL,true)
             clipToOutline=true
             addView(brandLogo,FrameLayout.LayoutParams(dp(140),-1,Gravity.END or Gravity.CENTER_VERTICAL).apply{rightMargin=dp(10)})
             addView(titleView,FrameLayout.LayoutParams(dp(180),-1,Gravity.START or Gravity.TOP))
@@ -98,13 +113,21 @@ class QuickCardActivity : ComponentActivity() {
             }
         }
         val compact=resources.configuration.screenHeightDp<520||resources.configuration.fontScale>1.3f
-        val coverHeight=if(compact)124 else if(resources.configuration.screenHeightDp<700)140 else 164
-        root.addView(brandHeader,LinearLayout.LayoutParams(-1,dp(coverHeight)).apply{topMargin=dp(8)})
-        codeBox = FrameLayout(this).apply {
-            background=rounded(Color.WHITE,24)
-            setPadding(dp(12),dp(12),dp(12),dp(12))
+        val coverHeight=if(compact)124 else ((resources.configuration.screenWidthDp-36)/1.62f).toInt().coerceIn(140,232)
+        compactTicket=compact;faceHeightDp=coverHeight
+        ticket=LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL;clipChildren=false;clipToPadding=false
+            background=rounded(Color.WHITE,24);elevation=dp(4).toFloat()
         }
-        root.addView(codeBox,(if(compact)LinearLayout.LayoutParams(-1,dp(300)) else LinearLayout.LayoutParams(-1,0,1f)).apply{topMargin=-dp(8)})
+        root.addView(ticket,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
+        ticket.addView(brandHeader,LinearLayout.LayoutParams(-1,dp(coverHeight)))
+        seam=TicketSeamView(this)
+        ticket.addView(seam,LinearLayout.LayoutParams(-1,dp(22)))
+        codeBox = FrameLayout(this).apply {
+            background=roundedEdge(Color.WHITE,false)
+            setPadding(dp(16),dp(14),dp(16),dp(16))
+        }
+        ticket.addView(codeBox,LinearLayout.LayoutParams(-1,dp(paperHeightDp(false))))
         valueView = label("",16f,false).apply {setTextColor(0xFF17171B.toInt());maxLines=2}
         // One continuous card-and-ticket. Dragging only its artwork down returns to the wallet.
         var downY=0f
@@ -115,21 +138,20 @@ class QuickCardActivity : ComponentActivity() {
         val slop=ViewConfiguration.get(this).scaledTouchSlop
         if(!compact)brandHeader.setOnTouchListener { _,event->
             when(event.actionMasked){
-                MotionEvent.ACTION_DOWN->{downY=event.rawY;downX=event.rawX;distance=0f;dragging=false;horizontal=false;root.animate().cancel();root.alpha=1f;root.translationY=0f;true}
+                MotionEvent.ACTION_DOWN->{downY=event.rawY;downX=event.rawX;distance=0f;dragging=false;horizontal=false;completeOpening();ticket.animate().cancel();ticket.translationY=0f;true}
                 MotionEvent.ACTION_MOVE->{
                     val dx=kotlin.math.abs(event.rawX-downX);val dy=event.rawY-downY
                     if(!dragging&&!horizontal&&(dx>slop||kotlin.math.abs(dy)>slop)){
                         if(dy>slop&&dy>dx)dragging=true else horizontal=true
                     }
-                    if(dragging){distance=dy.coerceAtLeast(0f);root.translationY=distance*0.75f}
+                    if(dragging){distance=dy.coerceAtLeast(0f);ticket.translationY=distance*0.78f;ticket.rotation=((event.rawX-downX)*0.018f).coerceIn(-3f,3f)}
                     true
                 }
                 MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{
                     if(event.actionMasked==MotionEvent.ACTION_UP&&dragging&&distance>=dp(80)){
-                        if(ValueAnimator.areAnimatorsEnabled())root.animate().translationY(root.height.toFloat()).setDuration(180).withEndAction{closeToWallet()}.start()
-                        else closeToWallet()
-                    }else if(ValueAnimator.areAnimatorsEnabled())root.animate().translationY(0f).alpha(1f).setDuration(180).start()
-                    else {root.translationY=0f;root.alpha=1f}
+                        closeToWallet()
+                    }else if(ValueAnimator.areAnimatorsEnabled())ticket.animate().translationY(0f).rotation(0f).setInterpolator(PathInterpolator(0.15f,1.3f,0.4f,1f)).setDuration(300).start()
+                    else {ticket.translationY=0f;ticket.rotation=0f}
                     true
                 }
                 else->true
@@ -148,34 +170,112 @@ class QuickCardActivity : ComponentActivity() {
         shortcut = action("Ярлык").apply { setOnClickListener { card?.let { pin(it) } } }
         quickTools.addView(favorite,LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=dp(4)})
         quickTools.addView(shortcut,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(4)})
-        root.addView(quickTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
+        root.addView(quickTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(12) })
+        if(!compact)root.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
         edit = action("Редактировать").apply { setOnClickListener { card?.let {
             startActivity(Intent(this@QuickCardActivity, CardDetailActivity::class.java).putExtra("card_id",it.id))
         }}}
         root.addView(edit,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         if(compact)setContentView(ScrollView(this).apply{isFillViewport=true;setBackgroundColor(WalletPalette.BG);addView(root,FrameLayout.LayoutParams(-1,-2))}) else setContentView(root)
-        if(ValueAnimator.areAnimatorsEnabled()){root.alpha=0.88f;root.translationY=dp(18).toFloat();root.animate().alpha(1f).translationY(0f).setDuration(230).start()}
+        if(ValueAnimator.areAnimatorsEnabled()){
+            ticket.background=null;ticket.elevation=0f;brandHeader.alpha=0f;seam.alpha=0f;codeBox.alpha=0f
+        }else opened=true
+        onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true){override fun handleOnBackPressed(){closeToWallet()}})
         load(intent.getLongExtra("card_id",-1))
     }
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent); setIntent(intent); load(intent.getLongExtra("card_id",-1))
+        super.onNewIntent(intent); completeOpening();origin=CardMotionOrigin.from(intent);setIntent(intent); load(intent.getLongExtra("card_id",-1))
     }
     override fun onRestart() { super.onRestart(); load(intent.getLongExtra("card_id",-1),false) }
 
+    private fun completeOpening(){
+        openMotion?.cancel();openMotion=null
+        opened=true
+        brandHeader.alpha=1f;brandHeader.translationX=0f;brandHeader.translationY=0f
+        brandHeader.scaleX=1f;brandHeader.scaleY=1f;brandHeader.clipBounds=null;brandHeader.rotation=0f;brandHeader.translationZ=0f
+        codeBox.animate().cancel();codeBox.alpha=1f;codeBox.translationY=0f;codeBox.scaleY=1f
+        seam.animate().cancel();seam.alpha=1f
+        ticket.background=rounded(Color.WHITE,24);ticket.elevation=dp(4).toFloat()
+    }
+    private fun beginOpening(){
+        if(opened||openMotion!=null)return
+        brandHeader.doOnLayout{
+            if(opened||closing||openMotion!=null)return@doOnLayout
+            if(!ValueAnimator.areAnimatorsEnabled()){completeOpening();return@doOnLayout}
+            val p=IntArray(2);brandHeader.getLocationInWindow(p)
+            val from=origin?.takeIf{it.valid()}
+            val w=brandHeader.width.coerceAtLeast(1);val h=brandHeader.height.coerceAtLeast(1)
+            val dx=from?.let{it.x-p[0]}?.toFloat()?:0f
+            val dy=from?.let{it.y-p[1]}?.toFloat()?:dp(18).toFloat()
+            val sx=from?.let{it.width.toFloat()/w}?:1f
+            val sy=from?.let{it.height.toFloat()/h}?:1f
+            val fraction=from?.let{it.visibleHeight.toFloat()/it.height}?:1f
+            brandHeader.pivotX=0f;brandHeader.pivotY=0f;brandHeader.alpha=1f;brandHeader.translationZ=dp(6).toFloat()
+            codeBox.pivotY=0f;codeBox.translationY=-minOf(codeBox.height*0.30f,dp(80).toFloat());codeBox.scaleY=0.62f
+            seam.animate().alpha(1f).setStartDelay(125).setDuration(220).start()
+            codeBox.animate().alpha(1f).translationY(0f).scaleY(1f).setStartDelay(125).setDuration(365)
+                .setInterpolator(PathInterpolator(0.22f,0.85f,0.23f,1f)).start()
+            val anim=ValueAnimator.ofFloat(0f,1f).apply{
+                duration=450;interpolator=PathInterpolator(0.3f,0.72f,0.26f,1f)
+                addUpdateListener{
+                    val t=it.animatedValue as Float
+                    brandHeader.translationX=dx*(1-t);brandHeader.translationY=dy*(1-t)
+                    brandHeader.scaleX=sx+(1-sx)*t;brandHeader.scaleY=sy+(1-sy)*t
+                    brandHeader.clipBounds=Rect(0,0,w,(h*(fraction+(1-fraction)*t)).toInt().coerceIn(1,h))
+                }
+                addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(animation:Animator){openMotion=null;completeOpening()}})
+            }
+            openMotion=anim;anim.start()
+        }
+    }
     private fun closeToWallet(){
-        if(isTaskRoot)startActivity(Intent(this,MainActivity::class.java))
-        finish()
+        if(closing)return
+        closing=true
+        completeOpening()
+        fun finishNow(){
+            if(isTaskRoot)startActivity(Intent(this,MainActivity::class.java))
+            finish()
+            if(origin!=null)overridePendingTransition(0,0)
+        }
+        if(!ValueAnimator.areAnimatorsEnabled()){finishNow();return}
+        if(origin==null){ticket.animate().alpha(0f).translationY(dp(40).toFloat()).setDuration(200).withEndAction{finishNow()}.start();return}
+        ticket.background=null;ticket.elevation=0f
+        codeBox.animate().alpha(0f).scaleY(0.75f).setStartDelay(0).setDuration(180).start()
+        seam.animate().alpha(0f).setStartDelay(0).setDuration(140).start()
+        val p=IntArray(2);brandHeader.getLocationInWindow(p)
+        val target=origin!!;val w=brandHeader.width.coerceAtLeast(1);val h=brandHeader.height.coerceAtLeast(1)
+        val dx=(target.x-p[0]).toFloat();val dy=(target.y-p[1]).toFloat()
+        val sx=target.width.toFloat()/w;val sy=target.height.toFloat()/h
+        val f=target.visibleHeight.toFloat()/target.height
+        brandHeader.pivotX=0f;brandHeader.pivotY=0f;brandHeader.translationZ=dp(6).toFloat()
+        ValueAnimator.ofFloat(0f,1f).apply{
+            duration=300;interpolator=PathInterpolator(0.22f,0.85f,0.23f,1f)
+            addUpdateListener{a->
+                val t=a.animatedValue as Float
+                brandHeader.translationX=dx*t;brandHeader.translationY=dy*t
+                brandHeader.scaleX=1+(sx-1)*t;brandHeader.scaleY=1+(sy-1)*t
+                brandHeader.clipBounds=Rect(0,0,w,(h*(1+(f-1)*t)).toInt().coerceIn(1,h))
+            }
+            addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(animation:Animator){finishNow()}})
+            start()
+        }
+    }
+    private fun paperHeightDp(square:Boolean):Int{
+        val ideal=if(square)310 else 208
+        if(compactTicket)return ideal
+        val remaining=resources.configuration.screenHeightDp-faceHeightDp-244
+        return minOf(ideal,remaining.coerceAtLeast(if(square)218 else 170))
     }
     private fun updateHeaderWidth(containerWidth:Int=brandHeader.width){
         if(containerWidth<=0)return
-        brandLogo.layoutParams=(brandLogo.layoutParams as FrameLayout.LayoutParams).apply{width=(containerWidth*0.46f).toInt()}
-        titleView.layoutParams=(titleView.layoutParams as FrameLayout.LayoutParams).apply{width=if(headerHasArt)(containerWidth*0.54f).toInt() else containerWidth}
+        brandLogo.layoutParams=(brandLogo.layoutParams as FrameLayout.LayoutParams).apply{width=(containerWidth*0.48f).toInt()}
+        titleView.layoutParams=(titleView.layoutParams as FrameLayout.LayoutParams).apply{width=if(headerHasArt)(containerWidth*0.55f).toInt() else containerWidth}
     }
     private fun prepareLoading(){
         card=null;scanReady=false;headerHasArt=false
         titleView.text="Открываем карту"; valueView.text=""
-        brandHeader.background=rounded(WalletPalette.PANEL,24);titleView.setTextColor(WalletPalette.INK)
+        brandHeader.background=roundedEdge(WalletPalette.PANEL,true);seam.tone=WalletPalette.PANEL;titleView.setTextColor(WalletPalette.INK)
         brandLogo.setImageDrawable(null);brandLogo.visibility=View.GONE;updateHeaderWidth()
         favorite.isEnabled=false; shortcut.isEnabled=false; edit.isEnabled=false
         codeBox.removeAllViews()
@@ -197,7 +297,7 @@ class QuickCardActivity : ComponentActivity() {
             if(generation!=token) return@launch
             if(result==null) {
                 if(reuse)prepareLoading()
-                titleView.text="Карта не найдена"; showMessage("Откройте кошелёк и выберите другую карту"); return@launch
+                titleView.text="Карта не найдена"; beginOpening();showMessage("Откройте кошелёк и выберите другую карту"); return@launch
             }
             val style=MascotCatalog.enabled(this@QuickCardActivity)
             if(reuse&&previous!=null&&previous.copy(usageCount=result.usageCount)==result&&renderedStyle==style&&renderedDark==WalletPalette.isDark){
@@ -208,9 +308,11 @@ class QuickCardActivity : ComponentActivity() {
             if(reuse)prepareLoading()
             renderedStyle=style;renderedDark=WalletPalette.isDark
             card=result; titleView.text=result.name
+            val square=result.type.lowercase() in setOf("qr","aztec","datamatrix")
+            codeBox.layoutParams=(codeBox.layoutParams as LinearLayout.LayoutParams).apply{height=dp(paperHeightDp(square))}
             val art=if(style)MascotCatalog.art(this@QuickCardActivity,result.frontCoverPath) else null
             val tone=art?.background?:WalletPalette.cardTone(result.color)
-            brandHeader.background=rounded(tone,24)
+            brandHeader.background=roundedEdge(tone,true);seam.tone=tone
             titleView.setTextColor(art?.foreground?:WalletPalette.cardForeground(tone))
             // Reserve cover space before measuring the code, so late artwork cannot reflow it.
             headerHasArt=!result.frontCoverPath.isNullOrBlank();updateHeaderWidth()
@@ -221,6 +323,7 @@ class QuickCardActivity : ComponentActivity() {
                 if(generation!=token){cover?.recycle();return@launch}
                 if(cover!=null){brandLogo.setImageBitmap(cover);brandLogo.visibility=View.VISIBLE}
                 else {headerHasArt=false;updateHeaderWidth()}
+                beginOpening()
             }
             valueView.text=if(result.code.length <= 45) result.code else ""
             favorite.isEnabled=true; shortcut.isEnabled=true; edit.isEnabled=true
@@ -231,7 +334,9 @@ class QuickCardActivity : ComponentActivity() {
                     valueView.measure(View.MeasureSpec.makeMeasureSpec((codeBox.width-codeBox.paddingLeft-codeBox.paddingRight).coerceAtLeast(0),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
                     valueView.measuredHeight+dp(12)
                 }else 0
-                val side=minOf(codeBox.width-codeBox.paddingLeft-codeBox.paddingRight,codeBox.height-codeBox.paddingTop-codeBox.paddingBottom-numberReserve)
+                val availableWidth=codeBox.width-codeBox.paddingLeft-codeBox.paddingRight
+                val availableHeight=codeBox.height-codeBox.paddingTop-codeBox.paddingBottom-numberReserve
+                val side=minOf(availableWidth,if(square)availableHeight else availableHeight*3)
                 lifecycleScope.launch {
                     val bitmap=withContext(Dispatchers.Default) { QuickBarcode.bitmap(result.code,result.type,side) }
                     if(generation!=token) { bitmap?.recycle(); return@launch }
@@ -302,6 +407,7 @@ class QuickCardActivity : ComponentActivity() {
         this.text=text; textSize=size; setTextColor(Color.WHITE); gravity=Gravity.CENTER
         typeface=ResourcesCompat.getFont(this@QuickCardActivity,if(bold)R.font.manrope_700 else R.font.inter_400)?:if(bold)Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
+    private fun roundedEdge(color:Int,top:Boolean)=GradientDrawable().apply{setColor(color);val r=dp(24).toFloat();cornerRadii=if(top)floatArrayOf(r,r,r,r,0f,0f,0f,0f) else floatArrayOf(0f,0f,0f,0f,r,r,r,r)}
     private fun rounded(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
     private fun action(caption:String)=Button(this).apply{
         text=caption;isAllCaps=false;textSize=14f;minHeight=dp(48);minimumHeight=dp(48);maxLines=2

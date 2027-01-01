@@ -42,6 +42,11 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.graphics.Brush
+import ru.merrcurys.seacard.features.quick.CardMotionOrigin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.BorderStroke
@@ -73,7 +78,7 @@ private fun openProvider(context:Context,p:PartnerProviders){
 @Composable
 fun WalletHome(
     cards:List<Card>, ready:Boolean, favorites:List<Long>,
-    onCard:(Card)->Unit, onAdd:()->Unit, onChooseCover:()->Unit, onManage:()->Unit, onSettings:()->Unit
+    onCard:(Card,CardMotionOrigin?)->Unit, onAdd:()->Unit, onChooseCover:()->Unit, onManage:()->Unit, onSettings:()->Unit
 ) {
     val context=LocalContext.current
     val prefs=remember(context){context.getSharedPreferences("online-wallet-shortcuts",Context.MODE_PRIVATE)}
@@ -172,7 +177,7 @@ fun WalletHome(
                 if(quick.isNotEmpty()) {
                     item(key="favorite-heading"){Section(if(favoritesOnly)"Избранные карты" else "Избранное",quick.size,walletMotion())}
                     if(compactRows || query.isNotBlank()) {
-                        items(quick,key={"fav-"+it.id}){card->WalletCardRow(card,true,illustrated,walletMotion()){onCard(card)}}
+                        items(quick,key={"fav-"+it.id}){card->WalletCardRow(card,true,illustrated,walletMotion()){onCard(card,null)}}
                     } else {
                         items(quick.chunked(8),key={deck->"fav-deck-"+deck.first().id}){deck->
                             WalletDeck(deck,true,illustrated,walletMotion(),onCard)
@@ -182,7 +187,7 @@ fun WalletHome(
                 if(others.isNotEmpty()) {
                     item(key="all-heading"){Section(if(quick.isEmpty())"Все карты" else "Остальные карты",others.size,walletMotion())}
                     if(compactRows || query.isNotBlank()){
-                        items(others,key={"card-"+it.id}){card->WalletCardRow(card,false,illustrated,walletMotion()){onCard(card)}}
+                        items(others,key={"card-"+it.id}){card->WalletCardRow(card,false,illustrated,walletMotion()){onCard(card,null)}}
                     } else {
                         items(others.chunked(8),key={deck->"all-deck-"+deck.first().id}){deck->
                             WalletDeck(deck,false,illustrated,walletMotion(),onCard)
@@ -318,12 +323,14 @@ fun WalletHome(
 
 
 /** Full card faces with exactly one exposed, clickable header per overlapping card. */
-@Composable private fun WalletDeck(cards:List<Card>,star:Boolean,illustrated:Boolean,modifier:Modifier=Modifier,onCard:(Card)->Unit) {
+@Composable private fun WalletDeck(cards:List<Card>,star:Boolean,illustrated:Boolean,modifier:Modifier=Modifier,onCard:(Card,CardMotionOrigin?)->Unit) {
     val context=LocalContext.current
+    val screenHeight=LocalConfiguration.current.screenHeightDp
+    val density=LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val exposed=when{cards.size>=6->60.dp;cards.size>=4->66.dp;else->72.dp}
         val faceWidth=maxWidth
-        val faceHeight=(maxWidth/1.574f).coerceIn(148.dp,232.dp)
+        val faceHeight=(maxWidth/1.62f).coerceIn(148.dp,232.dp)
+        val exposed=((screenHeight-faceHeight.value-287f)/(cards.size-1).coerceAtLeast(1)).coerceIn(61f,99f).dp
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(exposed-faceHeight)) {
             cards.forEachIndexed { index,card->
                 key(card.id){
@@ -333,34 +340,39 @@ fun WalletHome(
                     val foreground=Color(art?.foreground?:WalletPalette.cardForeground(WalletPalette.cardTone(card.color)))
                     val interaction=remember{MutableInteractionSource()}
                     val pressed by interaction.collectIsPressedAsState()
+                    val origin=remember(card.id){arrayOfNulls<CardMotionOrigin>(1)}
                     val pressScale by animateFloatAsState(if(pressed)0.985f else 1f,spring(dampingRatio=0.85f,stiffness=550f),label="card-press")
                     // The click target is exactly the exposed header, not the obscured full face.
                     // Otherwise Compose/accessibility taps the center of the hidden card and opens its neighbour.
-                    Surface(modifier=Modifier.fillMaxWidth().height(faceHeight).zIndex(index.toFloat()).graphicsLayer{scaleX=pressScale;scaleY=pressScale},
-                        shape=WalletShapes.large,color=tone,border=BorderStroke(1.dp,lerp(tone,foreground,0.12f)),
-                        shadowElevation=3.dp) {
+                    Surface(modifier=Modifier.fillMaxWidth().height(faceHeight).zIndex(index.toFloat()).onGloballyPositioned{coords->
+                        val point=coords.positionInWindow()
+                        origin[0]=CardMotionOrigin.of(point.x,point.y,coords.size.width,coords.size.height,with(density){(if(front)faceHeight else exposed).toPx()})
+                    }.graphicsLayer{scaleX=pressScale;scaleY=pressScale},
+                        shape=WalletShapes.large,color=tone,border=BorderStroke(0.7.dp,lerp(tone,Color.White,0.22f)),
+                        shadowElevation=if(front)5.dp else 2.dp) {
                         Box(Modifier.fillMaxSize()){
                             if(art!=null){
                                 var loaded by remember(art.file){mutableStateOf(false)}
-                                val imageSize=if(front)minOf(faceHeight*0.88f,faceWidth*0.46f) else exposed*1.12f
+                                val imageSize=if(front)minOf(faceHeight*0.90f,faceWidth*0.51f) else faceWidth*0.35f
                                 AsyncImage(model="file:///android_asset/"+art.mascotPath,contentDescription=null,
                                     contentScale=ContentScale.Fit,
                                     modifier=Modifier.align(if(front)Alignment.CenterEnd else Alignment.TopEnd)
-                                        .padding(end=if(front)8.dp else 12.dp,top=if(front)4.dp else 0.dp)
+                                        .padding(end=faceWidth*(if(front)0.027f else 0.055f),top=faceWidth*(if(front)0.035f else 0.019f))
                                         .size(imageSize)
                                         .then(if(loaded)Modifier.testTag("cover-ready-"+card.name) else Modifier),
                                     onSuccess={loaded=true})
                             }
+                            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.White.copy(alpha=0.07f),Color.Transparent,Color.Black.copy(alpha=0.035f)))))
                             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(if(front)faceHeight else exposed)
-                                .clickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel="Открыть код"){onCard(card)}){
+                                .clickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel="Открыть код"){onCard(card,origin[0])}){
                                 if(art!=null){
-                                    Column(Modifier.align(Alignment.TopStart).fillMaxWidth(if(front)0.54f else 0.70f)
+                                    Column(Modifier.align(Alignment.TopStart).fillMaxWidth(if(front)0.57f else 0.64f)
                                         .heightIn(min=exposed).padding(start=18.dp,end=8.dp,top=if(front)16.dp else 6.dp,bottom=if(front)8.dp else 4.dp),
                                         verticalArrangement=if(front)Arrangement.Top else Arrangement.Center){
                                         Row(verticalAlignment=Alignment.CenterVertically){
                                             Text(card.name,modifier=Modifier.weight(1f,fill=false),style=MaterialTheme.typography.titleLarge,
-                                                fontSize=if(front)24.sp else if(cards.size>=6)18.sp else 20.sp,
-                                                lineHeight=if(front)27.sp else if(cards.size>=6)20.sp else 22.sp,fontWeight=FontWeight.Bold,color=foreground,
+                                                fontSize=(if(front)(faceWidth.value*(if(card.name.length>18)0.067f else 0.085f)).coerceIn(23f,31f) else (faceWidth.value*0.063f).coerceIn(18f,23f)).sp,
+                                                lineHeight=if(front)29.sp else 23.sp,fontWeight=FontWeight.Bold,color=foreground,
                                                 maxLines=if(front)3 else 2,overflow=TextOverflow.Ellipsis)
                                             if(star){Spacer(Modifier.width(4.dp));Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(16.dp))}
                                         }

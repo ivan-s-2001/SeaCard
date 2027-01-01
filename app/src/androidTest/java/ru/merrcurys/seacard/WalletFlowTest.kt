@@ -61,6 +61,15 @@ class WalletFlowTest {
                 val image=parent.getChildAt(0)
                 check(image is android.widget.ImageView && view.top>=image.bottom && view.top-image.bottom <= 24*view.resources.displayMetrics.density)
             }
+            onView(withText(name)).check{view,_->
+                val plastic=view.parent as android.view.ViewGroup
+                val ticket=plastic.parent as android.widget.LinearLayout
+                check(ticket.childCount==3)
+                val seam=ticket.getChildAt(1)
+                val paper=ticket.getChildAt(2)
+                check(seam.bottom==paper.top&&plastic.bottom==seam.top)
+                check(plastic.width==paper.width&&seam.width==paper.width)
+            }
             capture(c,"checkout")
             onView(withText("☆ В избранное")).perform(click())
             onView(withText("★ Избранное")).check(matches(isDisplayed()))
