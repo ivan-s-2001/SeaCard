@@ -71,7 +71,7 @@ class QuickCardActivity : ComponentActivity() {
         titleView = label("Открываем карту",24f,true).apply { maxLines=3; gravity=Gravity.START; setTextColor(WalletPalette.INK) }
         brandLogo=ImageView(this).apply {scaleType=ImageView.ScaleType.FIT_CENTER;visibility=View.GONE}
         brandHeader=LinearLayout(this).apply {
-            orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minHeight=dp(76)
+            orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(76)
             setPadding(dp(14),dp(12),dp(14),dp(12));background=rounded(WalletPalette.PANEL,16)
             addView(brandLogo,LinearLayout.LayoutParams(dp(64),dp(44)).apply{rightMargin=dp(12)})
             addView(titleView,LinearLayout.LayoutParams(0,-2,1f))
