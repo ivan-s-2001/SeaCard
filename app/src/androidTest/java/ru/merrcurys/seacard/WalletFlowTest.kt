@@ -8,6 +8,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.swipeDown
 import ru.merrcurys.seacard.features.quick.QuickFavorites
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
@@ -62,12 +63,15 @@ class WalletFlowTest {
             capture(c,"checkout")
             onView(withText("☆ В избранное")).perform(click())
             onView(withText("★ Избранное")).check(matches(isDisplayed()))
-            androidx.test.espresso.Espresso.pressBack()
-            ui.waitUntil(15_000){ui.onAllNodesWithText("Найти карту").fetchSemanticsNodes().isNotEmpty()}
+            onView(withText(name)).perform(swipeDown())
+            ui.waitUntil(15_000){ui.onAllNodesWithText("Найти карту").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
             ui.onNodeWithText("Избранное").assertIsDisplayed()
             ui.onNodeWithText(name).assertIsDisplayed()
             ui.waitUntil(10_000){ui.onAllNodesWithTag("cover-ready-"+name,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
             capture(c,"favorites")
+            ui.onNodeWithText("Избранные").performClick()
+            ui.onNodeWithText(name).assertIsDisplayed()
+            ui.onNodeWithText("Все").performClick()
             ui.onNode(hasSetTextAction()).performTextInput("несуществующий магазин")
             ui.onNodeWithText("По запросу ничего не найдено").assertIsDisplayed()
             capture(c,"search-empty")
@@ -173,4 +177,31 @@ class WalletFlowTest {
             check(catalog.cover(context,"cards/pyaterochka.webp")=="cards/pyaterochka.webp")
         } finally {catalog.setEnabled(context,saved)}
     }
+    @Test fun fortyDifferentCoversScrollAndOpenAtBothEnds(){
+        val context=ui.activity
+        val dao=DatabaseProvider.get(context).cardDao()
+        val covers=context.assets.list("cards").orEmpty().filter{it.endsWith(".webp")}.sorted().take(40)
+        check(covers.size==40)
+        val names=covers.indices.map{ "Проверка прокрутки "+it.toString().padStart(2,'0') }
+        val ids=runBlocking{covers.mapIndexed{i,cover->
+            dao.insert(CardEntity(name=names[i],code="1234567890128",type="ean13",
+                addTime=System.currentTimeMillis()+i,usageCount=0,color=Color.BLUE,frontCoverPath="cards/"+cover,backCoverPath=null,note=null))
+        }}
+        try {
+            ui.waitUntil(20_000){ui.onAllNodesWithTag("wallet-list").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            for(name in listOf(names.last(),names.first())){
+                ui.onNodeWithTag("wallet-list").performScrollToNode(hasText(name))
+                ui.onNodeWithText(name).assertIsDisplayed()
+                ui.onNodeWithText(name).performClick()
+                val deadline=System.currentTimeMillis()+15_000
+                while(true){
+                    try{onView(withContentDescription("Код карты "+name)).check(matches(isDisplayed()));break}
+                    catch(e:Throwable){if(System.currentTimeMillis()>=deadline)throw e;Thread.sleep(150)}
+                }
+                androidx.test.espresso.Espresso.pressBack()
+                ui.waitUntil(15_000){ui.onAllNodesWithTag("wallet-list").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            }
+        }finally{runBlocking{ids.forEach{dao.deleteById(it)}}}
+    }
+
 }

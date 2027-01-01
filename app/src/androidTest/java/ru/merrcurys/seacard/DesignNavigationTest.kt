@@ -47,6 +47,12 @@ class DesignNavigationTest {
         ui.onNodeWithText("Закрыть").assertIsDisplayed()
         capture("appearance")
         ui.onNodeWithText("Закрыть").performClick()
+        ui.onNodeWithText("Тема приложения").performScrollTo().performClick()
+        ui.onNodeWithText("Тёмная").performClick()
+        check(ru.merrcurys.seacard.core.design.wallet.WalletPalette.isDark)
+        ui.onNodeWithText("Тема приложения").performScrollTo().performClick()
+        ui.onNodeWithText("Светлая").performClick()
+        check(!ru.merrcurys.seacard.core.design.wallet.WalletPalette.isDark)
         // Toggle only the synthetic emulator, never a user's production wallet.
         val folderRow=ui.onNodeWithText("Вкладки")
         folderRow.performScrollTo().performClick()

@@ -118,6 +118,7 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
         }
     }
     val magnitNative=remember(web){MagnitPortalReadAdapter(PortalReadTransport(web))}
+    val x5Native=remember(web){X5PageReadAdapter(web)}
     DisposableEffect(lifecycle){
         val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP){visibleQr=null;showNative=false}}
         lifecycle.addObserver(observer)
@@ -241,6 +242,9 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
             if(provider==OfficialLoyalty.MAGNIT&&pageReady&&MagnitPortalReadPolicy.pageAllowed(currentPage)){
                 Button(onClick={showNative=true},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)){Text("Баллы, категории и карта")}
             }
+            if(provider==OfficialLoyalty.X5&&pageReady&&X5PageReadPolicy.allows(currentPage)){
+                Button(onClick={showNative=true},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)){Text("Баллы и данные карты")}
+            }
             if(provider==OfficialLoyalty.X5&&pageReady&&X5VisibleQrPolicy.allows(currentPage)){
                 Button(onClick={
                     if(!qrBusy){qrBusy=true;notice=null
@@ -275,7 +279,8 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
     if(showNative){
         // Keep the official WebView attached behind the native read-only screen.
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
-            NativeLoyaltyScreen(LoyaltyProvider.MAGNIT,magnitNative,null,{}){showNative=false}
+            NativeLoyaltyScreen(if(provider==OfficialLoyalty.MAGNIT)LoyaltyProvider.MAGNIT else LoyaltyProvider.X5,
+                if(provider==OfficialLoyalty.MAGNIT)magnitNative else x5Native,null,{}){showNative=false}
         }
     }
     }

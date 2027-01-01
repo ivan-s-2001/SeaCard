@@ -20,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -201,18 +202,18 @@ fun CardCoverPickerScreen(
                             items(filteredCovers, key = { it }) { coverName ->
                                 val assetPath = "cards/$coverName"
                                 val displayName = coverNameMap[coverName] ?: coverName.substringBeforeLast('.')
-                                Surface(onClick={onCoverSelected(assetPath)},shape=WalletShapes.large,color=Panel) {
-                                    Column(Modifier.fillMaxWidth().padding(WalletGrid.S),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)) {
-                                        var loaded by remember(assetPath){mutableStateOf(false)}
+                                Surface(onClick={onCoverSelected(assetPath)},shape=WalletShapes.large,color=Color.Transparent) {
+                                    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                        var loaded by remember(assetPath,illustrated){mutableStateOf(false)}
                                         Box(Modifier.fillMaxWidth().aspectRatio(1.574f)
-                                            .background(Border,WalletShapes.small),contentAlignment=Alignment.Center) {
-                                            if(!loaded)Text(displayName.take(1),style=MaterialTheme.typography.titleLarge,color=Muted)
-                                            AsyncImage(model="file:///android_asset/"+MascotCatalog.cover(context,assetPath,illustrated),contentDescription=null,
-                                                modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit,
+                                            .background(Panel,WalletShapes.large).clip(WalletShapes.large),contentAlignment=Alignment.Center) {
+                                            if(!loaded)Text(displayName,style=MaterialTheme.typography.titleMedium,color=Muted,modifier=Modifier.padding(8.dp))
+                                            AsyncImage(model="file:///android_asset/"+MascotCatalog.cover(context,assetPath,illustrated),contentDescription=displayName,
+                                                modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop,
                                                 onSuccess={loaded=true})
                                         }
-                                        Text(displayName,style=MaterialTheme.typography.titleMedium,
-                                            maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=4.dp,vertical=4.dp))
+                                        if(!illustrated)Text(displayName,style=MaterialTheme.typography.bodyMedium,
+                                            maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=4.dp,vertical=2.dp))
                                     }
                                 }
                             }

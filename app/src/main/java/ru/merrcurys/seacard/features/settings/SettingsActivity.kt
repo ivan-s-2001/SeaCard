@@ -59,6 +59,7 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Switch
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
@@ -268,6 +269,8 @@ fun SettingsScreen(
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val illustrated=ru.merrcurys.seacard.core.design.wallet.rememberMascotStyle()
+    var showAppearance by remember { mutableStateOf(false) }
+    val appearance=ru.merrcurys.seacard.core.design.wallet.WalletPalette.appearance
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
     var showGridColumnsDialog by remember { mutableStateOf(false) }
@@ -371,6 +374,15 @@ fun SettingsScreen(
                                 .noRippleClickable { showGradientDialog = true }
                         ) { Text("Цвет оформления") }
                         HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
+                        ListItem(
+                            supportingContent={Text(appearance.label,fontSize=13.sp)},
+                            colors=listItemColors,
+                            leadingContent={Icon(Icons.Default.Check,contentDescription=null,tint=colorScheme.primary)},
+                            trailingContent={Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,contentDescription=null)},
+                            modifier=Modifier.fillMaxWidth().noRippleClickable{showAppearance=true}
+                        ){Text("Тема приложения")}
+                        HorizontalDivider(color=colorScheme.onSurface.copy(alpha=0.08f))
+
                         ListItem(
                             supportingContent = {
                                 Text(
@@ -879,6 +891,20 @@ fun SettingsScreen(
         }
     }
 
+    if(showAppearance){
+        AlertDialog(onDismissRequest={showAppearance=false},title={Text("Тема приложения")},
+            text={Column{
+                ru.merrcurys.seacard.core.design.wallet.WalletAppearance.entries.forEach{option->
+                    Row(Modifier.fillMaxWidth().noRippleClickable{
+                        ru.merrcurys.seacard.core.design.wallet.WalletPalette.setAppearance(context,option)
+                        showAppearance=false
+                    }.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+                        Text(option.label,modifier=Modifier.weight(1f))
+                        RadioButton(selected=option==appearance,onClick=null)
+                    }
+                }
+            }},confirmButton={TextButton(onClick={showAppearance=false}){Text("Закрыть")}})
+    }
     if (showGridColumnsDialog) {
         val current = gridColumns.coerceIn(1, 4)
         AlertDialog(

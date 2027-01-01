@@ -80,7 +80,9 @@ fun WalletHome(
     var online by remember { mutableStateOf(prefs.getStringSet("providers",emptySet()).orEmpty().toSet()) }
     fun saveOnline(next:Set<String>){online=next;prefs.edit().putStringSet("providers",next).apply()}
     var removingOnline by remember { mutableStateOf<PartnerProviders?>(null) }
-    val compactRows=LocalDensity.current.fontScale>1.15f
+    var listMode by remember { mutableStateOf(prefs.getBoolean("list-mode",false)) }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
+    val compactRows=listMode||LocalDensity.current.fontScale>1.15f
     val illustrated=rememberMascotStyle()
     var query by rememberSaveable { mutableStateOf("") }
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -91,10 +93,10 @@ fun WalletHome(
         cards.filter{it.name.lowercase().replace('ё','е').contains(q)}
     }
     val onlineVisible=PartnerProviders.entries.filter{p->
-        p.name in online && (query.isBlank()||listOf(p.title,p.signInLabel).any{it.lowercase().replace('ё','е').contains(query.trim().lowercase().replace('ё','е'))})
+        !favoritesOnly && p.name in online && (query.isBlank()||listOf(p.title,p.signInLabel).any{it.lowercase().replace('ё','е').contains(query.trim().lowercase().replace('ё','е'))})
     }
     val quick=remember(searched,favorites){ QuickFavorites.ordered(searched,favorites) }
-    val others=remember(searched,quick){searched.filterNot { c->quick.any{it.id==c.id} }}
+    val others=remember(searched,quick,favoritesOnly){if(favoritesOnly)emptyList() else searched.filterNot { c->quick.any{it.id==c.id} }}
     BackHandler(enabled=query.isNotEmpty()||adding||choosingAccount||menu) {
         when { choosingAccount->choosingAccount=false; adding->adding=false;menu->menu=false;else->query="" }
     }
@@ -108,6 +110,9 @@ fun WalletHome(
                 TopAppBar(
                     title={ WalletTitle("Мои карты",large=true) },
                     actions={
+                        IconButton(onClick={listMode=!listMode;prefs.edit().putBoolean("list-mode",listMode).apply()}){
+                            Icon(if(listMode)Icons.Default.ViewAgenda else Icons.Default.ViewList,if(listMode)"Показать стопку" else "Показать список")
+                        }
                         Box {
                             IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,"Инструменты")}
                             DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
@@ -135,12 +140,18 @@ fun WalletHome(
             }
         ){insets->
             LazyColumn(
-                modifier=Modifier.fillMaxSize().padding(insets),
+                modifier=Modifier.fillMaxSize().padding(insets).testTag("wallet-list"),
                 contentPadding=PaddingValues(start=WalletGrid.Edge,end=WalletGrid.Edge,top=WalletGrid.S,bottom=WalletGrid.L),
                 verticalArrangement=Arrangement.spacedBy(WalletGrid.XS)
             ) {
                 item(key="search") {
                     WalletSearchField(query,{query=it},"Найти карту")
+                }
+                item(key="wallet-tabs"){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        FilterChip(selected=!favoritesOnly,onClick={favoritesOnly=false},label={Text("Все")})
+                        FilterChip(selected=favoritesOnly,onClick={favoritesOnly=true},label={Text("Избранные")})
+                    }
                 }
                 if(onlineVisible.isNotEmpty()){
                     item(key="online-heading"){Section("Онлайн-карты",onlineVisible.size,walletMotion())}
@@ -181,6 +192,12 @@ fun WalletHome(
                         CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp)
                         Spacer(Modifier.width(WalletGrid.M));Text("Загружаем карты",color=Ink)
                     }
+                } else if(favoritesOnly&&quick.isEmpty()&&query.isBlank()) item(key="empty-favorites"){
+                    Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally){
+                        Icon(Icons.Default.StarBorder,null,Modifier.size(44.dp),tint=Muted)
+                        Text("Пока нет избранных карт",style=MaterialTheme.typography.titleLarge,color=Ink)
+                        TextButton(onClick={favoritesOnly=false}){Text("Посмотреть все карты")}
+                    }
                 } else if(cards.isEmpty()&&online.isEmpty()&&query.isBlank()) item(key="empty-wallet") {
                     Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally) {
                         Icon(Icons.Default.CreditCard,null,Modifier.size(56.dp),tint=Muted)
@@ -189,7 +206,7 @@ fun WalletHome(
                         Spacer(Modifier.height(WalletGrid.S))
                         Text("Добавьте карту магазина. Код будет доступен даже без интернета.",color=Muted,style=MaterialTheme.typography.bodyLarge,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                     }
-                } else if(searched.isEmpty()&&onlineVisible.isEmpty()&&query.isNotBlank()) item(key="empty-search") {
+                } else if(quick.isEmpty()&&others.isEmpty()&&onlineVisible.isEmpty()&&query.isNotBlank()) item(key="empty-search") {
                     Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally) {
                         Icon(Icons.Default.SearchOff,null,Modifier.size(40.dp),tint=Muted)
                         Spacer(Modifier.height(WalletGrid.M))
@@ -302,7 +319,7 @@ fun WalletHome(
 @Composable private fun WalletDeck(cards:List<Card>,star:Boolean,illustrated:Boolean,modifier:Modifier=Modifier,onCard:(Card)->Unit) {
     val context=LocalContext.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val exposed=72.dp
+        val exposed=when{cards.size>=6->60.dp;cards.size>=4->66.dp;else->72.dp}
         val faceWidth=maxWidth
         val faceHeight=(maxWidth/1.574f).coerceIn(148.dp,232.dp)
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(exposed-faceHeight)) {
@@ -338,8 +355,8 @@ fun WalletHome(
                                     Column(Modifier.align(Alignment.TopStart).fillMaxWidth(if(front)0.54f else 0.70f)
                                         .heightIn(min=exposed).padding(start=18.dp,end=8.dp,top=if(front)16.dp else 8.dp,bottom=8.dp),
                                         verticalArrangement=if(front)Arrangement.Top else Arrangement.Center){
-                                        Text(card.name,style=MaterialTheme.typography.titleLarge,fontSize=if(front)24.sp else 20.sp,
-                                            lineHeight=if(front)27.sp else 22.sp,fontWeight=FontWeight.Bold,color=foreground,
+                                        Text(card.name,style=MaterialTheme.typography.titleLarge,fontSize=if(front)24.sp else if(cards.size>=6)18.sp else 20.sp,
+                                            lineHeight=if(front)27.sp else if(cards.size>=6)20.sp else 22.sp,fontWeight=FontWeight.Bold,color=foreground,
                                             maxLines=2,overflow=TextOverflow.Ellipsis)
                                         if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(16.dp))
                                     }

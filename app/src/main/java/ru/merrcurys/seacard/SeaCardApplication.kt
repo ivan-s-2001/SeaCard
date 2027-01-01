@@ -10,10 +10,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import ru.merrcurys.seacard.core.db.PrefsToRoomMigration
 import ru.merrcurys.seacard.core.nfc.NfcPauseManager
+import ru.merrcurys.seacard.core.design.applySeaCardSystemBarColors
 
 class SeaCardApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        ru.merrcurys.seacard.core.design.wallet.WalletPalette.initialize(this)
         runBlocking {
             PrefsToRoomMigration.migrateIfNeeded(applicationContext)
         }
@@ -27,6 +29,8 @@ class SeaCardApplication : Application() {
         // reader mode включается на возобновлённой активности и снимается при уходе в фон.
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(activity: Activity) {
+                ru.merrcurys.seacard.core.design.wallet.WalletPalette.refreshSystem(activity)
+                (activity as? androidx.activity.ComponentActivity)?.applySeaCardSystemBarColors()
                 if (NfcPauseManager.isPauseEnabled(activity)) {
                     NfcPauseManager.enable(activity)
                 } else {

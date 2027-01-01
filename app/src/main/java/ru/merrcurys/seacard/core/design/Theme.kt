@@ -5,6 +5,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.lerp
 import ru.merrcurys.seacard.core.design.wallet.WalletShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.ComponentActivity
+import android.content.ContextWrapper
+import ru.merrcurys.seacard.core.design.wallet.WalletPalette
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -26,6 +31,13 @@ enum class GradientColorOption(val color: Color) {
 fun SeaCardTheme(
     content: @Composable () -> Unit
 ) {
+    val context=LocalContext.current
+    val dark=WalletPalette.isDark
+    LaunchedEffect(context,dark){
+        var c=context
+        while(c is ContextWrapper&&c !is ComponentActivity&&c.baseContext!==c)c=c.baseContext
+        (c as? ComponentActivity)?.applySeaCardSystemBarColors()
+    }
     MaterialTheme(
         colorScheme = WalletColorScheme,
         typography = Typography,

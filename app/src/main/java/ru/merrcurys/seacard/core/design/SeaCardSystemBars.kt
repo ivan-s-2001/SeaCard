@@ -22,7 +22,7 @@ fun ComponentActivity.applySeaCardSystemBarColors() {
         window.isNavigationBarContrastEnforced = false
     }
     enableEdgeToEdge(
-        statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        statusBarStyle = if(ru.merrcurys.seacard.core.design.wallet.WalletPalette.isDark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT,Color.TRANSPARENT),
+        navigationBarStyle = if(ru.merrcurys.seacard.core.design.wallet.WalletPalette.isDark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT,Color.TRANSPARENT),
     )
 }

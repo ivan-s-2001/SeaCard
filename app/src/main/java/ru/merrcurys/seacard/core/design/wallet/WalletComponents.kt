@@ -46,5 +46,5 @@ fun WalletSearchField(value:String,onValueChange:(String)->Unit,placeholder:Stri
 @Composable
 fun WalletPrimaryButton(onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,content:@Composable RowScope.()->Unit){
     Button(onClick=onClick,modifier=modifier.heightIn(min=WalletGrid.PrimaryAction),enabled=enabled,
-        shape=WalletShapes.medium,content=content)
+        shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.onBackground,contentColor=MaterialTheme.colorScheme.background),content=content)
 }
