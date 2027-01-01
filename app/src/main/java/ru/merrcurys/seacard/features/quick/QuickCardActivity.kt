@@ -178,7 +178,7 @@ class QuickCardActivity : ComponentActivity() {
         root.addView(edit,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         if(compact)setContentView(ScrollView(this).apply{isFillViewport=true;setBackgroundColor(WalletPalette.BG);addView(root,FrameLayout.LayoutParams(-1,-2))}) else setContentView(root)
         if(ValueAnimator.areAnimatorsEnabled()){
-            ticket.background=null;ticket.elevation=0f;brandHeader.alpha=0f;seam.alpha=0f;codeBox.alpha=0f
+            ticket.background=null;ticket.elevation=0f;brandHeader.alpha=0f;seam.alpha=1f;codeBox.alpha=1f
         }else opened=true
         onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true){override fun handleOnBackPressed(){closeToWallet()}})
         load(intent.getLongExtra("card_id",-1))
@@ -190,8 +190,8 @@ class QuickCardActivity : ComponentActivity() {
     override fun onRestart() { super.onRestart(); load(intent.getLongExtra("card_id",-1),false) }
 
     private fun completeOpening(){
-        openMotion?.cancel();openMotion=null
-        opened=true
+        val motion=openMotion;openMotion=null
+        opened=true;motion?.removeAllListeners();motion?.cancel()
         brandHeader.alpha=1f;brandHeader.translationX=0f;brandHeader.translationY=0f
         brandHeader.scaleX=1f;brandHeader.scaleY=1f;brandHeader.clipBounds=null;brandHeader.rotation=0f;brandHeader.translationZ=0f
         codeBox.animate().cancel();codeBox.alpha=1f;codeBox.translationY=0f;codeBox.scaleY=1f
@@ -317,13 +317,14 @@ class QuickCardActivity : ComponentActivity() {
             // Reserve cover space before measuring the code, so late artwork cannot reflow it.
             headerHasArt=!result.frontCoverPath.isNullOrBlank();updateHeaderWidth()
             brandLogo.visibility=if(headerHasArt) View.INVISIBLE else View.GONE
+            // Start the card transition independently of cover decoding; the QR must never wait for art.
+            beginOpening()
             // Artwork loads independently; the scannable code is never gated by it.
             lifecycleScope.launch {
                 val cover=withContext(Dispatchers.IO){loadCover(result.frontCoverPath,art?.mascotPath)}
                 if(generation!=token){cover?.recycle();return@launch}
                 if(cover!=null){brandLogo.setImageBitmap(cover);brandLogo.visibility=View.VISIBLE}
                 else {headerHasArt=false;updateHeaderWidth()}
-                beginOpening()
             }
             valueView.text=if(result.code.length <= 45) result.code else ""
             favorite.isEnabled=true; shortcut.isEnabled=true; edit.isEnabled=true
@@ -338,13 +339,13 @@ class QuickCardActivity : ComponentActivity() {
                 val availableHeight=codeBox.height-codeBox.paddingTop-codeBox.paddingBottom-numberReserve
                 val side=minOf(availableWidth,if(square)availableHeight else availableHeight*3)
                 lifecycleScope.launch {
-                    val bitmap=withContext(Dispatchers.Default) { QuickBarcode.bitmap(result.code,result.type,side) }
+                    val bitmap=withContext(Dispatchers.IO) { QuickBarcode.bitmap(result.code,result.type,side) }
                     if(generation!=token) { bitmap?.recycle(); return@launch }
                     if(bitmap==null) showMessage(if(result.type=="none") "У карты нет кода" else "Не удалось показать код. Откройте редактирование.")
                     else {
                         codeBox.removeAllViews()
                         val image=ImageView(this@QuickCardActivity).apply {
-                            contentDescription="Код карты "+result.name; scaleType=ImageView.ScaleType.CENTER
+                            scaleType=ImageView.ScaleType.CENTER
                             bitmap.density=resources.displayMetrics.densityDpi
                             setImageDrawable(BitmapDrawable(resources,bitmap).apply { isFilterBitmap=false })
                             setBackgroundColor(Color.WHITE)
@@ -357,7 +358,15 @@ class QuickCardActivity : ComponentActivity() {
                                 addView(valueView,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
                             }
                         }
-                        codeBox.addView(scanGroup,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));scanReady=true
+                        codeBox.addView(scanGroup,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER))
+                        // Publish the scannable state only once the generated pixels are laid out.
+                        // Some devices finish the async bitmap during a layout/animation traversal.
+                        scanGroup.requestLayout();codeBox.requestLayout();root.requestLayout()
+                        image.doOnLayout {
+                            if(generation==token && image.width>0 && image.height>0){
+                                image.contentDescription="Код карты "+result.name;scanReady=true
+                            }
+                        }
                     }
                 }
             }
