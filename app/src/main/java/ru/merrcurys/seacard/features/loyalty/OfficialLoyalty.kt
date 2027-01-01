@@ -14,7 +14,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 
-/** Only fixed official portals. Authentication stays on the first-party site. */
+/** Only fixed official portals. Opens the native loyalty screen; no website is opened. */
 enum class OfficialLoyalty(val title: String, val url: String, val subtitle: String) {
     X5("Пятёрочка / X5", "https://x5club.ru/lk/cards", "Виртуальная карта X5"),
     MAGNIT("Магнит", "https://my.magnit.ru/qr", "Магнит Плюс");
@@ -25,7 +25,7 @@ enum class OfficialLoyalty(val title: String, val url: String, val subtitle: Str
 
     fun open(context: Context) {
         val provider=ru.merrcurys.seacard.domain.loyalty.LoyaltyProvider.valueOf(name)
-        context.startActivity(ru.merrcurys.seacard.features.loyalty.portal.LoyaltyPortalActivity.intent(context,provider))
+        context.startActivity(ru.merrcurys.seacard.features.loyalty.nativeui.NativeLoyaltyActivity.intent(context,provider))
     }
 
     fun shortcut(context: Context): ShortcutInfo =

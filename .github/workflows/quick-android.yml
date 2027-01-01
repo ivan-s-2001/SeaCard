@@ -83,7 +83,7 @@ jobs:
             "$adb" shell settings put system font_scale "$font"
             ./gradlew --no-daemon :app:connectedMerrcurysDebugAndroidTest
             mkdir -p "ui-proof/$name"
-            for screen in wallet checkout search-empty add-card; do
+            for screen in wallet checkout search-empty add-card auth-phone auth-otp; do
               "$adb" pull "/sdcard/Download/seacard-$screen.png" "ui-proof/$name/$screen.png"
               python3 -c 'import sys,struct; b=open(sys.argv[1],"rb").read(24); assert b[:8]==bytes.fromhex("89504e470d0a1a0a"); print("PNG",struct.unpack(">II",b[16:24]))' "ui-proof/$name/$screen.png"
               "$adb" shell rm -f "/sdcard/Download/seacard-$screen.png"
@@ -157,6 +157,6 @@ jobs:
           else
             gh release create "$tag" dist/* --target "$GITHUB_SHA" --prerelease \
               --title "SeaCard Quick — preview ${GITHUB_SHA:0:8}" \
-              --notes "Экспериментальная сборка: быстрый экран, виджеты, ярлыки, отдельный Wear OS APK и экспорт постоянных карт в Catima. Официальные кабинеты X5 и Магнит. Новый нативный кошелёк и локальные кабинеты X5 и Магнит; прямой REST-доступ не подтверждён. Отладочная подпись; обновление поверх старого preview может потребовать переустановки. Кассой не проверено." \
+              --notes "Экспериментальная сборка: быстрый экран, виджеты, ярлыки, отдельный Wear OS APK и экспорт постоянных карт в Catima. Официальные кабинеты X5 и Магнит. Новый нативный кошелёк, REST-движок и нативный вход; прямой доступ к аккаунтам провайдеров пока не подтверждён. WebView не используется. Отладочная подпись; обновление поверх старого preview может потребовать переустановки. Кассой не проверено." \
               --repo "$GITHUB_REPOSITORY"
           fi

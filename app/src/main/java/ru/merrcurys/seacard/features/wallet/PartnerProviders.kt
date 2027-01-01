@@ -21,7 +21,7 @@ enum class PartnerProviders(
     MAGNIT("Магнит","Магнит ID","magnit.webp",null,"https://id.magnit.ru/",
         "https://my.magnit.ru/qr","https://my.magnit.ru/today");
 
-    val adapter: LoyaltyAdapter get() = UnconfiguredLoyaltyAdapter(LoyaltyProvider.valueOf(name))
+    val adapter: LoyaltyAdapter get() = ru.merrcurys.seacard.features.loyalty.nativeui.NativeLoyaltyRegistry.adapter(LoyaltyProvider.valueOf(name))
     fun links(): List<Pair<String,String>> = when(this) {
         X5 -> listOf("Официальная карта" to officialCardUrl,
             "Баллы и кешбэк" to officialAccountUrl,
