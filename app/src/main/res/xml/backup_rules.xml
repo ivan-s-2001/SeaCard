@@ -2,4 +2,8 @@
 <full-backup-content>
     <!-- Keep provider browser sessions local. -->
     <exclude domain="root" path="app_webview"/>
+        <exclude domain="database" path="purchases.db"/>
+        <exclude domain="database" path="purchases.db-wal"/>
+        <exclude domain="database" path="purchases.db-shm"/>
+        <exclude domain="database" path="purchases.db-journal"/>
 </full-backup-content>

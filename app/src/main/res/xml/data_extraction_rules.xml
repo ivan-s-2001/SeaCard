@@ -2,8 +2,16 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="app_webview"/>
+        <exclude domain="database" path="purchases.db"/>
+        <exclude domain="database" path="purchases.db-wal"/>
+        <exclude domain="database" path="purchases.db-shm"/>
+        <exclude domain="database" path="purchases.db-journal"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="app_webview"/>
+        <exclude domain="database" path="purchases.db"/>
+        <exclude domain="database" path="purchases.db-wal"/>
+        <exclude domain="database" path="purchases.db-shm"/>
+        <exclude domain="database" path="purchases.db-journal"/>
     </device-transfer>
 </data-extraction-rules>
