@@ -15,7 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import ru.merrcurys.seacard.R
-import ru.merrcurys.seacard.features.detail.CardDetailActivity
+import ru.merrcurys.seacard.features.quick.QuickCardActivity
+import ru.merrcurys.seacard.features.quick.QuickWidgetProvider
 
 class SeaCardAppWidgetProvider : AppWidgetProvider() {
 
@@ -121,7 +122,7 @@ class SeaCardAppWidgetProvider : AppWidgetProvider() {
         RemoteViews(context.packageName, layoutForColumns(widgetColumns)).apply {
             setViewVisibility(R.id.widget_cards_grid, View.VISIBLE)
             setViewVisibility(R.id.widget_empty_text, View.GONE)
-            val templateIntent = Intent(context, CardDetailActivity::class.java).apply {
+            val templateIntent = Intent(context, QuickCardActivity::class.java).apply {
                 // NEW_TASK — запуск из виджета; SINGLE_TOP — повторный тап приходит в onNewIntent,
                 // иначе показывалась бы ранее открытая карточка.
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -152,6 +153,7 @@ class SeaCardAppWidgetProvider : AppWidgetProvider() {
         }
 
         fun notifyDataChanged(context: Context) {
+            QuickWidgetProvider.refresh(context)
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val componentName = ComponentName(context, SeaCardAppWidgetProvider::class.java)
             val ids = appWidgetManager.getAppWidgetIds(componentName)

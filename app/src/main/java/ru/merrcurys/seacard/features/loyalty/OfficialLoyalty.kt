@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -42,7 +44,13 @@ enum class OfficialLoyalty(val title: String, val url: String, val subtitle: Str
         ShortcutInfo.Builder(context, "official-loyalty-$name")
             .setShortLabel(if (this == X5) "X5 Клуб" else "Магнит")
             .setLongLabel(title)
-            .setIcon(Icon.createWithResource(context, ru.merrcurys.seacard.R.mipmap.ic_launcher))
+             .setIcon(runCatching {
+                val asset=if(this==X5) "cards/pyaterochka.webp" else "cards/magnit.webp"
+                val bitmap=context.assets.open(asset).use { BitmapFactory.decodeStream(it) }
+                    ?: error("No icon")
+                val scaled=Bitmap.createScaledBitmap(bitmap,128,80,true)
+                Icon.createWithBitmap(scaled)
+            }.getOrElse { Icon.createWithResource(context,ru.merrcurys.seacard.R.mipmap.ic_launcher) })
             .setIntent(Intent(context, OfficialLoyaltyActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
                 putExtra(OfficialLoyaltyActivity.EXTRA_PROVIDER, name)

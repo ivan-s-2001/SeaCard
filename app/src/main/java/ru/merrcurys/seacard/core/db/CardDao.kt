@@ -49,6 +49,9 @@ interface CardDao {
     @Query("UPDATE cards SET note = :note WHERE id = :id")
     suspend fun updateNote(id: Long, note: String?)
 
+    @Query("UPDATE cards SET color = :newColor WHERE id = :id AND color = :oldColor AND frontCoverPath = :expectedCover")
+    suspend fun updateAccentColorIfUnchanged(id: Long, oldColor: Int, expectedCover: String, newColor: Int): Int
+
     @Query("UPDATE cards SET sortOrder = :sortOrder WHERE id = :id")
     suspend fun updateSortOrder(id: Long, sortOrder: Long)
 }

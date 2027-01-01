@@ -43,8 +43,7 @@ object CardColorResolver {
             if (card.color != DEFAULT_CARD_COLOR) continue
 
             val accentColor = accentFromCover(context, coverPath) ?: continue
-            dao.update(card.copy(color = accentColor))
-            updated++
+            updated += dao.updateAccentColorIfUnchanged(card.id, card.color, coverPath, accentColor)
         }
         return updated
     }

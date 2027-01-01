@@ -1,0 +1,169 @@
+package ru.merrcurys.seacard.features.quick
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Icon
+import android.os.Bundle
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.*
+import androidx.activity.ComponentActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import ru.merrcurys.seacard.R
+import ru.merrcurys.seacard.core.db.DatabaseProvider
+import ru.merrcurys.seacard.core.prefs.SettingsKeys
+import ru.merrcurys.seacard.domain.entity.Card
+import ru.merrcurys.seacard.features.detail.CardDetailActivity
+import ru.merrcurys.seacard.features.main.MainActivity
+
+/** Minimal native checkout screen; editing and scanning remain separate. */
+class QuickCardActivity : ComponentActivity() {
+    private lateinit var root: LinearLayout
+    private lateinit var titleView: TextView
+    private lateinit var codeBox: FrameLayout
+    private lateinit var valueView: TextView
+    private lateinit var favorite: Button
+    private lateinit var shortcut: Button
+    private lateinit var edit: Button
+    private var card: Card? = null
+    private var job: Job? = null
+    private var generation = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences(SettingsKeys.PREFS_NAME, MODE_PRIVATE)
+        if (prefs.getBoolean(SettingsKeys.KEY_KEEP_SCREEN_ON,true)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (prefs.getBoolean(SettingsKeys.KEY_MAX_BRIGHTNESS,true)) window.attributes = window.attributes.apply { screenBrightness = 1f }
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            setBackgroundColor(Color.rgb(17,21,26))
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, wi ->
+            val i = wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(i.left+dp(16),i.top+dp(8),i.right+dp(16),i.bottom+dp(10)); wi
+        }
+        val close = Button(this).apply { text="←  Кошелёк"; setOnClickListener {
+            if (isTaskRoot) startActivity(Intent(this@QuickCardActivity,MainActivity::class.java))
+            finish()
+        }}
+        root.addView(close, LinearLayout.LayoutParams(-1,dp(48)))
+        titleView = label("Открываем карту",24f,true).apply { maxLines=2 }
+        root.addView(titleView,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8); bottomMargin=dp(8) })
+        codeBox = FrameLayout(this).apply {
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius=dp(18).toFloat() }
+            setPadding(dp(8),dp(8),dp(8),dp(8))
+        }
+        root.addView(codeBox,LinearLayout.LayoutParams(-1,0,1f))
+        valueView = label("",15f,false)
+        root.addView(valueView,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(6) })
+        val quickTools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        favorite = Button(this).apply { text="☆ В виджет"; setOnClickListener { card?.let {
+            val selected=QuickFavorites.ids(this@QuickCardActivity)
+            if(it.id !in selected && selected.size==QuickFavorites.MAX_SLOTS) {
+                android.app.AlertDialog.Builder(this@QuickCardActivity).setTitle("Быстрые карты")
+                    .setMessage("В виджете уже четыре карты. Заменить последнюю?")
+                    .setNegativeButton("Отмена",null).setPositiveButton("Заменить"){_,_->toggleFavorite(it.id)}.show()
+            } else toggleFavorite(it.id)
+        }}}
+        shortcut = Button(this).apply { text="Ярлык"; setOnClickListener { card?.let { pin(it) } } }
+        quickTools.addView(favorite,LinearLayout.LayoutParams(0,dp(50),1f))
+        quickTools.addView(shortcut,LinearLayout.LayoutParams(0,dp(50),1f))
+        root.addView(quickTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(6) })
+        edit = Button(this).apply { text="Редактировать"; setOnClickListener { card?.let {
+            startActivity(Intent(this@QuickCardActivity, CardDetailActivity::class.java).putExtra("card_id",it.id))
+        }}}
+        root.addView(edit,LinearLayout.LayoutParams(-1,dp(48)))
+        setContentView(root)
+        load(intent.getLongExtra("card_id",-1))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent); setIntent(intent); load(intent.getLongExtra("card_id",-1))
+    }
+    override fun onRestart() { super.onRestart(); load(intent.getLongExtra("card_id",-1),false) }
+
+    private fun load(id: Long, countUsage: Boolean = true) {
+        job?.cancel(); card=null
+        val token=++generation
+        titleView.text="Открываем карту"; valueView.text=""
+        favorite.isEnabled=false; shortcut.isEnabled=false; edit.isEnabled=false
+        codeBox.removeAllViews()
+        codeBox.addView(ProgressBar(this),FrameLayout.LayoutParams(dp(42),dp(42),Gravity.CENTER))
+        job=lifecycleScope.launch {
+            val result=runCatching { withContext(Dispatchers.IO) {
+                val dao=DatabaseProvider.get(this@QuickCardActivity).cardDao()
+                val found=dao.getById(id)?.toCard()
+                if(found!=null && countUsage) dao.incrementUsage(id)
+                found
+            }}.getOrNull()
+            if(generation!=token) return@launch
+            if(result==null) {
+                titleView.text="Карта не найдена"; showMessage("Откройте кошелёк и выберите другую карту"); return@launch
+            }
+            card=result; titleView.text=result.name
+            valueView.text=if(result.code.length <= 45) result.code else ""
+            favorite.isEnabled=true; shortcut.isEnabled=true; edit.isEnabled=true
+            favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ В виджете" else "☆ В виджет"
+            codeBox.post {
+                if(generation!=token) return@post
+                val side=minOf(codeBox.width-codeBox.paddingLeft-codeBox.paddingRight,codeBox.height-codeBox.paddingTop-codeBox.paddingBottom)
+                lifecycleScope.launch {
+                    val bitmap=withContext(Dispatchers.Default) { QuickBarcode.bitmap(result.code,result.type,side) }
+                    if(generation!=token) { bitmap?.recycle(); return@launch }
+                    if(bitmap==null) showMessage(if(result.type=="none") "У карты нет кода" else "Не удалось показать код. Откройте редактирование.")
+                    else {
+                        codeBox.removeAllViews()
+                        val image=ImageView(this@QuickCardActivity).apply {
+                            contentDescription="Код карты "+result.name; scaleType=ImageView.ScaleType.CENTER
+                            bitmap.density=resources.displayMetrics.densityDpi
+                            setImageDrawable(BitmapDrawable(resources,bitmap).apply { isFilterBitmap=false })
+                        }
+                        codeBox.addView(image,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
+                    }
+                }
+            }
+        }
+    }
+    private fun toggleFavorite(id: Long) {
+        val enabled=QuickFavorites.toggle(this,id)
+        favorite.text=if(enabled) "★ В виджете" else "☆ В виджет"
+    }
+    private fun showMessage(message: String) {
+        codeBox.removeAllViews()
+        val text=label(message,18f,false).apply {setTextColor(Color.BLACK);gravity=Gravity.CENTER;setPadding(dp(18),0,dp(18),0)}
+        codeBox.addView(text,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
+    }
+    private fun pin(card: Card) {
+        val manager=getSystemService(ShortcutManager::class.java)
+        val ok=runCatching {
+            manager != null && manager.isRequestPinShortcutSupported && manager.requestPinShortcut(
+                ShortcutInfo.Builder(this,"quick-card-"+card.id).setShortLabel(card.name.take(35).ifBlank{"Карта"})
+                    .setIcon(Icon.createWithResource(this,R.mipmap.ic_launcher))
+                    .setIntent(QuickCardActivity.intent(this,card.id)).build(),null)
+        }.getOrDefault(false)
+        if(!ok) Toast.makeText(this,"Рабочий стол не поддерживает ярлыки",Toast.LENGTH_SHORT).show()
+    }
+    private fun label(text: String, size: Float, bold: Boolean)=TextView(this).apply {
+        this.text=text; textSize=size; setTextColor(Color.WHITE); gravity=Gravity.CENTER
+        if(bold) typeface=Typeface.DEFAULT_BOLD
+    }
+    private fun dp(value:Int)=(value*resources.displayMetrics.density+0.5f).toInt()
+    companion object {
+        fun intent(context: Context, id: Long) = Intent(context,QuickCardActivity::class.java).apply {
+            action=Intent.ACTION_VIEW; putExtra("card_id",id)
+            flags=Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+    }
+}

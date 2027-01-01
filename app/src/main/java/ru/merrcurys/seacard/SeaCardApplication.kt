@@ -4,6 +4,10 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import ru.merrcurys.seacard.core.db.PrefsToRoomMigration
 import ru.merrcurys.seacard.core.nfc.NfcPauseManager
 
@@ -12,6 +16,11 @@ class SeaCardApplication : Application() {
         super.onCreate()
         runBlocking {
             PrefsToRoomMigration.migrateIfNeeded(applicationContext)
+        }
+
+        // Cover-color repair is cosmetic; do not make a checkout tap wait for images/Room scans.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { PrefsToRoomMigration.repairCoverAccentColors(applicationContext) }
         }
 
         // «Пауза NFC» действует ровно пока приложение на переднем плане:

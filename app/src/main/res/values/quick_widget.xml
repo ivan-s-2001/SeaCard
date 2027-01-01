@@ -1,0 +1,15 @@
+<resources>
+    <string name="quick_widget_title">Быстрые карты</string>
+    <string name="quick_widget_description">Пятёрочка, Магнит и четыре избранные карты</string>
+    <style name="QuickWidgetCell">
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:padding">4dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:background">@drawable/quick_widget_cell</item>
+    </style>
+</resources>

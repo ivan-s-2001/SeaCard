@@ -146,6 +146,7 @@ import ru.merrcurys.seacard.core.utils.SortType
 import ru.merrcurys.seacard.domain.entity.Folder
 import ru.merrcurys.seacard.features.detail.CardDetailActivity
 import ru.merrcurys.seacard.features.loyalty.OfficialLoyaltyRow
+import ru.merrcurys.seacard.features.quick.QuickCardActivity
 import ru.merrcurys.seacard.features.folders.FolderActionsSheet
 import ru.merrcurys.seacard.features.folders.FolderDeleteConfirmDialog
 import ru.merrcurys.seacard.features.folders.FolderNameDialog
@@ -386,7 +387,7 @@ class MainActivity : ComponentActivity() {
                             onCardClick = { card ->
                                 // Счётчик использования увеличивается при открытии CardDetailActivity
                                 // (в т.ч. при клике по карточке из виджета).
-                                cardDetailLauncher.launch(Intent(context, CardDetailActivity::class.java).apply { putExtra("card_id", card.id) })
+                                cardDetailLauncher.launch(Intent(context,QuickCardActivity::class.java).putExtra("card_id",card.id))
                             },
                             onSettingsClick = { settingsLauncher.launch(Intent(context, SettingsActivity::class.java)) },
                             onSortTypeChange = { viewModel.setSortType(it) },
