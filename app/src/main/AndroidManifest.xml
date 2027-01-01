@@ -16,7 +16,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
-        android:label="Море карт"
+        android:label="Море карт — быстрый доступ"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.SeaCard"
@@ -57,6 +57,10 @@
             android:windowSoftInputMode="adjustResize"
             tools:ignore="LockedOrientationActivity"
             android:theme="@style/Theme.SeaCard" />
+        <activity
+            android:name=".features.loyalty.OfficialLoyaltyActivity"
+            android:exported="true"
+            android:noHistory="true" />
         <receiver
             android:name=".widget.SeaCardAppWidgetProvider"
             android:exported="true"

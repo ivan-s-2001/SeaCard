@@ -81,7 +81,7 @@ android {
     productFlavors {
         create("merrcurys") {
             dimension = "brand"
-            applicationId = "ru.merrcurys.seacard"
+            applicationId = "ru.merrcurys.seacard.quick"
             signingConfig = if (hasMerrcurysKey) {
                 signingConfigs.getByName("merrcurys")
             } else {
@@ -91,7 +91,7 @@ android {
         }
         create("example") {
             dimension = "brand"
-            applicationId = "com.example.seacard"
+            applicationId = "com.example.seacard.quick"
             signingConfig = if (hasExampleKey) {
                 signingConfigs.getByName("example")
             } else {
@@ -151,6 +151,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("androidx.browser:browser:1.9.0")
     implementation(libs.play.app.update)
     implementation(libs.play.app.update.ktx)
     implementation(libs.play.review)

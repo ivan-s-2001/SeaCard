@@ -145,6 +145,7 @@ import ru.merrcurys.seacard.core.utils.FolderCreationResult
 import ru.merrcurys.seacard.core.utils.SortType
 import ru.merrcurys.seacard.domain.entity.Folder
 import ru.merrcurys.seacard.features.detail.CardDetailActivity
+import ru.merrcurys.seacard.features.loyalty.OfficialLoyaltyRow
 import ru.merrcurys.seacard.features.folders.FolderActionsSheet
 import ru.merrcurys.seacard.features.folders.FolderDeleteConfirmDialog
 import ru.merrcurys.seacard.features.folders.FolderNameDialog
@@ -784,6 +785,9 @@ fun MainScreen(
                             onOrderClick = { showFolderOrderSheet = true },
                             onFolderLongPress = { folderActionTarget = it }
                         )
+                    }
+                    if (!selectionMode && !showSearch && selectedTab == TabSelection.All) {
+                        OfficialLoyaltyRow()
                     }
                     val swipeTabs = remember(folders) {
                         buildList<TabSelection> {
