@@ -1,0 +1,5065 @@
+{
+  "repo": "ivan-s-2001/SeaCard",
+  "ref": "72c2df45db3cd2d38b40579bcd19db6ae4fef709",
+  "items": [
+    {
+      "file": "pyaterochka.webp",
+      "sourceName": "Пятёрочка",
+      "displayName": "Пятёрочка",
+      "group": "Продукты",
+      "character": "Красное яблоко с листом и пятёркой на кепке",
+      "sourcePalette": [
+        "#e5120e",
+        "#fefbfa",
+        "#fdb1ae"
+      ],
+      "background": "#F63A33",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "file": "zolotoeyabloco.webp",
+      "sourceName": "Золотое Яблоко",
+      "displayName": "Золотое Яблоко",
+      "group": "Красота",
+      "character": "Лаймовое яблоко в чёрных очках с фирменным пакетом",
+      "sourcePalette": [
+        "#c4da28",
+        "#020300",
+        "#fffffa"
+      ],
+      "background": "#DAEF32",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        488,
+        512
+      ]
+    },
+    {
+      "file": "vkusvill.webp",
+      "sourceName": "ВкусВилл",
+      "displayName": "ВкусВилл",
+      "group": "Продукты",
+      "character": "Зелёный пакет молока с буквами ВВ",
+      "sourcePalette": [
+        "#2ebd66",
+        "#f2fdf7",
+        "#d51b4c"
+      ],
+      "background": "#8DE8AF",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "file": "chizhik.webp",
+      "sourceName": "Чижик",
+      "displayName": "Чижик",
+      "group": "Продукты",
+      "character": "Чёрный чиж с жёлтой корзинкой",
+      "sourcePalette": [
+        "#fbd702",
+        "#040301",
+        "#fbfcfc"
+      ],
+      "background": "#FFDB18",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "file": "lenta.webp",
+      "sourceName": "ЛЕНТА",
+      "displayName": "Лента",
+      "group": "Продукты",
+      "character": "Подсолнух с синей серединой в солнечных очках",
+      "sourcePalette": [
+        "#004f9c",
+        "#ffbe10",
+        "#f8feff"
+      ],
+      "background": "#1952DF",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "file": "magnit.webp",
+      "sourceName": "Магнит",
+      "displayName": "Магнит",
+      "group": "Продукты",
+      "character": "Магнит с молниями",
+      "sourcePalette": [
+        "#e30613",
+        "#fffefe",
+        "#6c0f2b"
+      ],
+      "background": "#E62437",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        536,
+        512
+      ]
+    },
+    {
+      "file": "perekrestok.webp",
+      "sourceName": "Перекрёсток",
+      "displayName": "Перекрёсток",
+      "group": "Продукты",
+      "character": "Четырёхлистник с корзиной продуктов",
+      "sourcePalette": [
+        "#002a25",
+        "#f6fdfe",
+        "#0cab65"
+      ],
+      "background": "#006349",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "file": "x5.webp",
+      "sourceName": "X5 Клуб",
+      "displayName": "X5 Клуб",
+      "group": "Продукты",
+      "character": "Икс с пятёркой на скейтборде",
+      "sourcePalette": [
+        "#f2d00a",
+        "#6db22c",
+        "#b3c224"
+      ],
+      "background": "#C9EE46",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        488,
+        512
+      ]
+    },
+    {
+      "file": "diksi.webp",
+      "sourceName": "Дикси",
+      "displayName": "Дикси",
+      "group": "Продукты",
+      "character": "Апельсин с пакетами и буквой Д",
+      "sourcePalette": [
+        "#f58321",
+        "#fefdf7",
+        "#f3ae71"
+      ],
+      "background": "#FF9426",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        536,
+        512
+      ]
+    },
+    {
+      "file": "366.webp",
+      "sourceName": "36,6",
+      "displayName": "Аптека 36,6",
+      "group": "Здоровье",
+      "character": "Термометр в бирюзовом шарфе",
+      "sourcePalette": [
+        "#00bdb6",
+        "#1961ad",
+        "#f8fcfc"
+      ],
+      "background": "#13BDB5",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "4lapy.webp",
+      "sourceName": "Четыре Лапы",
+      "displayName": "Четыре Лапы",
+      "group": "Зоотовары",
+      "character": "Рыжий щенок с отпечатком лапы",
+      "sourcePalette": [
+        "#ea6221",
+        "#f5954e",
+        "#fefcf7"
+      ],
+      "background": "#FF8038",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "585gold.webp",
+      "sourceName": "585 Золотой",
+      "displayName": "585 Золотой",
+      "group": "Украшения",
+      "character": "Кольцо с красным гранёным камнем",
+      "sourcePalette": [
+        "#c02e22",
+        "#fefcfa",
+        "#f0c828"
+      ],
+      "background": "#C82525",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "5zvezd.webp",
+      "sourceName": "Пять звезд",
+      "displayName": "Пять звёзд",
+      "group": "Детям и досуг",
+      "character": "Ведёрко попкорна со звёздами",
+      "sourcePalette": [
+        "#762c26",
+        "#f7f5f3",
+        "#321512"
+      ],
+      "background": "#802C25",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "Gamezona.webp",
+      "sourceName": "Game Zona",
+      "displayName": "Game Zona",
+      "group": "Детям и досуг",
+      "character": "Геймпад с разноцветными кнопками",
+      "sourcePalette": [
+        "#f3f4f3",
+        "#05abf3",
+        "#f2190f"
+      ],
+      "background": "#279AFF",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "acoola.webp",
+      "sourceName": "Acoola",
+      "displayName": "Acoola",
+      "group": "Одежда и обувь",
+      "character": "Акулёнок в модном худи",
+      "sourcePalette": [
+        "#618594",
+        "#312b31",
+        "#9bb437"
+      ],
+      "background": "#A7C6D7",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "adamas.webp",
+      "sourceName": "Adamas",
+      "displayName": "Adamas",
+      "group": "Украшения",
+      "character": "Огранённый лазурный бриллиант",
+      "sourcePalette": [
+        "#00beb4",
+        "#f7fffe",
+        "#aefcfa"
+      ],
+      "background": "#02ADA6",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "aeroflot.webp",
+      "sourceName": "Аэрофлот",
+      "displayName": "Аэрофлот",
+      "group": "Авиакомпании",
+      "character": "Самолёт с трёхцветным хвостом",
+      "sourcePalette": [
+        "#033e7a",
+        "#0291cc",
+        "#f1f7f8"
+      ],
+      "background": "#005399",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "afina.webp",
+      "sourceName": "Афина",
+      "displayName": "Афина",
+      "group": "Продукты",
+      "character": "Оливка с венком из листьев",
+      "sourcePalette": [
+        "#f5f8f5",
+        "#f52e31",
+        "#77a839"
+      ],
+      "background": "#CFED72",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "agrocompleks.webp",
+      "sourceName": "Агрокомплекс",
+      "displayName": "Агрокомплекс",
+      "group": "Продукты",
+      "character": "Колос в зелёном комбинезоне",
+      "sourcePalette": [
+        "#364a31",
+        "#718f33",
+        "#f4fbf4"
+      ],
+      "background": "#94BD34",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "agusha.webp",
+      "sourceName": "Агуша",
+      "displayName": "Агуша",
+      "group": "Продукты",
+      "character": "Бутылочка йогурта с синей крышкой",
+      "sourcePalette": [
+        "#366baf",
+        "#f9fdfe",
+        "#354772"
+      ],
+      "background": "#4A85E8",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "alba.webp",
+      "sourceName": "Alba",
+      "displayName": "Alba",
+      "group": "Одежда и обувь",
+      "character": "Ботинок с золотым бантом",
+      "sourcePalette": [
+        "#070707",
+        "#f4f4f4",
+        "#4f4f4f"
+      ],
+      "background": "#25221F",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "albione.webp",
+      "sourceName": "ALBIONE",
+      "displayName": "ALBIONE",
+      "group": "Одежда и обувь",
+      "character": "Денди в чёрном пиджаке",
+      "sourcePalette": [
+        "#282828",
+        "#e8e8e8",
+        "#6d6d6d"
+      ],
+      "background": "#363537",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "alenka.webp",
+      "sourceName": "Алёнка",
+      "displayName": "Алёнка",
+      "group": "Продукты",
+      "character": "Шоколадка в цветастом платочке",
+      "sourcePalette": [
+        "#f6af1c",
+        "#8b3204",
+        "#500b02"
+      ],
+      "background": "#FFBF47",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "almazholding.webp",
+      "sourceName": "Алмаз-холдинг",
+      "displayName": "Алмаз-холдинг",
+      "group": "Украшения",
+      "character": "Сапфир на золотом браслете",
+      "sourcePalette": [
+        "#1f2774",
+        "#edeff6",
+        "#adb5cf"
+      ],
+      "background": "#22255C",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "aptechnykoshelek.webp",
+      "sourceName": "Будь Здоров!",
+      "displayName": "Будь Здоров!",
+      "group": "Здоровье",
+      "character": "Красно-зелёное сердце",
+      "sourcePalette": [
+        "#53ad1a",
+        "#fdfefa",
+        "#e2241d"
+      ],
+      "background": "#58BC32",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "aptekafamily.webp",
+      "sourceName": "Аптечная семья",
+      "displayName": "Аптечная семья",
+      "group": "Здоровье",
+      "character": "Клевер из цветных сердец",
+      "sourcePalette": [
+        "#70b727",
+        "#fafef3",
+        "#ee9901"
+      ],
+      "background": "#9BCD4C",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "aptekapiter.webp",
+      "sourceName": "Петербургские аптеки",
+      "displayName": "Петербургские аптеки",
+      "group": "Здоровье",
+      "character": "Красный разводной мост с синим сердцем",
+      "sourcePalette": [
+        "#e60e1e",
+        "#fefafb",
+        "#f26c74"
+      ],
+      "background": "#E71D30",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "aptekiplus.webp",
+      "sourceName": "Аптеки Плюс",
+      "displayName": "Аптеки Плюс",
+      "group": "Здоровье",
+      "character": "Крылатый аптечный плюс",
+      "sourcePalette": [
+        "#0a4ea2",
+        "#f5feff",
+        "#88abd4"
+      ],
+      "background": "#095EBD",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "arbormundy.webp",
+      "sourceName": "Арбор Мунди",
+      "displayName": "Арбор Мунди",
+      "group": "Здоровье",
+      "character": "Серебристое дерево с зелёными листьями",
+      "sourcePalette": [
+        "#0e0e0e",
+        "#a1a1a1",
+        "#717171"
+      ],
+      "background": "#333334",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "aromatmir.webp",
+      "sourceName": "Ароматный мир",
+      "displayName": "Ароматный мир",
+      "group": "Напитки",
+      "character": "Виноградный сомелье",
+      "sourcePalette": [
+        "#1d1d1b",
+        "#eb5c48",
+        "#fcfcfb"
+      ],
+      "background": "#392528",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "artkvartal.webp",
+      "sourceName": "Арт-Квартал",
+      "displayName": "Арт-Квартал",
+      "group": "Детям и досуг",
+      "character": "Кисть в красном берете",
+      "sourcePalette": [
+        "#cd2d2a",
+        "#f6f5f4",
+        "#f5b1b0"
+      ],
+      "background": "#C6292D",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "ashan.webp",
+      "sourceName": "Ашан",
+      "displayName": "Ашан",
+      "group": "Продукты",
+      "character": "Красная птица с зелёным крылом",
+      "sourcePalette": [
+        "#d40210",
+        "#f4ea0a",
+        "#f5f7f6"
+      ],
+      "background": "#E1352F",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "automag.webp",
+      "sourceName": "АВТОМАГ",
+      "displayName": "АВТОМАГ",
+      "group": "Авто и АЗС",
+      "character": "Шестерёнка и накидной ключ",
+      "sourcePalette": [
+        "#2f59b3",
+        "#59c8eb",
+        "#eff5fa"
+      ],
+      "background": "#89C1FF",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "automir.webp",
+      "sourceName": "Автомир",
+      "displayName": "Автомир",
+      "group": "Авто и АЗС",
+      "character": "Синий городской автомобиль",
+      "sourcePalette": [
+        "#181c2c",
+        "#1c4f9b",
+        "#d3e8f9"
+      ],
+      "background": "#083D7E",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "avgustina.webp",
+      "sourceName": "Августина",
+      "displayName": "Августина",
+      "group": "Продукты",
+      "character": "Зелёный пакет с овощами и белой лентой",
+      "sourcePalette": [
+        "#4ba963",
+        "#f8fdf9",
+        "#d4c7b7"
+      ],
+      "background": "#72BD67",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "avoska.webp",
+      "sourceName": "Авоська",
+      "displayName": "Авоська",
+      "group": "Продукты",
+      "character": "Сетчатая авоська с батоном",
+      "sourcePalette": [
+        "#f6f1f3",
+        "#2b6945",
+        "#2b241b"
+      ],
+      "background": "#FDDA8F",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "avtoall.webp",
+      "sourceName": "Avto All",
+      "displayName": "Avto All",
+      "group": "Авто и АЗС",
+      "character": "Чёрная шина в жёлтой кепке",
+      "sourcePalette": [
+        "#f4c701",
+        "#fefefb",
+        "#050201"
+      ],
+      "background": "#FFCE13",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "azbucavkusa.webp",
+      "sourceName": "Азбука Вкуса",
+      "displayName": "Азбука Вкуса",
+      "group": "Продукты",
+      "character": "Груша в цилиндре с золотой бабочкой",
+      "sourcePalette": [
+        "#ffffff",
+        "#4c711c",
+        "#84b749"
+      ],
+      "background": "#4A8636",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "b1.webp",
+      "sourceName": "В1",
+      "displayName": "В1",
+      "group": "Продукты",
+      "character": "Томат в зелёной майке с единицей",
+      "sourcePalette": [
+        "#4e791c",
+        "#f2f4f2",
+        "#d5120e"
+      ],
+      "background": "#89B734",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "baon.webp",
+      "sourceName": "Baon",
+      "displayName": "Baon",
+      "group": "Одежда и обувь",
+      "character": "Стёганый пуховик с капюшоном",
+      "sourcePalette": [
+        "#2f1c09",
+        "#e3d6c1",
+        "#b8aa96"
+      ],
+      "background": "#402D1D",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "barbos.webp",
+      "sourceName": "Барбос",
+      "displayName": "Барбос",
+      "group": "Зоотовары",
+      "character": "Пёс с синим рюкзаком",
+      "sourcePalette": [
+        "#fcfdfe",
+        "#4e5771",
+        "#8a93ad"
+      ],
+      "background": "#FFDAB5",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "belaydacha.webp",
+      "sourceName": "Белая Дача",
+      "displayName": "Белая Дача",
+      "group": "Продукты",
+      "character": "Лист салата в полосатом фартуке",
+      "sourcePalette": [
+        "#111717",
+        "#e5eded",
+        "#8c9292"
+      ],
+      "background": "#242424",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        311,
+        314
+      ]
+    },
+    {
+      "file": "belleyou.webp",
+      "sourceName": "Belle You",
+      "displayName": "Belle You",
+      "group": "Одежда и обувь",
+      "character": "Синий бант в очках",
+      "sourcePalette": [
+        "#d4e3ec",
+        "#683827",
+        "#8b756e"
+      ],
+      "background": "#D9E7F1",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        316,
+        314
+      ]
+    },
+    {
+      "file": "belwest.webp",
+      "sourceName": "Belwest",
+      "displayName": "Belwest",
+      "group": "Одежда и обувь",
+      "character": "Зелёный кед со шнурками в завиток",
+      "sourcePalette": [
+        "#03c041",
+        "#022e05",
+        "#effaf4"
+      ],
+      "background": "#05BD68",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "belyikrolic.webp",
+      "sourceName": "Белый кролик",
+      "displayName": "Белый кролик",
+      "group": "Детям и досуг",
+      "character": "Белый кролик с книжкой",
+      "sourcePalette": [
+        "#538819",
+        "#096638",
+        "#d3dcd3"
+      ],
+      "background": "#4F892A",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "benartti.webp",
+      "sourceName": "Benartti",
+      "displayName": "Benartti",
+      "group": "Для дома",
+      "character": "Золотая подушка в ночном колпаке",
+      "sourcePalette": [
+        "#30302f",
+        "#fdc903",
+        "#676767"
+      ],
+      "background": "#FBCD23",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        311,
+        313
+      ]
+    },
+    {
+      "file": "bethoven.webp",
+      "sourceName": "Бетховен",
+      "displayName": "Бетховен",
+      "group": "Зоотовары",
+      "character": "Сенбернар с бирюзовым ошейником",
+      "sourcePalette": [
+        "#d40202",
+        "#f8f1f1",
+        "#058b96"
+      ],
+      "background": "#EB2826",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        316,
+        313
+      ]
+    },
+    {
+      "file": "biblioglobus.webp",
+      "sourceName": "Библио-Глобус",
+      "displayName": "Библио-Глобус",
+      "group": "Книги",
+      "character": "Глобус с гусиным пером",
+      "sourcePalette": [
+        "#efecec",
+        "#cd914f",
+        "#701404"
+      ],
+      "background": "#F3D0A7",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "biomed.webp",
+      "sourceName": "Биомед",
+      "displayName": "Биомед",
+      "group": "Здоровье",
+      "character": "Синяя молекула в очках",
+      "sourcePalette": [
+        "#0556cf",
+        "#eff7fa",
+        "#0c3d8e"
+      ],
+      "background": "#1665DD",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "birzhavkusov.webp",
+      "sourceName": "Мясницкий ряд",
+      "displayName": "Биржа вкусов",
+      "group": "Продукты",
+      "character": "Бычок-повар с красным платком",
+      "sourcePalette": [
+        "#072f55",
+        "#f26823",
+        "#fed705"
+      ],
+      "background": "#FF9F2A",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        311,
+        312
+      ]
+    },
+    {
+      "file": "bison.webp",
+      "sourceName": "Бизон",
+      "displayName": "Бизон",
+      "group": "Одежда и обувь",
+      "character": "Бизон в кожаной куртке",
+      "sourcePalette": [
+        "#261607",
+        "#702d07",
+        "#b04f0a"
+      ],
+      "background": "#593925",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        316,
+        312
+      ]
+    },
+    {
+      "file": "bolshevichka.webp",
+      "sourceName": "Большевичка",
+      "displayName": "Большевичка",
+      "group": "Одежда и обувь",
+      "character": "Костюм с портновской лентой",
+      "sourcePalette": [
+        "#252525",
+        "#e6edec",
+        "#adb3b2"
+      ],
+      "background": "#343639",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        312
+      ]
+    },
+    {
+      "file": "bookbridge.webp",
+      "sourceName": "BookBridge",
+      "displayName": "BookBridge",
+      "group": "Книги",
+      "character": "Раскрытая книга в клетчатой обложке",
+      "sourcePalette": [
+        "#2d100f",
+        "#cf0a07",
+        "#6c2d2d"
+      ],
+      "background": "#702027",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        312
+      ]
+    },
+    {
+      "file": "bork.webp",
+      "sourceName": "Bork",
+      "displayName": "Bork",
+      "group": "Техника",
+      "character": "Медный чайник с деревянной ручкой",
+      "sourcePalette": [
+        "#51494b",
+        "#2a1a18",
+        "#f2774a"
+      ],
+      "background": "#42342F",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        311,
+        315
+      ]
+    },
+    {
+      "file": "bristol.webp",
+      "sourceName": "Бристоль",
+      "displayName": "Бристоль",
+      "group": "Напитки",
+      "character": "Красная буква Б с пакетом",
+      "sourcePalette": [
+        "#e31e25",
+        "#fefaf9",
+        "#fbb0b2"
+      ],
+      "background": "#E82132",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        316,
+        315
+      ]
+    },
+    {
+      "file": "bronnickiyuvelir.webp",
+      "sourceName": "Бронницкий Ювелир",
+      "displayName": "Бронницкий Ювелир",
+      "group": "Украшения",
+      "character": "Кольцо с серебряной короной",
+      "sourcePalette": [
+        "#ffffff",
+        "#030303",
+        "#2e2e2e"
+      ],
+      "background": "#EDEFEE",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        315
+      ]
+    },
+    {
+      "file": "bublgum.webp",
+      "sourceName": "Бубль Гум",
+      "displayName": "Бубль Гум",
+      "group": "Детям и досуг",
+      "character": "Розовая жвачка в кепке с пропеллером",
+      "sourcePalette": [
+        "#fbce03",
+        "#0f0e0c",
+        "#fcfcf7"
+      ],
+      "background": "#FFDA37",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        315
+      ]
+    },
+    {
+      "file": "bukvoed.webp",
+      "sourceName": "Буквоед",
+      "displayName": "Буквоед",
+      "group": "Книги",
+      "character": "Птица в цилиндре с красной запятой",
+      "sourcePalette": [
+        "#f8f8f8",
+        "#151515",
+        "#707070"
+      ],
+      "background": "#F5F1EB",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "burgerking.webp",
+      "sourceName": "Burger King",
+      "displayName": "Burger King",
+      "group": "Кафе",
+      "character": "Бургер в золотой короне",
+      "sourcePalette": [
+        "#171818",
+        "#84633a",
+        "#f9941d"
+      ],
+      "background": "#FFB15B",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "calipso.webp",
+      "sourceName": "Calipso",
+      "displayName": "Calipso",
+      "group": "Одежда и обувь",
+      "character": "Коралловая туфелька с цветком",
+      "sourcePalette": [
+        "#f5f7f6",
+        "#cccfcd",
+        "#ea3127"
+      ],
+      "background": "#F0D8D6",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "calyaev.webp",
+      "sourceName": "Каляев",
+      "displayName": "Каляев",
+      "group": "Одежда и обувь",
+      "character": "Пушистая шапка с снежинкой",
+      "sourcePalette": [
+        "#060606",
+        "#2d2e2d",
+        "#eeeeee"
+      ],
+      "background": "#41393E",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "calzedonia.webp",
+      "sourceName": "Calzedonia",
+      "displayName": "Calzedonia",
+      "group": "Одежда и обувь",
+      "character": "Пара носков в горошек",
+      "sourcePalette": [
+        "#444444",
+        "#f1f1f0",
+        "#848484"
+      ],
+      "background": "#38383D",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "chesnok.webp",
+      "sourceName": "Чеснок",
+      "displayName": "Чеснок",
+      "group": "Продукты",
+      "character": "Зубчик чеснока в зелёной шапке",
+      "sourcePalette": [
+        "#7251a3",
+        "#fedd01",
+        "#fdfbfe"
+      ],
+      "background": "#8054AA",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "chitaygorod.webp",
+      "sourceName": "Читай Город",
+      "displayName": "Читай-город",
+      "group": "Книги",
+      "character": "Синяя книга с сердечками-закладками",
+      "sourcePalette": [
+        "#f5f8f7",
+        "#31a5d9",
+        "#92d1ed"
+      ],
+      "background": "#269AD9",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "cl.webp",
+      "sourceName": "CL",
+      "displayName": "CL",
+      "group": "Здоровье",
+      "character": "Красная лупа",
+      "sourcePalette": [
+        "#efefef",
+        "#b4b4b4",
+        "#d50e18"
+      ],
+      "background": "#FFF4F3",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "cmclinica.webp",
+      "sourceName": "СМ-Клиника",
+      "displayName": "СМ-Клиника",
+      "group": "Здоровье",
+      "character": "Зелёный медицинский чемоданчик",
+      "sourcePalette": [
+        "#f1f5f2",
+        "#89ab99",
+        "#49695a"
+      ],
+      "background": "#B4D3C9",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "cocialapteca.webp",
+      "sourceName": "Социальная аптека",
+      "displayName": "Социальная аптека",
+      "group": "Здоровье",
+      "character": "Зелёный крест с сердцем",
+      "sourcePalette": [
+        "#f4f8f6",
+        "#03481b",
+        "#2cb212"
+      ],
+      "background": "#0C7639",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "coffehause.webp",
+      "sourceName": "Кофе Хауз",
+      "displayName": "Кофе Хауз",
+      "group": "Кафе",
+      "character": "Стакан кофе в обнимку с книгами",
+      "sourcePalette": [
+        "#f0f4f2",
+        "#331108",
+        "#c8b99b"
+      ],
+      "background": "#E88554",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "coffelike.webp",
+      "sourceName": "Coffe Like",
+      "displayName": "Coffee Like",
+      "group": "Кафе",
+      "character": "Зелёная чашка с жестом «класс»",
+      "sourcePalette": [
+        "#1fa968",
+        "#fafffd",
+        "#b0ecd0"
+      ],
+      "background": "#22B372",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "coffemania.webp",
+      "sourceName": "Кофемания",
+      "displayName": "Кофемания",
+      "group": "Кафе",
+      "character": "Рыжая чашка с кофейной пенкой",
+      "sourcePalette": [
+        "#f57133",
+        "#f8f6f1",
+        "#b44d14"
+      ],
+      "background": "#FE843E",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "cofix.webp",
+      "sourceName": "Cofix",
+      "displayName": "Cofix",
+      "group": "Кафе",
+      "character": "Чёрный стакан с белой крышкой",
+      "sourcePalette": [
+        "#000000",
+        "#fefefe",
+        "#2a2a2a"
+      ],
+      "background": "#242525",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "colins.webp",
+      "sourceName": "Colins",
+      "displayName": "Colin’s",
+      "group": "Одежда и обувь",
+      "character": "Джинсы с красной биркой",
+      "sourcePalette": [
+        "#08090f",
+        "#2c354a",
+        "#eff4f6"
+      ],
+      "background": "#243655",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "columbia.webp",
+      "sourceName": "Columbia",
+      "displayName": "Columbia",
+      "group": "Спорт",
+      "character": "Горный пик в походных ботинках",
+      "sourcePalette": [
+        "#915218",
+        "#ca8831",
+        "#d6c8b5"
+      ],
+      "background": "#B58954",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "coolclever.webp",
+      "sourceName": "КУУЛКЛЕВЕР",
+      "displayName": "КуулКлевер",
+      "group": "Продукты",
+      "character": "Капустный лист в виде сердечка",
+      "sourcePalette": [
+        "#7eb621",
+        "#f2f7ee",
+        "#d4efb0"
+      ],
+      "background": "#8BBB19",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        315
+      ]
+    },
+    {
+      "file": "corsocomo.webp",
+      "sourceName": "CORSO COMO",
+      "displayName": "CORSO COMO",
+      "group": "Одежда и обувь",
+      "character": "Двуцветный итальянский лофер",
+      "sourcePalette": [
+        "#767069",
+        "#1b1711",
+        "#46433c"
+      ],
+      "background": "#A4988A",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        315
+      ]
+    },
+    {
+      "file": "crazypark.webp",
+      "sourceName": "Crazy Park",
+      "displayName": "Crazy Park",
+      "group": "Детям и досуг",
+      "character": "Жираф в лиловых очках",
+      "sourcePalette": [
+        "#f5f7f7",
+        "#8e4b74",
+        "#b2b2cb"
+      ],
+      "background": "#E2C2FF",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        315
+      ]
+    },
+    {
+      "file": "crocus.webp",
+      "sourceName": "CROCUS",
+      "displayName": "CROCUS",
+      "group": "Детям и досуг",
+      "character": "Светящаяся башня ночного города",
+      "sourcePalette": [
+        "#050713",
+        "#0e2950",
+        "#f0f2f6"
+      ],
+      "background": "#1D2647",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        315
+      ]
+    },
+    {
+      "file": "desport.webp",
+      "sourceName": "Desport",
+      "displayName": "Desport",
+      "group": "Спорт",
+      "character": "Синий мяч со скоростной полосой",
+      "sourcePalette": [
+        "#0154dc",
+        "#fbfffe",
+        "#b2d5fe"
+      ],
+      "background": "#0659E8",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        311
+      ]
+    },
+    {
+      "file": "detskij-mir.webp",
+      "sourceName": "Детский Мир",
+      "displayName": "Детский мир",
+      "group": "Детям и досуг",
+      "character": "Разноцветная башенка из четырёх кубиков",
+      "sourcePalette": [
+        "#0071ba",
+        "#24aee4",
+        "#18a552"
+      ],
+      "background": "#0278C6",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        311
+      ]
+    },
+    {
+      "file": "diana.webp",
+      "sourceName": "Диана",
+      "displayName": "Диана",
+      "group": "Для дома",
+      "character": "Вешалка в пене",
+      "sourcePalette": [
+        "#12b2be",
+        "#fafcfb",
+        "#f96e52"
+      ],
+      "background": "#22C3D0",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        311
+      ]
+    },
+    {
+      "file": "dicayaorchid.webp",
+      "sourceName": "Дикая Орхидея",
+      "displayName": "Дикая Орхидея",
+      "group": "Одежда и обувь",
+      "character": "Шоколадная орхидея",
+      "sourcePalette": [
+        "#b0904c",
+        "#311807",
+        "#6c5231"
+      ],
+      "background": "#DBC085",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        311
+      ]
+    },
+    {
+      "file": "divage.webp",
+      "sourceName": "DIVAGE",
+      "displayName": "DIVAGE",
+      "group": "Красота",
+      "character": "Малиновая помада в полосатом футляре",
+      "sourcePalette": [
+        "#f42f78",
+        "#f5a25d",
+        "#4ac5b2"
+      ],
+      "background": "#FF6F9E",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        315
+      ]
+    },
+    {
+      "file": "dns.webp",
+      "sourceName": "DNS",
+      "displayName": "DNS",
+      "group": "Техника",
+      "character": "Оранжевый монитор в наушниках",
+      "sourcePalette": [
+        "#ff7e01",
+        "#fffefb",
+        "#ffe8b3"
+      ],
+      "background": "#FF890C",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        315
+      ]
+    },
+    {
+      "file": "domlenta.webp",
+      "sourceName": "Дом лента",
+      "displayName": "Дом лента",
+      "group": "Для дома",
+      "character": "Домик с полкой и синим окошком",
+      "sourcePalette": [
+        "#f5f5f5",
+        "#f75d02",
+        "#023c64"
+      ],
+      "background": "#FF7828",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        315
+      ]
+    },
+    {
+      "file": "domovoy.webp",
+      "sourceName": "Домовой",
+      "displayName": "Домовой",
+      "group": "Для дома",
+      "character": "Домовёнок с ключом",
+      "sourcePalette": [
+        "#b1ddbc",
+        "#ed0d27",
+        "#b13237"
+      ],
+      "background": "#C3E5D2",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        315
+      ]
+    },
+    {
+      "file": "drinkit.webp",
+      "sourceName": "Дринкит",
+      "displayName": "Дринкит",
+      "group": "Кафе",
+      "character": "Синий стакан с крылышками",
+      "sourcePalette": [
+        "#122cae",
+        "#fcfcf9",
+        "#5568b6"
+      ],
+      "background": "#1346DA",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "drinx.webp",
+      "sourceName": "Drinx",
+      "displayName": "Drinx",
+      "group": "Напитки",
+      "character": "Радужный ряд бутылок",
+      "sourcePalette": [
+        "#ffffff",
+        "#71488c",
+        "#fdd105"
+      ],
+      "background": "#F0D8FF",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "ecco.webp",
+      "sourceName": "ecco",
+      "displayName": "ecco",
+      "group": "Одежда и обувь",
+      "character": "Белый кожаный кроссовок",
+      "sourcePalette": [
+        "#161616",
+        "#fefefe",
+        "#505050"
+      ],
+      "background": "#212121",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "econica.webp",
+      "sourceName": "Эконика",
+      "displayName": "Эконика",
+      "group": "Одежда и обувь",
+      "character": "Бежевый ботильон с бирюзовой деталью",
+      "sourcePalette": [
+        "#f3e9df",
+        "#6a6d6d",
+        "#afb1ae"
+      ],
+      "background": "#F3E2C9",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "economstroy.webp",
+      "sourceName": "Экономстрой",
+      "displayName": "Экономстрой",
+      "group": "Для дома",
+      "character": "Валик с зелёной краской",
+      "sourcePalette": [
+        "#fcfcfc",
+        "#fd862c",
+        "#00c744"
+      ],
+      "background": "#FAAA78",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "elize.webp",
+      "sourceName": "ЭЛИЗЭ",
+      "displayName": "ЭЛИЗЭ",
+      "group": "Красота",
+      "character": "Пёстрая бабочка с флаконом",
+      "sourcePalette": [
+        "#021b5a",
+        "#f38807",
+        "#06a9d3"
+      ],
+      "background": "#132655",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "ermolaev.webp",
+      "sourceName": "Ермолаевъ",
+      "displayName": "Ермолаевъ",
+      "group": "Напитки",
+      "character": "Шишка хмеля в цилиндре",
+      "sourcePalette": [
+        "#181818",
+        "#fefefe",
+        "#a99769"
+      ],
+      "background": "#28241F",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        312,
+        314
+      ]
+    },
+    {
+      "file": "evalar.webp",
+      "sourceName": "Эвалар Аптека",
+      "displayName": "Эвалар Аптека",
+      "group": "Здоровье",
+      "character": "Ромашка в зелёных очках",
+      "sourcePalette": [
+        "#f2f4f3",
+        "#05a44c",
+        "#d1d7b3"
+      ],
+      "background": "#BDEBDA",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        315,
+        314
+      ]
+    },
+    {
+      "file": "familia.webp",
+      "sourceName": "Familia",
+      "displayName": "Familia",
+      "group": "Одежда и обувь",
+      "character": "Фиолетовый шопер с узором из петель",
+      "sourcePalette": [
+        "#6d0a83",
+        "#992bcc",
+        "#f8f2fa"
+      ],
+      "background": "#79239A",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "fanagoria.webp",
+      "sourceName": "FANAGORIA",
+      "displayName": "FANAGORIA",
+      "group": "Напитки",
+      "character": "Гроздь винограда с золотой лозой",
+      "sourcePalette": [
+        "#d32b2a",
+        "#f3d3a9",
+        "#f18c76"
+      ],
+      "background": "#CB2634",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "farmlend.webp",
+      "sourceName": "Фармленд",
+      "displayName": "Фармленд",
+      "group": "Здоровье",
+      "character": "Фармацевт в белом халате и красных очках",
+      "sourcePalette": [
+        "#fe7d02",
+        "#fcf9f4",
+        "#fc1a12"
+      ],
+      "background": "#FFA525",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        312,
+        313
+      ]
+    },
+    {
+      "file": "fasol.webp",
+      "sourceName": "Фасоль",
+      "displayName": "Фасоль",
+      "group": "Продукты",
+      "character": "Фасолина в зелёной корзинке",
+      "sourcePalette": [
+        "#f5f8f7",
+        "#e88906",
+        "#77b030"
+      ],
+      "background": "#FFE6B8",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        315,
+        313
+      ]
+    },
+    {
+      "file": "finnflaier.webp",
+      "sourceName": "Finn Flare",
+      "displayName": "Finn Flare",
+      "group": "Одежда и обувь",
+      "character": "Северная парка в узорах",
+      "sourcePalette": [
+        "#52321d",
+        "#f3e7ba",
+        "#a79572"
+      ],
+      "background": "#634432",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "fixprice.webp",
+      "sourceName": "Fix Price",
+      "displayName": "Fix Price",
+      "group": "Для дома",
+      "character": "Синий ценник с лаймовым кольцом",
+      "sourcePalette": [
+        "#72b72b",
+        "#fefffb",
+        "#1c3c73"
+      ],
+      "background": "#99CE21",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "forman.webp",
+      "sourceName": "FORMAN",
+      "displayName": "FORMAN",
+      "group": "Одежда и обувь",
+      "character": "Клубный галстук в полоску",
+      "sourcePalette": [
+        "#30241a",
+        "#6a4c33",
+        "#ab764f"
+      ],
+      "background": "#D7BD9B",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        312,
+        314
+      ]
+    },
+    {
+      "file": "formulazdorovya.webp",
+      "sourceName": "Формула Здоровья",
+      "displayName": "Формула Здоровья",
+      "group": "Здоровье",
+      "character": "Колба с зелёной жидкостью и крестом",
+      "sourcePalette": [
+        "#f4f7f7",
+        "#13aad8",
+        "#246758"
+      ],
+      "background": "#B2E6FB",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        315,
+        314
+      ]
+    },
+    {
+      "file": "forward.webp",
+      "sourceName": "Forward",
+      "displayName": "Forward",
+      "group": "Спорт",
+      "character": "Спортивная майка с белой молнией",
+      "sourcePalette": [
+        "#2d292a",
+        "#711815",
+        "#f9f8f8"
+      ],
+      "background": "#3B2029",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "francescomarconi.webp",
+      "sourceName": "Francesco Marconi",
+      "displayName": "Francesco Marconi",
+      "group": "Одежда и обувь",
+      "character": "Портфель кожаный с серебряной застёжкой",
+      "sourcePalette": [
+        "#111111",
+        "#eeeeee",
+        "#4f4f4f"
+      ],
+      "background": "#222328",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "funday.webp",
+      "sourceName": "FunDay",
+      "displayName": "FunDay",
+      "group": "Одежда и обувь",
+      "character": "Футболка с улыбкой",
+      "sourcePalette": [
+        "#007ebc",
+        "#f5fefe",
+        "#b2effd"
+      ],
+      "background": "#0087CD",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        312,
+        313
+      ]
+    },
+    {
+      "file": "galamart.webp",
+      "sourceName": "Галамарт",
+      "displayName": "Галамарт",
+      "group": "Для дома",
+      "character": "Разноцветная звезда с покупками",
+      "sourcePalette": [
+        "#e95122",
+        "#4eb648",
+        "#0973b9"
+      ],
+      "background": "#FF5D30",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        315,
+        313
+      ]
+    },
+    {
+      "file": "gazpromneft.webp",
+      "sourceName": "Газпромнефть",
+      "displayName": "Газпромнефть",
+      "group": "Авто и АЗС",
+      "character": "Синяя капля с гоночным флагом",
+      "sourcePalette": [
+        "#f1f2f2",
+        "#036cd3",
+        "#03b0ea"
+      ],
+      "background": "#0367C9",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        312
+      ]
+    },
+    {
+      "file": "gipfel.webp",
+      "sourceName": "Gipfel",
+      "displayName": "Gipfel",
+      "group": "Для дома",
+      "character": "Стальная кастрюля в колпаке",
+      "sourcePalette": [
+        "#f4f7f7",
+        "#27395c",
+        "#6a768c"
+      ],
+      "background": "#22375A",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        312
+      ]
+    },
+    {
+      "file": "globus.webp",
+      "sourceName": "Глобус",
+      "displayName": "Глобус",
+      "group": "Продукты",
+      "character": "Оранжевая планета с зелёной орбитой",
+      "sourcePalette": [
+        "#d47c3d",
+        "#f5f8f6",
+        "#56a55a"
+      ],
+      "background": "#FFA733",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        312
+      ]
+    },
+    {
+      "file": "gloriajeans.webp",
+      "sourceName": "Gloria Jeans",
+      "displayName": "Gloria Jeans",
+      "group": "Одежда и обувь",
+      "character": "Джинсовый карман с красными стежками",
+      "sourcePalette": [
+        "#eaeaea",
+        "#ee0307",
+        "#6b6b6b"
+      ],
+      "background": "#F5E9EA",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        312
+      ]
+    },
+    {
+      "file": "goodfood.webp",
+      "sourceName": "Good Food",
+      "displayName": "Good Food",
+      "group": "Продукты",
+      "character": "Лаймовая тарелка с ложкой",
+      "sourcePalette": [
+        "#aac303",
+        "#040402",
+        "#f1f2f0"
+      ],
+      "background": "#B1CB18",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        315
+      ]
+    },
+    {
+      "file": "gorzdrav.webp",
+      "sourceName": "Горздрав",
+      "displayName": "Горздрав",
+      "group": "Здоровье",
+      "character": "Бирюзовая аптечка с городским силуэтом",
+      "sourcePalette": [
+        "#019a76",
+        "#f9fffe",
+        "#4eab95"
+      ],
+      "background": "#009C83",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        315
+      ]
+    },
+    {
+      "file": "gum.webp",
+      "sourceName": "ГУМ",
+      "displayName": "ГУМ",
+      "group": "Одежда и обувь",
+      "character": "Кирпичная башня с часами",
+      "sourcePalette": [
+        "#ba2d3b",
+        "#d16f4f",
+        "#facfa8"
+      ],
+      "background": "#B82A45",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        315
+      ]
+    },
+    {
+      "file": "hm.webp",
+      "sourceName": "H&M",
+      "displayName": "H&M",
+      "group": "Одежда и обувь",
+      "character": "Красная футболка с плечиками",
+      "sourcePalette": [
+        "#f5f8f7",
+        "#f50425",
+        "#ffacb7"
+      ],
+      "background": "#FFDFE1",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        315
+      ]
+    },
+    {
+      "file": "hoff.webp",
+      "sourceName": "Hoff",
+      "displayName": "Hoff",
+      "group": "Для дома",
+      "character": "Красное мягкое кресло",
+      "sourcePalette": [
+        "#e60000",
+        "#fffdfd",
+        "#d14f50"
+      ],
+      "background": "#EB2225",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "hohyeshe.webp",
+      "sourceName": "Хочу ещё!",
+      "displayName": "Хочу ещё!",
+      "group": "Кафе",
+      "character": "Ролл в красной повязке",
+      "sourcePalette": [
+        "#fdfcfc",
+        "#fe0a1b",
+        "#120e11"
+      ],
+      "background": "#F4383A",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "hyundai.webp",
+      "sourceName": "Hyundai",
+      "displayName": "Hyundai",
+      "group": "Авто и АЗС",
+      "character": "Серебряный седан",
+      "sourcePalette": [
+        "#0f6c8f",
+        "#5191ae",
+        "#070b0e"
+      ],
+      "background": "#AEC9E8",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "ikornyi.webp",
+      "sourceName": "Икорный",
+      "displayName": "Икорный",
+      "group": "Продукты",
+      "character": "Баночка красной икры",
+      "sourcePalette": [
+        "#319246",
+        "#db3e24",
+        "#fbfefa"
+      ],
+      "background": "#068A56",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "ildebote.webp",
+      "sourceName": "Иль Де Ботэ",
+      "displayName": "Иль Де Ботэ",
+      "group": "Красота",
+      "character": "Чёрный парфюм с красным бантом",
+      "sourcePalette": [
+        "#010101",
+        "#d21b32",
+        "#4e050c"
+      ],
+      "background": "#242023",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "imperiasumok.webp",
+      "sourceName": "Империя сумок",
+      "displayName": "Империя сумок",
+      "group": "Одежда и обувь",
+      "character": "Жёлтая сумочка с цветами",
+      "sourcePalette": [
+        "#fde203",
+        "#faf5d5",
+        "#070603"
+      ],
+      "background": "#FFDC09",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "incanto.webp",
+      "sourceName": "Incanto",
+      "displayName": "Incanto",
+      "group": "Одежда и обувь",
+      "character": "Бордовый атласный бант",
+      "sourcePalette": [
+        "#d4224e",
+        "#f9f3f3",
+        "#fdb4c8"
+      ],
+      "background": "#CA1D51",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "intimissimi.webp",
+      "sourceName": "Intimissimi",
+      "displayName": "Intimissimi",
+      "group": "Одежда и обувь",
+      "character": "Светлая катушка шёлка",
+      "sourcePalette": [
+        "#f4f1eb",
+        "#161511",
+        "#b3afac"
+      ],
+      "background": "#F6EDE3",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "invitro.webp",
+      "sourceName": "INVITRO",
+      "displayName": "INVITRO",
+      "group": "Здоровье",
+      "character": "Пробирка в бирюзовых очках",
+      "sourcePalette": [
+        "#cccece",
+        "#2e868e",
+        "#72aaaf"
+      ],
+      "background": "#B3EAEC",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "jeffreyscoffeshop.webp",
+      "sourceName": "Jeffrey's Coffeshop",
+      "displayName": "Jeffrey’s Coffeeshop",
+      "group": "Кафе",
+      "character": "Кофейный олень в шарфе",
+      "sourcePalette": [
+        "#eb434c",
+        "#fdf9f6",
+        "#ebd4ad"
+      ],
+      "background": "#E73E4C",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "kant.webp",
+      "sourceName": "Кант",
+      "displayName": "Кант",
+      "group": "Спорт",
+      "character": "Горнолыжник в оранжевой маске",
+      "sourcePalette": [
+        "#ffffff",
+        "#f3701f",
+        "#fdd4b0"
+      ],
+      "background": "#FF8238",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "kantata.webp",
+      "sourceName": "Кантата",
+      "displayName": "Кантата",
+      "group": "Кафе",
+      "character": "Кофейное зерно с золотой ложкой",
+      "sourcePalette": [
+        "#493226",
+        "#fdecd4",
+        "#977a6c"
+      ],
+      "background": "#573B31",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "kari.webp",
+      "sourceName": "Kari",
+      "displayName": "Kari",
+      "group": "Одежда и обувь",
+      "character": "Розовая туфелька на роликах",
+      "sourcePalette": [
+        "#992167",
+        "#fefdfe",
+        "#cf97b7"
+      ],
+      "background": "#B21A71",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "keddo.webp",
+      "sourceName": "KEDDO",
+      "displayName": "KEDDO",
+      "group": "Одежда и обувь",
+      "character": "Высокий чёрный кед со звёздочкой",
+      "sourcePalette": [
+        "#0a0b0b",
+        "#f5f7f7",
+        "#b0b2b1"
+      ],
+      "background": "#212121",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "koleso.webp",
+      "sourceName": "Колесо",
+      "displayName": "Колесо",
+      "group": "Авто и АЗС",
+      "character": "Колесо с красными спицами",
+      "sourcePalette": [
+        "#cbb050",
+        "#f6f6f0",
+        "#d70827"
+      ],
+      "background": "#E9C45B",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "komus.webp",
+      "sourceName": "Комус",
+      "displayName": "Комус",
+      "group": "Книги",
+      "character": "Красный карандаш со скрепкой",
+      "sourcePalette": [
+        "#fcfcfc",
+        "#f37147",
+        "#d61a21"
+      ],
+      "background": "#FAE6E7",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "kotofey.webp",
+      "sourceName": "Котофей",
+      "displayName": "Котофей",
+      "group": "Детям и досуг",
+      "character": "Ушастый котёнок в синих ботинках",
+      "sourcePalette": [
+        "#0069b8",
+        "#f7fefd",
+        "#70b0d3"
+      ],
+      "background": "#0074C8",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "krasnoebeloe.webp",
+      "sourceName": "Красное & Белое",
+      "displayName": "Красное & Белое",
+      "group": "Напитки",
+      "character": "Красно-белый клетчатый пакет",
+      "sourcePalette": [
+        "#f8f4f3",
+        "#d1261c",
+        "#fbb2ae"
+      ],
+      "background": "#EC2936",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "laplandia.webp",
+      "sourceName": "Лапландия",
+      "displayName": "Лапландия",
+      "group": "Одежда и обувь",
+      "character": "Снежинка в красном шарфе",
+      "sourcePalette": [
+        "#f6f7f6",
+        "#f53418",
+        "#d2554a"
+      ],
+      "background": "#EB4134",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "legkiyshag.webp",
+      "sourceName": "Легкий шаг",
+      "displayName": "Лёгкий шаг",
+      "group": "Одежда и обувь",
+      "character": "Крылатый жёлтый башмачок",
+      "sourcePalette": [
+        "#d41a4e",
+        "#faf0f2",
+        "#e7c94f"
+      ],
+      "background": "#DE2858",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "lekopttorg.webp",
+      "sourceName": "ЛекОптТорг",
+      "displayName": "ЛекОптТорг",
+      "group": "Здоровье",
+      "character": "Красно-зелёная аптечная вывеска",
+      "sourcePalette": [
+        "#fdfdfd",
+        "#f72d2b",
+        "#07a754"
+      ],
+      "background": "#E0F6E0",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "lemanapro.webp",
+      "sourceName": "Лемана Про",
+      "displayName": "Лемана ПРО",
+      "group": "Для дома",
+      "character": "Жёлтый домик со строительным уровнем",
+      "sourcePalette": [
+        "#fefffe",
+        "#fcc301",
+        "#be8a02"
+      ],
+      "background": "#FFD51F",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "leonardo.webp",
+      "sourceName": "Леонардо",
+      "displayName": "Леонардо",
+      "group": "Детям и досуг",
+      "character": "Палитра с кисточкой в берете",
+      "sourcePalette": [
+        "#9c2e31",
+        "#fbf5e9",
+        "#561b14"
+      ],
+      "background": "#A83C35",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "letual.webp",
+      "sourceName": "Л'Этуаль",
+      "displayName": "Лэтуаль",
+      "group": "Красота",
+      "character": "Бирюзовый парфюм с розовой звездой",
+      "sourcePalette": [
+        "#0a21ff",
+        "#fcfcfd",
+        "#6e93fa"
+      ],
+      "background": "#214CFF",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "levistrauss.webp",
+      "sourceName": "Levi Strauss & Co",
+      "displayName": "Levi Strauss & Co",
+      "group": "Одежда и обувь",
+      "character": "Свёрнутые джинсы с красной этикеткой",
+      "sourcePalette": [
+        "#090a0a",
+        "#c9ced3",
+        "#4c4f53"
+      ],
+      "background": "#292927",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "loverepablic.webp",
+      "sourceName": "Love Republic",
+      "displayName": "Love Republic",
+      "group": "Одежда и обувь",
+      "character": "Золотое сердечко в чёрных очках",
+      "sourcePalette": [
+        "#010101",
+        "#93794a",
+        "#56482b"
+      ],
+      "background": "#231F24",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "lucoil.webp",
+      "sourceName": "Лукойл",
+      "displayName": "Лукойл",
+      "group": "Авто и АЗС",
+      "character": "Красная бензоколонка с белой полосой",
+      "sourcePalette": [
+        "#f6f7f6",
+        "#e61e26",
+        "#fbafb0"
+      ],
+      "background": "#E02B32",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "magnolia.webp",
+      "sourceName": "Магнолия",
+      "displayName": "Магнолия",
+      "group": "Продукты",
+      "character": "Цветок магнолии из разноцветных лепестков",
+      "sourcePalette": [
+        "#6d6d6d",
+        "#f5f7f6",
+        "#99a930"
+      ],
+      "background": "#B6BC66",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "maksidom.webp",
+      "sourceName": "Максидом",
+      "displayName": "Максидом",
+      "group": "Для дома",
+      "character": "Домик с двойной красной крышей",
+      "sourcePalette": [
+        "#b70a14",
+        "#fefcfd",
+        "#af3949"
+      ],
+      "background": "#C0182A",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "mariara.webp",
+      "sourceName": "Мария Ра",
+      "displayName": "Мария-Ра",
+      "group": "Продукты",
+      "character": "Золотое солнце с зелёной корзиной",
+      "sourcePalette": [
+        "#4ab541",
+        "#fcfffc",
+        "#f9cc03"
+      ],
+      "background": "#61B93B",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "meastfisha.webp",
+      "sourceName": "Мясо Рыба",
+      "displayName": "Мясо & Рыба",
+      "group": "Кафе",
+      "character": "Рыбка на вилке с поварским платком",
+      "sourcePalette": [
+        "#030303",
+        "#fcfcfc",
+        "#d0cfcf"
+      ],
+      "background": "#242424",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "medi.webp",
+      "sourceName": "medi",
+      "displayName": "medi",
+      "group": "Здоровье",
+      "character": "Малиновый компрессионный гольф",
+      "sourcePalette": [
+        "#530a2a",
+        "#921051",
+        "#cd0272"
+      ],
+      "background": "#AA1F65",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "metro.webp",
+      "sourceName": "METRO",
+      "displayName": "METRO",
+      "group": "Продукты",
+      "character": "Синяя складская тележка с коробками",
+      "sourcePalette": [
+        "#00377d",
+        "#fee702",
+        "#4c6a4f"
+      ],
+      "background": "#003B78",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "mila.webp",
+      "sourceName": "Мила",
+      "displayName": "Мила",
+      "group": "Красота",
+      "character": "Розовое сердце с зеркальцем",
+      "sourcePalette": [
+        "#e4017b",
+        "#fdf5fd",
+        "#f285b7"
+      ],
+      "background": "#ED1582",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "milana.webp",
+      "sourceName": "MILANA",
+      "displayName": "MILANA",
+      "group": "Одежда и обувь",
+      "character": "Бордовая сумочка с платком",
+      "sourcePalette": [
+        "#a41a3b",
+        "#faf2f0",
+        "#ae5468"
+      ],
+      "background": "#9B2241",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "milavitsa.webp",
+      "sourceName": "MilaVitsa",
+      "displayName": "MilaVitsa",
+      "group": "Одежда и обувь",
+      "character": "Малиновая звёздочка с лентой",
+      "sourcePalette": [
+        "#db003a",
+        "#fef1f8",
+        "#f095b1"
+      ],
+      "background": "#DB1744",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "miratorg.webp",
+      "sourceName": "Мираторг",
+      "displayName": "Мираторг",
+      "group": "Продукты",
+      "character": "Стейк с веточкой розмарина",
+      "sourcePalette": [
+        "#f5f7f7",
+        "#5a5b5b",
+        "#afb0af"
+      ],
+      "background": "#E7E5DF",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "mokruinos.webp",
+      "sourceName": "Мокрый нос",
+      "displayName": "Мокрый нос",
+      "group": "Зоотовары",
+      "character": "Белый пёс с большим чёрным носом",
+      "sourcePalette": [
+        "#a6077b",
+        "#f6f4f6",
+        "#1e1e1d"
+      ],
+      "background": "#B61586",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "monetka.webp",
+      "sourceName": "Монетка",
+      "displayName": "Монетка",
+      "group": "Продукты",
+      "character": "Монета с зелёным листочком",
+      "sourcePalette": [
+        "#f18701",
+        "#fefdf6",
+        "#c9d30a"
+      ],
+      "background": "#FF9305",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "moresyshi.webp",
+      "sourceName": "Море Суши",
+      "displayName": "Море Суши",
+      "group": "Кафе",
+      "character": "Маки с лососем и волной",
+      "sourcePalette": [
+        "#0f100d",
+        "#fefefe",
+        "#d0172d"
+      ],
+      "background": "#181818",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "moscowdomknigi.webp",
+      "sourceName": "Московсикй Дом Книги",
+      "displayName": "Московский Дом книги",
+      "group": "Книги",
+      "character": "Бирюзовая книга с кремлёвской башней",
+      "sourcePalette": [
+        "#038a9a",
+        "#f4f8f7",
+        "#52abb4"
+      ],
+      "background": "#008C9C",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "mvideo.webp",
+      "sourceName": "М.Видео",
+      "displayName": "М.Видео",
+      "group": "Техника",
+      "character": "Красная кнопка воспроизведения в наушниках",
+      "sourcePalette": [
+        "#ff0403",
+        "#fffbfb",
+        "#fb6868"
+      ],
+      "background": "#FF242A",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "neofarm.webp",
+      "sourceName": "Неофарм",
+      "displayName": "Неофарм",
+      "group": "Здоровье",
+      "character": "Ярко-зелёный лист с синей аптечкой",
+      "sourcePalette": [
+        "#014ffb",
+        "#90d503",
+        "#010db4"
+      ],
+      "background": "#1038BC",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "niarmedic.webp",
+      "sourceName": "НИАРМЕДИК",
+      "displayName": "НИАРМЕДИК",
+      "group": "Здоровье",
+      "character": "Красно-синий стетоскоп",
+      "sourcePalette": [
+        "#fefefe",
+        "#026bb2",
+        "#040404"
+      ],
+      "background": "#DCF2FF",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "ochkarik.webp",
+      "sourceName": "Очкарик",
+      "displayName": "Очкарик",
+      "group": "Здоровье",
+      "character": "Большие круглые очки с голубыми линзами",
+      "sourcePalette": [
+        "#f5f8f7",
+        "#04abe6",
+        "#6bcbed"
+      ],
+      "background": "#14ACE6",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "okey.webp",
+      "sourceName": "О'Кей",
+      "displayName": "О’КЕЙ",
+      "group": "Продукты",
+      "character": "Галочка из зелёных листьев в красном обруче",
+      "sourcePalette": [
+        "#fe0000",
+        "#fffdfd",
+        "#55a241"
+      ],
+      "background": "#EC2426",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "okraina.webp",
+      "sourceName": "Окраина",
+      "displayName": "Окраина",
+      "group": "Продукты",
+      "character": "Фермерский холм с красным домиком",
+      "sourcePalette": [
+        "#e9ebe8",
+        "#4d9858",
+        "#a7c769"
+      ],
+      "background": "#9DC76C",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "oldi.webp",
+      "sourceName": "OLDI",
+      "displayName": "OLDI",
+      "group": "Техника",
+      "character": "Синяя компьютерная мышь",
+      "sourcePalette": [
+        "#1f3e98",
+        "#feffff",
+        "#c5d0f1"
+      ],
+      "background": "#233D93",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "oneanddouble.webp",
+      "sourceName": "One and Double",
+      "displayName": "One and Double",
+      "group": "Кафе",
+      "character": "Голубая собачка в форме единицы",
+      "sourcePalette": [
+        "#78ebc9",
+        "#0699fe",
+        "#f6fffe"
+      ],
+      "background": "#6BECCB",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "onepricecoffee.webp",
+      "sourceName": "One Price Coffee",
+      "displayName": "One Price Coffee",
+      "group": "Кафе",
+      "character": "Квадратная чёрная кружка с единицей",
+      "sourcePalette": [
+        "#ffffff",
+        "#010101",
+        "#2a2a2a"
+      ],
+      "background": "#262627",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "oodji.webp",
+      "sourceName": "oodji",
+      "displayName": "oodji",
+      "group": "Одежда и обувь",
+      "character": "Чёрное платье с жемчужным воротничком",
+      "sourcePalette": [
+        "#161616",
+        "#fdfdfd",
+        "#cccccc"
+      ],
+      "background": "#26262B",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "opticsity.webp",
+      "sourceName": "Оптик Сити",
+      "displayName": "Оптик Сити",
+      "group": "Здоровье",
+      "character": "Лаймовая оправа с лупой",
+      "sourcePalette": [
+        "#78e551",
+        "#041404",
+        "#f1f9ef"
+      ],
+      "background": "#93DB49",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "ormatek.webp",
+      "sourceName": "Ортамек",
+      "displayName": "Орматек",
+      "group": "Для дома",
+      "character": "Белый матрас в оранжевой пижаме",
+      "sourcePalette": [
+        "#f57921",
+        "#fefdf8",
+        "#fcd3ad"
+      ],
+      "background": "#FF8431",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "orteca.webp",
+      "sourceName": "ОРТЕКА",
+      "displayName": "ОРТЕКА",
+      "group": "Здоровье",
+      "character": "Ортопедическая стелька в форме волны",
+      "sourcePalette": [
+        "#ffffff",
+        "#fe6e03",
+        "#019ba6"
+      ],
+      "background": "#B4E6DD",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "oshade.webp",
+      "sourceName": "Oshade",
+      "displayName": "Oshade",
+      "group": "Одежда и обувь",
+      "character": "Золотые очки с чёрными стёклами",
+      "sourcePalette": [
+        "#8c7216",
+        "#080703",
+        "#edd26d"
+      ],
+      "background": "#B5903A",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "ostin.webp",
+      "sourceName": "O'stin",
+      "displayName": "O’STIN",
+      "group": "Одежда и обувь",
+      "character": "Чёрный свитер с красной пуговицей",
+      "sourcePalette": [
+        "#070707",
+        "#fefefe",
+        "#e62b31"
+      ],
+      "background": "#232325",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "otrix.webp",
+      "sourceName": "ORTIX",
+      "displayName": "ORTIX",
+      "group": "Здоровье",
+      "character": "Ортопедический кроссовок с синей подошвой",
+      "sourcePalette": [
+        "#f5f5f5",
+        "#2b3b75",
+        "#2b6eb3"
+      ],
+      "background": "#D9E5FB",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "ozerki.webp",
+      "sourceName": "Аптеки Озёрки",
+      "displayName": "Аптеки Озёрки",
+      "group": "Здоровье",
+      "character": "Сердце внутри белой капли",
+      "sourcePalette": [
+        "#d00f16",
+        "#fef6f4",
+        "#f8ad93"
+      ],
+      "background": "#E22B28",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "palmetta.webp",
+      "sourceName": "Palmetta",
+      "displayName": "Palmetta",
+      "group": "Одежда и обувь",
+      "character": "Розовый цветок из кружева",
+      "sourcePalette": [
+        "#eddbe7",
+        "#070408",
+        "#a60a2d"
+      ],
+      "background": "#F7DEEA",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "pariscimmuna.webp",
+      "sourceName": "Парижская коммуна",
+      "displayName": "Парижская коммуна",
+      "group": "Одежда и обувь",
+      "character": "Синяя классическая туфля со шнурками",
+      "sourcePalette": [
+        "#eef3f7",
+        "#0f388f",
+        "#176ece"
+      ],
+      "background": "#165BA5",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "petrovich.webp",
+      "sourceName": "Петрович",
+      "displayName": "Петрович",
+      "group": "Для дома",
+      "character": "Мастер в каске с жёлтым и красным карандашами",
+      "sourcePalette": [
+        "#010101",
+        "#ca9551",
+        "#f1cb8d"
+      ],
+      "background": "#F6CE55",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "petshopru.webp",
+      "sourceName": "Petshopru",
+      "displayName": "Petshop.ru",
+      "group": "Зоотовары",
+      "character": "Рыжий кот с ушками-галочками",
+      "sourcePalette": [
+        "#fe5100",
+        "#fffdfb",
+        "#ffd1b0"
+      ],
+      "background": "#FF6517",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "planetazdoroviy.webp",
+      "sourceName": "Планета Здоровья",
+      "displayName": "Планета Здоровья",
+      "group": "Здоровье",
+      "character": "Бирюзовая планета с ростком",
+      "sourcePalette": [
+        "#ffffff",
+        "#029da3",
+        "#73cccf"
+      ],
+      "background": "#A6E5DC",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "podrushka.webp",
+      "sourceName": "Подружка",
+      "displayName": "Подружка",
+      "group": "Красота",
+      "character": "Розовая бабочка с кистью для макияжа",
+      "sourcePalette": [
+        "#fd78b1",
+        "#fedafa",
+        "#cc3170"
+      ],
+      "background": "#FF8EBA",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "podsolnuh.webp",
+      "sourceName": "Подсолнух",
+      "displayName": "Подсолнух",
+      "group": "Продукты",
+      "character": "Подсолнух с коричневым центром",
+      "sourcePalette": [
+        "#e76314",
+        "#f5cf05",
+        "#f9f5f0"
+      ],
+      "background": "#FB9023",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "polaris.webp",
+      "sourceName": "Polaris",
+      "displayName": "Polaris",
+      "group": "Техника",
+      "character": "Синий блендер с лезвиями-звёздами",
+      "sourcePalette": [
+        "#f3f4f4",
+        "#092bb8",
+        "#4d67c9"
+      ],
+      "background": "#3649B6",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "radugaapteca.webp",
+      "sourceName": "Аптека Радуга",
+      "displayName": "Аптека Радуга",
+      "group": "Здоровье",
+      "character": "Облачко под радугой",
+      "sourcePalette": [
+        "#065390",
+        "#d4d3d2",
+        "#2d91c8"
+      ],
+      "background": "#9FD9FF",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "redmond.webp",
+      "sourceName": "REDMOND",
+      "displayName": "REDMOND",
+      "group": "Техника",
+      "character": "Красная мультиварка с клубком пара",
+      "sourcePalette": [
+        "#e40520",
+        "#fefbfc",
+        "#d54758"
+      ],
+      "background": "#E50526",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "rigla.webp",
+      "sourceName": "Ригла",
+      "displayName": "Ригла",
+      "group": "Здоровье",
+      "character": "Цветок из разноцветных лент",
+      "sourcePalette": [
+        "#f5f7f6",
+        "#0aa94d",
+        "#4eb348"
+      ],
+      "background": "#AEE8AA",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "rivgosh.webp",
+      "sourceName": "РИВ ГОШ",
+      "displayName": "РИВ ГОШ",
+      "group": "Красота",
+      "character": "Чёрный парфюм с геометрической крышкой",
+      "sourcePalette": [
+        "#caad3a",
+        "#0d0703",
+        "#522e0c"
+      ],
+      "background": "#EDCC72",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "rodnikzdorovia.webp",
+      "sourceName": "Родник Здоровья",
+      "displayName": "Родник Здоровья",
+      "group": "Здоровье",
+      "character": "Зелёная капля с ростком",
+      "sourcePalette": [
+        "#ffffff",
+        "#01c533",
+        "#369c53"
+      ],
+      "background": "#A6E8C2",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "rosneft.webp",
+      "sourceName": "Роснефть",
+      "displayName": "Роснефть",
+      "group": "Авто и АЗС",
+      "character": "Жёлтая заправка с чёрными полосами",
+      "sourcePalette": [
+        "#f9df08",
+        "#040202",
+        "#fdfdf9"
+      ],
+      "background": "#FFD801",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "rublevskiy.webp",
+      "sourceName": "Рублёвский",
+      "displayName": "Рублёвский",
+      "group": "Продукты",
+      "character": "Колбаска в поварском колпаке",
+      "sourcePalette": [
+        "#76b52b",
+        "#fdfcf7",
+        "#d7c8b3"
+      ],
+      "background": "#FEE5BA",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "s7.webp",
+      "sourceName": "S7",
+      "displayName": "S7 Airlines",
+      "group": "Авиакомпании",
+      "character": "Лаймовый самолёт с семёркой",
+      "sourcePalette": [
+        "#bfd601",
+        "#fffffd",
+        "#d8e66d"
+      ],
+      "background": "#C4E409",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "salamander.webp",
+      "sourceName": "Salamander",
+      "displayName": "Salamander",
+      "group": "Одежда и обувь",
+      "character": "Зелёная саламандра в жёлтых ботинках",
+      "sourcePalette": [
+        "#025230",
+        "#028d57",
+        "#7eca46"
+      ],
+      "background": "#005435",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "savage.webp",
+      "sourceName": "Savage",
+      "displayName": "Savage",
+      "group": "Одежда и обувь",
+      "character": "Косуха на молнии",
+      "sourcePalette": [
+        "#0e0e0e",
+        "#f4f5f5",
+        "#535353"
+      ],
+      "background": "#252323",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "sela.webp",
+      "sourceName": "SELA",
+      "displayName": "SELA",
+      "group": "Одежда и обувь",
+      "character": "Зелёный динозаврик в полосатой футболке",
+      "sourcePalette": [
+        "#eef0ef",
+        "#353535",
+        "#7ab728"
+      ],
+      "background": "#E2E9D1",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "sezon.webp",
+      "sourceName": "Сезон",
+      "displayName": "Сезон",
+      "group": "Продукты",
+      "character": "Апельсин с зелёной корзинкой",
+      "sourcePalette": [
+        "#f5f8f7",
+        "#046405",
+        "#f58d05"
+      ],
+      "background": "#B4E07C",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "shokoladnica.webp",
+      "sourceName": "Шоколадница",
+      "displayName": "Шоколадница",
+      "group": "Кафе",
+      "character": "Клубника в шоколаде",
+      "sourcePalette": [
+        "#f5f4f3",
+        "#ce1516",
+        "#503534"
+      ],
+      "background": "#F1D9BA",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "sitylink.webp",
+      "sourceName": "Ситилинк",
+      "displayName": "Ситилинк",
+      "group": "Техника",
+      "character": "Оранжевая коробка с кабелем",
+      "sourcePalette": [
+        "#fe5300",
+        "#fffdfa",
+        "#ffd0af"
+      ],
+      "background": "#FF6822",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "snezhnaykoroleva.webp",
+      "sourceName": "Снежная Королева",
+      "displayName": "Снежная Королева",
+      "group": "Одежда и обувь",
+      "character": "Снежинка в короне",
+      "sourcePalette": [
+        "#1d1d1b",
+        "#f1f2f0",
+        "#50514e"
+      ],
+      "background": "#2E2B30",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "sokolov.webp",
+      "sourceName": "SOKOLOV",
+      "displayName": "SOKOLOV",
+      "group": "Украшения",
+      "character": "Перламутровый сокол с колечком",
+      "sourcePalette": [
+        "#d0d2fd",
+        "#070809",
+        "#a598fd"
+      ],
+      "background": "#C7D0F9",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "spar.webp",
+      "sourceName": "SPAR",
+      "displayName": "SPAR",
+      "group": "Продукты",
+      "character": "Хвойная ёлочка в красных кедах",
+      "sourcePalette": [
+        "#006e44",
+        "#fbfdfb",
+        "#f23322"
+      ],
+      "background": "#007750",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "sportmaster.webp",
+      "sourceName": "Спортмастер",
+      "displayName": "Спортмастер",
+      "group": "Спорт",
+      "character": "Бегун с красно-синими шевронами",
+      "sourcePalette": [
+        "#025292",
+        "#f4f8f8",
+        "#db0210"
+      ],
+      "background": "#0067AE",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "starscoffee.webp",
+      "sourceName": "Stars Coffee",
+      "displayName": "Stars Coffee",
+      "group": "Кафе",
+      "character": "Кофейный стакан со звездой в кокошнике",
+      "sourcePalette": [
+        "#2fcbb4",
+        "#553822",
+        "#fdfcfa"
+      ],
+      "background": "#67D0C3",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "stockmann.webp",
+      "sourceName": "Stockmann",
+      "displayName": "Stockmann",
+      "group": "Одежда и обувь",
+      "character": "Шопер с геометрической лентой",
+      "sourcePalette": [
+        "#b7a697",
+        "#877769"
+      ],
+      "background": "#BDA998",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "stolichki.webp",
+      "sourceName": "Аптеки Столички",
+      "displayName": "Аптеки Столички",
+      "group": "Здоровье",
+      "character": "Зелёный аптечный домик в красной шляпе",
+      "sourcePalette": [
+        "#d1d1d1",
+        "#8f8f8f",
+        "#074f2c"
+      ],
+      "background": "#D9DDCF",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "stolplit.webp",
+      "sourceName": "Столплит",
+      "displayName": "Столплит",
+      "group": "Для дома",
+      "character": "Стул с цветными ножками",
+      "sourcePalette": [
+        "#f5f5f5",
+        "#ced04d",
+        "#e6748c"
+      ],
+      "background": "#F6BD65",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "sudar.webp",
+      "sourceName": "Сударь",
+      "displayName": "Сударь",
+      "group": "Одежда и обувь",
+      "character": "Джентльмен в синем костюме с бутоньеркой",
+      "sourcePalette": [
+        "#102d57",
+        "#b1d2f6",
+        "#255aea"
+      ],
+      "background": "#203858",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "sunlight.webp",
+      "sourceName": "Sunlight",
+      "displayName": "Sunlight",
+      "group": "Украшения",
+      "character": "Бриллиант-солнце с рубиновыми лучами",
+      "sourcePalette": [
+        "#ed1b2c",
+        "#fffafa",
+        "#f08c92"
+      ],
+      "background": "#E91D34",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "surfcoffee.webp",
+      "sourceName": "Surf Coffee",
+      "displayName": "Surf Coffee",
+      "group": "Кафе",
+      "character": "Стакан кофе с доской для сёрфинга",
+      "sourcePalette": [
+        "#121310",
+        "#fcfcfa",
+        "#d1d1cf"
+      ],
+      "background": "#282729",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "surgutneftegaz.webp",
+      "sourceName": "Сургутнефтегаз",
+      "displayName": "Сургутнефтегаз",
+      "group": "Авто и АЗС",
+      "character": "Капля нефти в голубой каске",
+      "sourcePalette": [
+        "#f9f9f5",
+        "#288db3",
+        "#d3ba92"
+      ],
+      "background": "#B6E7FF",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "sushywok.webp",
+      "sourceName": "Суши Вок",
+      "displayName": "Суши Вок",
+      "group": "Кафе",
+      "character": "Красная сковорода с лапшой и палочками",
+      "sourcePalette": [
+        "#35291f",
+        "#dc0223",
+        "#f7c703"
+      ],
+      "background": "#472E27",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "svetofor.webp",
+      "sourceName": "Светофор",
+      "displayName": "Светофор",
+      "group": "Продукты",
+      "character": "Светофор с покупками",
+      "sourcePalette": [
+        "#fefdfb",
+        "#fcc302",
+        "#78b427"
+      ],
+      "background": "#FFDC3C",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "tatneft.webp",
+      "sourceName": "ТатНефть",
+      "displayName": "Татнефть",
+      "group": "Авто и АЗС",
+      "character": "Красно-зелёное пламя",
+      "sourcePalette": [
+        "#ffffff",
+        "#459957",
+        "#d13438"
+      ],
+      "background": "#CDECC8",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "teboil.webp",
+      "sourceName": "Teboil",
+      "displayName": "Teboil",
+      "group": "Авто и АЗС",
+      "character": "Гоночный красно-синий шлем",
+      "sourcePalette": [
+        "#d20214",
+        "#02357b",
+        "#fdfbfc"
+      ],
+      "background": "#1D336D",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "tehnopark.webp",
+      "sourceName": "Технопарк",
+      "displayName": "Технопарк",
+      "group": "Техника",
+      "character": "Серебристый робот из техники",
+      "sourcePalette": [
+        "#b7c0c4",
+        "#f2f7f8",
+        "#010c37"
+      ],
+      "background": "#C2D0DC",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "tentorium.webp",
+      "sourceName": "Tentorium",
+      "displayName": "Tentorium",
+      "group": "Здоровье",
+      "character": "Пчела с сотами",
+      "sourcePalette": [
+        "#efb50a",
+        "#f6f6f6",
+        "#f4ce51"
+      ],
+      "background": "#FECB1F",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "togas.webp",
+      "sourceName": "Togas",
+      "displayName": "Togas",
+      "group": "Для дома",
+      "character": "Подушка с чёрным кантом",
+      "sourcePalette": [
+        "#efedea",
+        "#04040b",
+        "#2c2b32"
+      ],
+      "background": "#F1E9DD",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "tsum.webp",
+      "sourceName": "ЦУМ",
+      "displayName": "ЦУМ",
+      "group": "Одежда и обувь",
+      "character": "Чёрный пакет с красным кантом",
+      "sourcePalette": [
+        "#f5f8f7",
+        "#020202",
+        "#ec6347"
+      ],
+      "background": "#F8F5F0",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "tvoe.webp",
+      "sourceName": "ТВОЕ",
+      "displayName": "ТВОЕ",
+      "group": "Одежда и обувь",
+      "character": "Красная уличная толстовка",
+      "sourcePalette": [
+        "#fe0000",
+        "#fffefe",
+        "#ffb6b5"
+      ],
+      "background": "#F42D35",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "tvoydom.webp",
+      "sourceName": "Твой Дом",
+      "displayName": "Твой Дом",
+      "group": "Для дома",
+      "character": "Белый дом внутри зелёного ромба",
+      "sourcePalette": [
+        "#3ca63c",
+        "#f4f6f5",
+        "#70ad6e"
+      ],
+      "background": "#50A146",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "uralairlines.webp",
+      "sourceName": "Уральские авиалинии",
+      "displayName": "Уральские авиалинии",
+      "group": "Авиакомпании",
+      "character": "Самолёт с бело-красной лентой",
+      "sourcePalette": [
+        "#1261a5",
+        "#eef7fa",
+        "#4b95d5"
+      ],
+      "background": "#1A65B2",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "utair.webp",
+      "sourceName": "UTair",
+      "displayName": "UTair",
+      "group": "Авиакомпании",
+      "character": "Белый самолёт в пилотской фуражке",
+      "sourcePalette": [
+        "#0568aa",
+        "#eff0eb",
+        "#30302b"
+      ],
+      "background": "#073764",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "vernyi.webp",
+      "sourceName": "Верный",
+      "displayName": "Верный",
+      "group": "Продукты",
+      "character": "Белая галочка с красной корзинкой",
+      "sourcePalette": [
+        "#d8031b",
+        "#f9f3f3",
+        "#fcacb5"
+      ],
+      "background": "#F32032",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "vinlab.webp",
+      "sourceName": "Винлаб",
+      "displayName": "Винлаб",
+      "group": "Напитки",
+      "character": "Виноградная лоза с цветными гроздьями",
+      "sourcePalette": [
+        "#56264d",
+        "#fcf5fa",
+        "#2b0a08"
+      ],
+      "background": "#633557",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        302,
+        314
+      ]
+    },
+    {
+      "file": "vita.webp",
+      "sourceName": "ВИТА",
+      "displayName": "ВИТА",
+      "group": "Здоровье",
+      "character": "Аптечное сердце из двух капель",
+      "sourcePalette": [
+        "#ae9349",
+        "#edd68b",
+        "#fdfcf2"
+      ],
+      "background": "#F0D799",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        325,
+        314
+      ]
+    },
+    {
+      "file": "wienerwald.webp",
+      "sourceName": "Wiener Wald",
+      "displayName": "Wiener Wald",
+      "group": "Кафе",
+      "character": "Лесной повар с веточкой ели",
+      "sourcePalette": [
+        "#59844c",
+        "#f0e8d3",
+        "#afb48f"
+      ],
+      "background": "#D2DCAE",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "yakitoria.webp",
+      "sourceName": "Якитория",
+      "displayName": "Якитория",
+      "group": "Кафе",
+      "character": "Красный диск с белой рыбкой и палочками",
+      "sourcePalette": [
+        "#000000",
+        "#ed1b37",
+        "#fdfcfc"
+      ],
+      "background": "#272126",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    },
+    {
+      "file": "yarche.webp",
+      "sourceName": "Ярче!",
+      "displayName": "Ярче!",
+      "group": "Продукты",
+      "character": "Лаймовая молния с пакетами",
+      "sourcePalette": [
+        "#54ae1c",
+        "#fdfffb",
+        "#cbf3b2"
+      ],
+      "background": "#61B222",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        302,
+        313
+      ]
+    },
+    {
+      "file": "ylubkaradugi.webp",
+      "sourceName": "Улыбка Радуги",
+      "displayName": "Улыбка радуги",
+      "group": "Красота",
+      "character": "Радуга с улыбкой и помадой",
+      "sourcePalette": [
+        "#ff5f5a",
+        "#fffdfb",
+        "#fead77"
+      ],
+      "background": "#FF6767",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        325,
+        313
+      ]
+    },
+    {
+      "file": "ypalucha.webp",
+      "sourceName": "У Палыча",
+      "displayName": "У Палыча",
+      "group": "Продукты",
+      "character": "Ломтик торта с усами и кремом",
+      "sourcePalette": [
+        "#711b1d",
+        "#f7f5f2",
+        "#cf2630"
+      ],
+      "background": "#86262C",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        313
+      ]
+    },
+    {
+      "file": "yuzhnyi.webp",
+      "sourceName": "Южный+",
+      "displayName": "Южный+",
+      "group": "Продукты",
+      "character": "Синяя четырёхлучевая звезда в жёлтой рамке",
+      "sourcePalette": [
+        "#f5c603",
+        "#312782",
+        "#f3f4f6"
+      ],
+      "background": "#FFD024",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        314
+      ]
+    },
+    {
+      "file": "yvesrocher.webp",
+      "sourceName": "Yves Rocher",
+      "displayName": "Yves Rocher",
+      "group": "Красота",
+      "character": "Листок в обнимку с флаконом",
+      "sourcePalette": [
+        "#8f912b",
+        "#f5f7f5",
+        "#081712"
+      ],
+      "background": "#6D8837",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        302,
+        314
+      ]
+    },
+    {
+      "file": "zarina.webp",
+      "sourceName": "Zarina",
+      "displayName": "Zarina",
+      "group": "Одежда и обувь",
+      "character": "Нежно-розовый пион с лентой",
+      "sourcePalette": [
+        "#f4f5f6",
+        "#ecb3d1",
+        "#080808"
+      ],
+      "background": "#F2C2D7",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        325,
+        314
+      ]
+    },
+    {
+      "file": "zdravsity.webp",
+      "sourceName": "Здравсити",
+      "displayName": "Здравсити",
+      "group": "Здоровье",
+      "character": "Синее сердце с голубым плюсом",
+      "sourcePalette": [
+        "#0722cd",
+        "#0570f0",
+        "#2ebbfd"
+      ],
+      "background": "#173CDB",
+      "foreground": "#ffffff",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        313,
+        314
+      ]
+    },
+    {
+      "file": "zenden.webp",
+      "sourceName": "ZENDEN",
+      "displayName": "ZENDEN",
+      "group": "Одежда и обувь",
+      "character": "Зелёный кроссовок с листом",
+      "sourcePalette": [
+        "#f5f7f3",
+        "#afcd37",
+        "#56b245"
+      ],
+      "background": "#BBD864",
+      "foreground": "#111114",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        314,
+        313
+      ]
+    }
+  ]
+}

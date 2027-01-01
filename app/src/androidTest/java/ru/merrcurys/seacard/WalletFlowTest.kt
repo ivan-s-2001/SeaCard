@@ -138,4 +138,29 @@ class WalletFlowTest {
             ui.onNodeWithText("Пятёрочка / Перекрёсток").assertDoesNotExist()
         } finally {prefs.edit().putStringSet("providers",old).commit()}
     }
+    @Test fun fullIllustratedCollectionHasOriginalAndSeparateMascot(){
+        val context=ui.activity
+        val catalog=ru.merrcurys.seacard.core.design.wallet.MascotCatalog
+        val saved=catalog.enabled(context)
+        val names=context.assets.list("cards").orEmpty().filter{it.endsWith(".webp")}
+        check(names.size==230)
+        check(context.assets.list("cards-mascot").orEmpty().toSet()==names.toSet())
+        check(context.assets.list("mascots").orEmpty().toSet()==names.toSet())
+        try {
+            catalog.setEnabled(context,true)
+            names.forEach { n->
+                val original="cards/"+n
+                val art=checkNotNull(catalog.art(context,original))
+                check(catalog.cover(context,original)==art.coverPath)
+                val cover=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                context.assets.open(art.coverPath).use{android.graphics.BitmapFactory.decodeStream(it,null,cover)}
+                check(cover.outWidth==600&&cover.outHeight==381)
+                val mascot=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                context.assets.open(art.mascotPath).use{android.graphics.BitmapFactory.decodeStream(it,null,mascot)}
+                check(mascot.outWidth>0&&mascot.outHeight>0)
+            }
+            catalog.setEnabled(context,false)
+            check(catalog.cover(context,"cards/pyaterochka.webp")=="cards/pyaterochka.webp")
+        } finally {catalog.setEnabled(context,saved)}
+    }
 }

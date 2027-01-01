@@ -371,6 +371,7 @@ fun CardDetailScreen(
     var backImageUri by remember { mutableStateOf<Uri?>(null) }
     var showFullScreenImage by remember { mutableStateOf<Pair<Boolean, Uri?>>(false to null) }
     val context2 = LocalContext.current
+    val illustrated=ru.merrcurys.seacard.core.design.wallet.rememberMascotStyle()
     val frontCoverUri = frontCoverPath?.takeIf { !it.startsWith("cards/") }?.let { android.net.Uri.fromFile(java.io.File(it)) }
     val backCoverUri = backCoverPath?.let { android.net.Uri.fromFile(java.io.File(it)) }
 
@@ -436,12 +437,12 @@ fun CardDetailScreen(
         pendingEditCoverPick = null
     }
     // Показываем frontCoverPath (webp) если есть, иначе coverAsset (assets/cards)
-    val coverBitmap: ImageBitmap? = remember(frontCoverPath, coverAsset) {
+    val coverBitmap: ImageBitmap? = remember(frontCoverPath, coverAsset, illustrated) {
         try {
             var result: ImageBitmap? = null
             frontCoverPath?.let { path ->
                 if (path.startsWith("cards/")) {
-                    val input = context2.assets.open(path)
+                    val input = context2.assets.open(ru.merrcurys.seacard.core.design.wallet.MascotCatalog.cover(context2,path,illustrated))
                     val bmp = BitmapFactory.decodeStream(input)
                     input.close()
                     if (bmp != null) result = bmp.asImageBitmap()
@@ -451,7 +452,7 @@ fun CardDetailScreen(
                 }
             }
             if (result == null && coverAsset != null) {
-                val input = context2.assets.open(coverAsset)
+                val input = context2.assets.open(ru.merrcurys.seacard.core.design.wallet.MascotCatalog.cover(context2,coverAsset,illustrated))
                 val bmp = BitmapFactory.decodeStream(input)
                 input.close()
                 if (bmp != null) result = bmp.asImageBitmap()

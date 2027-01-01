@@ -179,7 +179,7 @@ class QuickCardActivity : ComponentActivity() {
     private fun loadCover(path:String?):Bitmap? {
         if(path.isNullOrBlank())return null
         return runCatching {
-            fun stream()=if(path.startsWith("cards/"))assets.open(path) else File(path).inputStream()
+            fun stream()=if(path.startsWith("cards/"))assets.open(ru.merrcurys.seacard.core.design.wallet.MascotCatalog.cover(this@QuickCardActivity,path)) else File(path).inputStream()
             val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true}
             stream().use{BitmapFactory.decodeStream(it,null,opts)}
             if(opts.outWidth<=0||opts.outHeight<=0)return null

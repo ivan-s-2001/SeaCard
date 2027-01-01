@@ -11,6 +11,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -76,6 +81,7 @@ fun WalletHome(
     fun saveOnline(next:Set<String>){online=next;prefs.edit().putStringSet("providers",next).apply()}
     var removingOnline by remember { mutableStateOf<PartnerProviders?>(null) }
     val compactRows=LocalDensity.current.fontScale>1.15f
+    val illustrated=rememberMascotStyle()
     var query by rememberSaveable { mutableStateOf("") }
     var menu by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -141,7 +147,7 @@ fun WalletHome(
                     items(onlineVisible,key={"online-"+it.name}){p->
                         Row(walletMotion().fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically){
                             Row(Modifier.weight(1f).clickable(role=Role.Button,onClickLabel="Открыть онлайн-карту"){openProvider(context,p)},verticalAlignment=Alignment.CenterVertically){
-                                StoreLogo("file:///android_asset/cards/"+p.logo,p.title)
+                                StoreLogo("file:///android_asset/"+MascotCatalog.cover(context,"cards/"+p.logo,illustrated),p.title)
                                 Spacer(Modifier.width(WalletGrid.M))
                                 Column(Modifier.weight(1f)){Text(p.title,fontWeight=FontWeight.SemiBold,color=Ink);Text("Официальный кабинет · онлайн",fontSize=13.sp,color=Muted)}
                             }
@@ -153,20 +159,20 @@ fun WalletHome(
                 if(quick.isNotEmpty()) {
                     item(key="favorite-heading"){Section("Избранное",quick.size,walletMotion())}
                     if(compactRows || query.isNotBlank()) {
-                        items(quick,key={"fav-"+it.id}){card->WalletCardRow(card,true,walletMotion()){onCard(card)}}
+                        items(quick,key={"fav-"+it.id}){card->WalletCardRow(card,true,illustrated,walletMotion()){onCard(card)}}
                     } else {
                         items(quick.chunked(8),key={deck->"fav-deck-"+deck.first().id}){deck->
-                            WalletDeck(deck,true,walletMotion(),onCard)
+                            WalletDeck(deck,true,illustrated,walletMotion(),onCard)
                         }
                     }
                 }
                 if(others.isNotEmpty()) {
                     item(key="all-heading"){Section(if(quick.isEmpty())"Все карты" else "Остальные карты",others.size,walletMotion())}
                     if(compactRows || query.isNotBlank()){
-                        items(others,key={"card-"+it.id}){card->WalletCardRow(card,false,walletMotion()){onCard(card)}}
+                        items(others,key={"card-"+it.id}){card->WalletCardRow(card,false,illustrated,walletMotion()){onCard(card)}}
                     } else {
                         items(others.chunked(8),key={deck->"all-deck-"+deck.first().id}){deck->
-                            WalletDeck(deck,false,walletMotion(),onCard)
+                            WalletDeck(deck,false,illustrated,walletMotion(),onCard)
                         }
                     }
                 }
@@ -268,14 +274,15 @@ fun WalletHome(
             onSuccess={loaded=true},onError={loaded=false})
     }
 }
-@Composable private fun WalletCardRow(card:Card,star:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {
+@Composable private fun WalletCardRow(card:Card,star:Boolean,illustrated:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {
+    val context=LocalContext.current
     Column(modifier.fillMaxWidth()) {
     Row(
         Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row)
             .clickable(role=Role.Button,onClickLabel="Открыть код",onClick=onClick).padding(vertical=WalletGrid.S),
         verticalAlignment=Alignment.CenterVertically
     ) {
-        val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
+        val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+MascotCatalog.cover(context,it,illustrated) else File(it)}
         StoreLogo(model,card.name);Spacer(Modifier.width(WalletGrid.M))
         Column(Modifier.weight(1f)) {
             Text(card.name,fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=Ink,maxLines=2,overflow=TextOverflow.Ellipsis)
@@ -291,34 +298,61 @@ fun WalletHome(
 }
 
 
-/** A real overlapping wallet stack: 72dp of each 120dp card remains exposed.
- * Limit each lazy block to eight cards so even very large wallets stay virtualized.
- * The visible header always holds the merchant, logo and scan affordance.
- */
-@Composable private fun WalletDeck(cards:List<Card>,star:Boolean,modifier:Modifier=Modifier,onCard:(Card)->Unit) {
-    Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy((-48).dp)) {
-        cards.forEachIndexed { index,card->
-            key(card.id){
-                val tone=Color(WalletPalette.cardTone(card.color))
-                val foreground=Color(WalletPalette.cardForeground(WalletPalette.cardTone(card.color)))
-                Surface(onClick={onCard(card)},modifier=Modifier.fillMaxWidth().height(120.dp).zIndex(index.toFloat()),
-                    shape=WalletShapes.large,color=tone,border=BorderStroke(1.dp,lerp(tone,foreground,0.16f)),
-                    shadowElevation=2.dp) {
-                    Column(Modifier.fillMaxSize().padding(horizontal=WalletGrid.M,vertical=WalletGrid.M)){
-                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
-                            val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
-                            StoreLogo(model,card.name)
-                            Spacer(Modifier.width(WalletGrid.M))
-                            Text(card.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=foreground,
-                                maxLines=2,overflow=TextOverflow.Ellipsis)
-                            if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(18.dp))
-                            Spacer(Modifier.width(WalletGrid.S))
-                            Icon(if(card.type=="none")Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner,
-                                null,tint=foreground,modifier=Modifier.size(23.dp))
+/** Full card faces with exactly one exposed, clickable header per overlapping card. */
+@Composable private fun WalletDeck(cards:List<Card>,star:Boolean,illustrated:Boolean,modifier:Modifier=Modifier,onCard:(Card)->Unit) {
+    val context=LocalContext.current
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val exposed=72.dp
+        val faceHeight=(maxWidth/1.574f).coerceIn(148.dp,232.dp)
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(exposed-faceHeight)) {
+            cards.forEachIndexed { index,card->
+                key(card.id){
+                    val front=index==cards.lastIndex
+                    val art=if(illustrated) MascotCatalog.art(context,card.frontCoverPath) else null
+                    val tone=Color(art?.background?:WalletPalette.cardTone(card.color))
+                    val foreground=Color(art?.foreground?:WalletPalette.cardForeground(WalletPalette.cardTone(card.color)))
+                    val interaction=remember{MutableInteractionSource()}
+                    val pressed by interaction.collectIsPressedAsState()
+                    val pressScale by animateFloatAsState(if(pressed)0.985f else 1f,spring(dampingRatio=0.85f,stiffness=550f),label="card-press")
+                    Surface(onClick={onCard(card)},interactionSource=interaction,modifier=Modifier.fillMaxWidth().height(faceHeight).zIndex(index.toFloat()).graphicsLayer{scaleX=pressScale;scaleY=pressScale},
+                        shape=WalletShapes.large,color=tone,border=BorderStroke(1.dp,lerp(tone,foreground,0.12f)),
+                        shadowElevation=3.dp) {
+                        if(art!=null){
+                            Box(Modifier.fillMaxSize()){
+                                var loaded by remember(art.file){mutableStateOf(false)}
+                                val imageSize=if(front)faceHeight*0.88f else exposed*1.12f
+                                AsyncImage(model="file:///android_asset/"+art.mascotPath,contentDescription=null,
+                                    contentScale=ContentScale.Fit,
+                                    modifier=Modifier.align(if(front)Alignment.CenterEnd else Alignment.TopEnd)
+                                        .padding(end=if(front)8.dp else 12.dp,top=if(front)4.dp else 0.dp)
+                                        .size(imageSize)
+                                        .then(if(loaded)Modifier.testTag("cover-ready-"+card.name) else Modifier),
+                                    onSuccess={loaded=true})
+                                Column(Modifier.align(Alignment.TopStart).fillMaxWidth(if(front)0.58f else 0.70f)
+                                    .heightIn(min=exposed).padding(start=18.dp,end=8.dp,top=if(front)16.dp else 8.dp,bottom=8.dp),
+                                    verticalArrangement=if(front)Arrangement.Top else Arrangement.Center){
+                                    Text(card.name,style=MaterialTheme.typography.titleLarge,fontSize=if(front)24.sp else 20.sp,
+                                        lineHeight=if(front)27.sp else 22.sp,fontWeight=FontWeight.Bold,color=foreground,
+                                        maxLines=2,overflow=TextOverflow.Ellipsis)
+                                    if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(16.dp))
+                                }
+                                if(front)Text("≈",fontSize=28.sp,fontWeight=FontWeight.Medium,color=foreground,
+                                    modifier=Modifier.align(Alignment.BottomStart).padding(18.dp))
+                            }
+                        }else{
+                            Column(Modifier.fillMaxSize().padding(horizontal=WalletGrid.M,vertical=WalletGrid.M)){
+                                Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+                                    val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
+                                    StoreLogo(model,card.name)
+                                    Spacer(Modifier.width(WalletGrid.M))
+                                    Text(card.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=foreground,
+                                        maxLines=2,overflow=TextOverflow.Ellipsis)
+                                    if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(18.dp))
+                                    Spacer(Modifier.width(WalletGrid.S))
+                                    Icon(if(card.type=="none")Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner,null,tint=foreground,modifier=Modifier.size(23.dp))
+                                }
+                            }
                         }
-                        Spacer(Modifier.weight(1f))
-                        // A subtle edge gives the uncovered final card physical depth without artificial labels.
-                        HorizontalDivider(color=foreground.copy(alpha=0.20f))
                     }
                 }
             }

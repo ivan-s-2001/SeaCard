@@ -56,6 +56,7 @@ fun CardCoverPickerScreen(
 ) {
     val context = LocalContext.current
     val assetManager = context.assets
+    val illustrated=rememberMascotStyle()
     var coverList by remember { mutableStateOf(listOf<String>()) }
     var searchQuery by remember { mutableStateOf("") }
     var currentSortType by remember { mutableStateOf(SortType.NAME_ASC) }
@@ -206,7 +207,7 @@ fun CardCoverPickerScreen(
                                         Box(Modifier.fillMaxWidth().aspectRatio(1.574f)
                                             .background(Border,WalletShapes.small),contentAlignment=Alignment.Center) {
                                             if(!loaded)Text(displayName.take(1),style=MaterialTheme.typography.titleLarge,color=Muted)
-                                            AsyncImage(model="file:///android_asset/"+assetPath,contentDescription=null,
+                                            AsyncImage(model="file:///android_asset/"+MascotCatalog.cover(context,assetPath,illustrated),contentDescription=null,
                                                 modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Fit,
                                                 onSuccess={loaded=true})
                                         }

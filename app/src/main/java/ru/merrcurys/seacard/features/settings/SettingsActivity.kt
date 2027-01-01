@@ -267,6 +267,7 @@ fun SettingsScreen(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
+    val illustrated=ru.merrcurys.seacard.core.design.wallet.rememberMascotStyle()
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
     var showGridColumnsDialog by remember { mutableStateOf(false) }
@@ -397,6 +398,14 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .noRippleClickable { showGridColumnsDialog = true }
                         ) { Text("Отображение карт") }
+                        HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
+                        ListItem(
+                            supportingContent={Text(if(illustrated)"Маскоты" else "Исходные обложки",fontSize=13.sp)},
+                            colors=listItemColors,
+                            leadingContent={Icon(Icons.Default.Check,contentDescription=null,tint=colorScheme.primary)},
+                            trailingContent={Switch(checked=illustrated,onCheckedChange={ru.merrcurys.seacard.core.design.wallet.MascotCatalog.setEnabled(context,it)})},
+                            modifier=Modifier.fillMaxWidth()
+                        ){Text("Иллюстрации карт")}
                         HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
                         ListItem(
                             supportingContent = {
