@@ -42,7 +42,7 @@ jobs:
       - name: Test and build APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:testMerrcurysDebugUnitTest :app:assembleMerrcurysDebug :wear:testDebugUnitTest :wear:assembleDebug
+          ./gradlew --no-daemon :app:testMerrcurysDebugUnitTest :app:assembleMerrcurysDebug :app:assembleMerrcurysDebugAndroidTest :wear:testDebugUnitTest :wear:assembleDebug
       - name: Android UI checkout smoke test
         timeout-minutes: 30
         shell: bash

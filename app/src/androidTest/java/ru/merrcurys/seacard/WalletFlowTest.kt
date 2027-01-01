@@ -22,10 +22,10 @@ import ru.merrcurys.seacard.features.main.MainActivity
 class WalletFlowTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
 
-    private fun capture(name:String) {
+    private fun capture(context:android.content.Context,name:String) {
         val shot=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             ?: error("No screenshot for "+name)
-        val dir=File(ui.activity.filesDir,"ui-proof").apply{mkdirs()}
+        val dir=File(context.filesDir,"ui-proof").apply{mkdirs()}
         File(dir,name+".png").outputStream().use{shot.compress(Bitmap.CompressFormat.PNG,100,it)}
         shot.recycle()
     }
@@ -38,7 +38,7 @@ class WalletFlowTest {
         try {
             ui.waitUntil(20_000){ ui.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
             ui.onNode(hasSetTextAction()).assertIsDisplayed()
-            capture("wallet")
+            capture(c,"wallet")
             ui.onNodeWithText(name).performClick()
             // Wait for the database and barcode background task, not only Activity visibility.
             val end=System.currentTimeMillis()+15000
@@ -47,19 +47,19 @@ class WalletFlowTest {
                 catch(e:Throwable) { if(System.currentTimeMillis()>=end) throw e;Thread.sleep(250) }
             }
             onView(withText("1234567890128")).check(matches(isDisplayed()))
-            capture("checkout")
+            capture(c,"checkout")
             androidx.test.espresso.Espresso.pressBack()
             ui.waitUntil(15_000){ui.onAllNodesWithText("Найти карту").fetchSemanticsNodes().isNotEmpty()}
             ui.onNode(hasSetTextAction()).performTextInput("несуществующий магазин")
             ui.onNodeWithText("По запросу ничего не найдено").assertIsDisplayed()
-            capture("search-empty")
+            capture(c,"search-empty")
             ui.onNodeWithContentDescription("Очистить поиск").performClick()
             androidx.test.espresso.Espresso.closeSoftKeyboard()
             ui.onNodeWithText("Добавить карту").performClick()
             ui.onNodeWithText("Сканировать карту").assertIsDisplayed()
             ui.onNodeWithText("X5 ID").assertIsDisplayed()
-            ui.onNodeWithText("Магнит ID").assertIsDisplayed()
-            capture("add-card")
+            ui.onNodeWithText("Магнит ID").performScrollTo().assertIsDisplayed()
+            capture(c,"add-card")
         } finally { runBlocking { dao.deleteById(id) } }
     }
 }
