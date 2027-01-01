@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
@@ -158,6 +159,7 @@ class WalletFlowTest {
     @Test fun onlineProviderOpensFromWalletAndRemainsReachable(){
         val prefs=ui.activity.getSharedPreferences("online-wallet-shortcuts",android.content.Context.MODE_PRIVATE)
         val old=prefs.getStringSet("providers",emptySet()).orEmpty().toSet()
+        val oldFav=prefs.getStringSet("linked-favorites",emptySet()).orEmpty().toSet()
         val portalPrefs=ui.activity.getSharedPreferences("portal-display",android.content.Context.MODE_PRIVATE)
         val hadFlag=portalPrefs.contains("card-requested-X5")
         val oldFlag=portalPrefs.getBoolean("card-requested-X5",false)
@@ -175,23 +177,33 @@ class WalletFlowTest {
             ui.onNodeWithContentDescription("К кошельку").performClick()
             ui.waitUntil(20_000){ui.onAllNodesWithText("Пятёрочка").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
             ui.onNodeWithText("Перекрёсток").assertIsDisplayed()
+            ui.onNodeWithText("Онлайн-карты").assertDoesNotExist()
+            ui.onNodeWithText("Все карты").assertIsDisplayed()
+            capture(ui.activity,"linked-common-deck")
             ui.onNodeWithText("Пятёрочка").performClick()
             ui.waitUntil(20_000){ui.onAllNodesWithTag("portal-section-CARD").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            ui.onNodeWithTag("portal-section-CARD").assertIsSelected()
+            ui.onNodeWithTag("portal-section-ACCOUNT").assertIsSelected()
             ui.onNodeWithContentDescription("К кошельку").performClick()
             ui.waitUntil(20_000){ui.onAllNodesWithText("Перекрёсток").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
             ui.onNodeWithText("Перекрёсток").performClick()
             ui.waitUntil(20_000){ui.onAllNodesWithTag("portal-section-CARD").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            ui.onNodeWithText("Перекрёсток").assertIsDisplayed()
-            ui.onNodeWithTag("portal-section-CARD").assertIsSelected()
+            check(ui.onAllNodesWithText("Перекрёсток").fetchSemanticsNodes().isNotEmpty())
+            ui.onNodeWithTag("portal-section-ACCOUNT").assertIsSelected()
             ui.onNodeWithContentDescription("К кошельку").performClick()
-            ui.waitUntil(20_000){ui.onAllNodesWithContentDescription("Убрать онлайн-карту: Пятёрочка").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            ui.onNodeWithContentDescription("Убрать онлайн-карту: Пятёрочка").performClick()
+            ui.waitUntil(20_000){ui.onAllNodesWithText("Пятёрочка").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithText("Пятёрочка").performSemanticsAction(SemanticsActions.OnLongClick){it()}
+            ui.onNodeWithText("В избранное").performClick()
+            ui.onNodeWithText("Избранные").performClick()
+            ui.onNodeWithText("Пятёрочка").assertIsDisplayed()
+            ui.onNodeWithText("Перекрёсток").assertDoesNotExist()
+            ui.onNodeWithText("Все").performClick()
+            ui.onNodeWithText("Пятёрочка").performSemanticsAction(SemanticsActions.OnLongClick){it()}
+            ui.onNodeWithText("Убрать карту").performClick()
             ui.onNodeWithText("Убрать").performClick()
             ui.onNodeWithText("Пятёрочка").assertDoesNotExist()
             ui.onNodeWithText("Перекрёсток").assertIsDisplayed()
         } finally {
-            prefs.edit().putStringSet("providers",old).commit()
+            prefs.edit().putStringSet("providers",old).putStringSet("linked-favorites",oldFav).commit()
             if(hadFlag)portalPrefs.edit().putBoolean("card-requested-X5",oldFlag).commit() else portalPrefs.edit().remove("card-requested-X5").commit()
         }
     }

@@ -6,6 +6,7 @@ import org.junit.Test
 class PortalReadContractTest {
     @Test fun exactVerifiedRoutesAndNoOpaqueCallbacks(){
         assertEquals(PortalReadPage.X5_HOME,PortalReadContract.page(OfficialLoyalty.X5,"https://x5club.ru/lk/home"))
+        assertEquals(PortalReadPage.X5_HOME,PortalReadContract.page(OfficialLoyalty.X5,"https://x5club.ru/lk"))
         assertEquals(PortalReadPage.MAGNIT_BALANCE,PortalReadContract.page(OfficialLoyalty.MAGNIT,"https://my.magnit.ru/today?src=pwa"))
         for(url in listOf("https://x5club.ru/lk/cards/foo","https://x5club.ru/lk/cards/%31","https://x5club.ru/lk/cards/1/payment","https://x5club.ru/lk/home?state=abc","https://x5club.ru/lk/cards#hidden","https://my.magnit.ru/qr","http://x5club.ru/lk/home","https://x5club.ru.evil.invalid/lk/home"))
             assertNull(url,PortalReadContract.page(OfficialLoyalty.X5,url))

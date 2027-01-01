@@ -91,7 +91,7 @@ internal fun PortalCheckoutPanel(provider:OfficialLoyalty,read:suspend ()->Porta
 
 /** Same plastic/perforated paper grammar as the local checkout ticket. */
 @Composable
-private fun OnlineCheckoutTicket(provider:OfficialLoyalty,storefront:X5Storefront,data:PortalCheckoutData?,visible:VisibleQr?,balanceFresh:Boolean){
+internal fun OnlineCheckoutTicket(provider:OfficialLoyalty,storefront:X5Storefront,data:PortalCheckoutData?,visible:VisibleQr?,balanceFresh:Boolean){
     val context=LocalContext.current
     val title=if(provider==OfficialLoyalty.X5)storefront.title else "Магнит"
     val asset=if(provider==OfficialLoyalty.MAGNIT)"cards/magnit.webp" else if(storefront==X5Storefront.PEREKRESTOK)"cards/perekrestok.webp" else "cards/pyaterochka.webp"

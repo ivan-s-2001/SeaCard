@@ -37,12 +37,18 @@ class OfficialLoyaltyTest {
                 assertTrue(OfficialPortal.allows(p,OfficialPortal.entry(p,section)))
             }
         }
-        assertEquals("https://x5club.ru/lk/home",OfficialPortal.firstEntry(OfficialLoyalty.X5))
+        assertEquals("https://x5club.ru/lk",OfficialPortal.firstEntry(OfficialLoyalty.X5))
         assertEquals("https://my.magnit.ru/today?src=pwa",OfficialPortal.firstEntry(OfficialLoyalty.MAGNIT))
         assertEquals("https://x5club.ru/lk/loyalty",OfficialPortal.entry(OfficialLoyalty.X5,PortalSection.CATEGORIES))
+        assertEquals("https://x5club.ru/lk",OfficialPortal.entry(OfficialLoyalty.X5,PortalSection.ACCOUNT))
         assertEquals("https://my.magnit.ru/today?src=pwa",OfficialPortal.entry(OfficialLoyalty.MAGNIT,PortalSection.ACCOUNT))
     }
-    @Test fun visibleX5QrOnlyOnExactCardPage(){
+    @Test fun visibleX5QrOnlyOnExactHomeOrCardPage(){
+        assertTrue(X5VisibleQrPolicy.allows("https://x5club.ru/lk"))
+        assertTrue(X5VisibleQrPolicy.allows("https://x5club.ru/lk/"))
+        assertTrue(X5VisibleQrPolicy.allows("https://x5club.ru/lk/home"))
+        assertFalse(X5VisibleQrPolicy.allows("https://x5club.ru/lk?state=unknown"))
+        assertFalse(X5VisibleQrPolicy.allows("https://x5club.ru/lk/loyalty"))
         assertTrue(X5VisibleQrPolicy.allows("https://x5club.ru/lk/cards"))
         assertTrue(X5VisibleQrPolicy.allows("https://x5club.ru/lk/cards/123"))
         assertFalse(X5VisibleQrPolicy.allows("https://x5club.ru/lk/cards/foo"))

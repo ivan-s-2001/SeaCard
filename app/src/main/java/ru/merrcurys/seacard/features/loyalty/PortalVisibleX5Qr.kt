@@ -14,7 +14,7 @@ import org.json.JSONTokener
 
 /** Only a visibly rendered, official loyalty QR image is supported. Never decode or recreate it. */
 object X5VisibleQrPolicy {
-    fun allows(url:String?)=PortalReadContract.page(OfficialLoyalty.X5,url)==PortalReadPage.X5_CARD
+    fun allows(url:String?)=PortalReadContract.page(OfficialLoyalty.X5,url) in setOf(PortalReadPage.X5_HOME,PortalReadPage.X5_CARD)
 }
 internal class VisibleQr(val bitmap:Bitmap,val observedAtElapsedMillis:Long) {
     val displayDeadlineElapsedMillis get()=observedAtElapsedMillis+PortalFreshness.QR_DISPLAY_WINDOW_MS
@@ -46,7 +46,7 @@ private const val QR_VISIBLE_COMMON="""
 internal object PortalVisibleX5Qr {
     internal val source="""(() => {
         if(location.origin!=="https://x5club.ru"||location.search||location.hash||
-            !/^\/lk\/cards(?:\/[0-9]{1,32})?$/.test(location.pathname))return null;
+            !/^\/lk(?:\/|\/home|\/cards(?:\/[0-9]{1,32})?)?$/.test(location.pathname))return null;
         $QR_VISIBLE_COMMON
         const rows=Array.from(document.images).filter(i=>{
             let u;try{u=new URL(i.currentSrc||i.src,location.href)}catch{return false}

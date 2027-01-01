@@ -55,8 +55,12 @@ class PortalVisibleDomTest {
         load("https://my.magnit.ru/login",balance)
         assertNull(magnit())
         val x5Control="""<button style="width:220px;height:60px" aria-label="Перейти к балансу">Баланс<br>0</button>"""
+        load("https://x5club.ru/lk",x5Control)
+        assertEquals("0",x5())
         load("https://x5club.ru/lk/home",x5Control)
         assertEquals("0",x5())
+        load("https://x5club.ru/lk?state=unknown",x5Control)
+        assertNull(x5())
         load("https://x5club.ru/lk/home",x5Control+x5Control)
         assertNull(x5())
         load("https://fixture.invalid/lk/home",x5Control)
