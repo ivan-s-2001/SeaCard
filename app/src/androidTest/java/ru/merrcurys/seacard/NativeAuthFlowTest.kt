@@ -15,6 +15,8 @@ import ru.merrcurys.seacard.core.design.SeaCardTheme
 import ru.merrcurys.seacard.domain.loyalty.*
 import ru.merrcurys.seacard.domain.loyalty.api.*
 import ru.merrcurys.seacard.features.loyalty.nativeui.NativeAuthPanel
+import ru.merrcurys.seacard.features.loyalty.nativeui.NativeLoyaltyScreen
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
@@ -47,4 +49,35 @@ class NativeAuthFlowTest{
         ui.onNodeWithText("Подтвердить").performClick()
         ui.waitUntil(5_000){connected.get()}
     }
+    @Test fun categoriesRequireExplicitConfirmation(){
+        val writes=AtomicInteger(0)
+        val adapter=object:LoyaltyAdapter,LoyaltyCategoryActions{
+            override val provider=LoyaltyProvider.MAGNIT
+            override val supportsCategorySelection=true
+            override suspend fun account()=LoyaltyAccount(provider,LoyaltyConnection.CONNECTED,
+                setOf(LoyaltyCapability.BALANCE,LoyaltyCapability.CATEGORIES,LoyaltyCapability.COUPONS),
+                balanceLabel="123,45",categories=listOf(CashbackCategory("milk","Молоко","5%",false),CashbackCategory("bread","Хлеб","3%",false)),
+                coupons=listOf(LoyaltyCoupon("fixture","Скидка","Тестовый купон",false,"2027-01-03")),
+                categoryLimit=1)
+            override suspend fun checkoutCode():CheckoutCode?=null
+            override suspend fun chooseConfirmedCategories(ids:List<String>):CategoryChange{
+                check(ids==listOf("milk"));writes.incrementAndGet();return CategoryChange.SUCCESS
+            }
+        }
+        ui.setContent { SeaCardTheme{NativeLoyaltyScreen(LoyaltyProvider.MAGNIT,adapter,null,{}, {})} }
+        ui.waitUntil(5_000){ui.onAllNodesWithText("Молоко").fetchSemanticsNodes().isNotEmpty()}
+        capture("loyalty-account")
+        ui.onNodeWithTag("loyalty-category-milk").performClick()
+        ui.onNodeWithTag("loyalty-category-bread").assertIsNotEnabled()
+        ui.onNodeWithText("Применить категории").performClick()
+        ui.onNodeWithText("Подтвердить выбор?").assertIsDisplayed()
+        check(writes.get()==0)
+        capture("loyalty-confirm")
+        ui.onNodeWithText("Отмена").performClick()
+        check(writes.get()==0)
+        ui.onNodeWithText("Применить категории").performClick()
+        ui.onNodeWithText("Подтвердить").performClick()
+        ui.waitUntil(5_000){writes.get()==1}
+    }
+
 }

@@ -15,7 +15,12 @@ class MagnitDirectApi private constructor(private val engine:LoyaltyRestEngine) 
     suspend fun couponCategories()=engine.execute(MagnitApi.couponCategories)
     suspend fun offers()=engine.execute(MagnitApi.offers)
     suspend fun offer(id:String)=engine.execute(MagnitApi.offer(id))
+    suspend fun favoriteCoupon(snapshot:MagnitCouponSnapshot,id:String,favorite:Boolean,consent:MutationConsent,now:Long=System.currentTimeMillis()):ApiResult {
+        val body=snapshot.bodyForFavorite(id,favorite,now)?:return ApiResult.Failure(ApiFailure.REJECTED)
+        return engine.execute(MagnitApi.favoriteCoupon,body,consent)
+    }
     companion object{
+        internal fun withEngine(engine:LoyaltyRestEngine)=MagnitDirectApi(engine)
         fun authorized(source:AuthorizedTokenSource)=MagnitDirectApi(LoyaltyRestEngine(source,MagnitApi.transport()))
     }
 }

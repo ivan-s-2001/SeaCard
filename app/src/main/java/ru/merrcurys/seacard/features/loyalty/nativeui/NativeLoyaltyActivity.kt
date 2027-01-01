@@ -23,12 +23,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import ru.merrcurys.seacard.core.design.SeaCardTheme
 import ru.merrcurys.seacard.core.design.wallet.WalletGrid
 import ru.merrcurys.seacard.domain.loyalty.*
@@ -37,8 +39,19 @@ import ru.merrcurys.seacard.features.quick.QuickBarcode
 
 /** REST adapters are installed only after approved auth and verified response schemas. */
 object NativeLoyaltyRegistry {
-    fun adapter(provider:LoyaltyProvider):LoyaltyAdapter=UnconfiguredLoyaltyAdapter(provider)
-    fun authGateway(provider:LoyaltyProvider):NativeAuthGateway?=null
+    private val gateways=java.util.concurrent.ConcurrentHashMap<LoyaltyProvider,NativeAuthGateway>()
+    private val connected=java.util.concurrent.ConcurrentHashMap<LoyaltyProvider,LoyaltyAdapter>()
+    /** Invoked by an approved provider module only; no consumer tokens or browser imports. */
+    internal fun installApprovedGateway(provider:LoyaltyProvider,gateway:NativeAuthGateway){
+        gateways[provider]=gateway
+    }
+    fun adapter(provider:LoyaltyProvider):LoyaltyAdapter=connected[provider]?:UnconfiguredLoyaltyAdapter(provider)
+    fun authGateway(provider:LoyaltyProvider):NativeAuthGateway?=gateways[provider]
+    internal fun acceptConnected(provider:LoyaltyProvider,adapter:LoyaltyAdapter):Boolean {
+        if(adapter.provider!=provider||!gateways.containsKey(provider))return false
+        connected[provider]=adapter;return true
+    }
+    internal fun disconnect(provider:LoyaltyProvider){connected.remove(provider)}
 }
 
 class NativeLoyaltyActivity:ComponentActivity(){
@@ -49,7 +62,7 @@ class NativeLoyaltyActivity:ComponentActivity(){
             SeaCardTheme {
                 var adapter by remember(provider){mutableStateOf(NativeLoyaltyRegistry.adapter(provider))}
                 NativeLoyaltyScreen(provider,adapter,NativeLoyaltyRegistry.authGateway(provider),{connected->
-                    if(connected.provider==provider)adapter=connected
+                    if(NativeLoyaltyRegistry.acceptConnected(provider,connected))adapter=connected
                 }){finish()}
             }
         }
@@ -68,12 +81,18 @@ class NativeLoyaltyActivity:ComponentActivity(){
 fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGateway:NativeAuthGateway?,onConnected:(LoyaltyAdapter)->Unit,onBack:()->Unit){
     val title=if(provider==LoyaltyProvider.X5)"X5 Клуб" else "Магнит"
     var reload by remember{mutableIntStateOf(0)}
+    val categoryActions=adapter as? LoyaltyCategoryActions
+    var picked by remember(adapter){mutableStateOf(emptySet<String>())}
+    var confirmCategories by remember(adapter){mutableStateOf(false)}
+    var categoryBusy by remember(adapter){mutableStateOf(false)}
+    var categoryMessage by remember(adapter){mutableStateOf<String?>(null)}
+    val scope=rememberCoroutineScope()
     val account by produceState<LoyaltyAccount?>(null,provider,adapter,reload){
         value=null
         value=runCatching{adapter.account()}.getOrElse{LoyaltyAccount(provider,LoyaltyConnection.UNAVAILABLE)}
     }
     var requestCode by remember{mutableIntStateOf(0)}
-    val code by produceState<CheckoutCode?>(null,provider,requestCode){
+    val code by produceState<CheckoutCode?>(null,provider,adapter,requestCode){
         value=null
         if(requestCode>0)value=runCatching{adapter.checkoutCode()}.getOrNull()
     }
@@ -111,8 +130,11 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
                     }
                 }else{
                     item{
-                        Text("Баллы",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(current.balanceLabel?:"—",fontWeight=FontWeight.Bold,fontSize=34.sp)
+                        if(LoyaltyCapability.BALANCE in current.capabilities&&current.balanceLabel!=null){
+                            Text("Баллы",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(current.balanceLabel,fontWeight=FontWeight.Bold,fontSize=34.sp)
+                        }
+                        TextButton(onClick={reload++}){Text("Обновить")}
                         if(LoyaltyCapability.CARD in current.capabilities){
                             Button(onClick={requestCode++},modifier=Modifier.fillMaxWidth().heightIn(min=WalletGrid.Touch)){
                                 Text("Показать карту")
@@ -121,19 +143,41 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
                     }
                     if(valid!=null)item{ NativeQr(valid) }
                     if(code!=null&&valid==null)item{Text("Срок действия кода истёк. Обновите карту.")}
-                    if(current.categories.isNotEmpty()){
-                        item{Text("Любимые категории",fontWeight=FontWeight.SemiBold,fontSize=18.sp)}
-                        items(current.categories,key={it.id}){c->
+                    if(LoyaltyCapability.CATEGORIES in current.capabilities){
+                        val remaining=((current.categoryLimit?:0)-current.categories.count{it.selected}).coerceAtLeast(0)
+                        val canPick=categoryActions?.supportsCategorySelection==true&&remaining>0
+                        item{
+                            Text("Любимые категории",style=MaterialTheme.typography.titleLarge)
+                            if(canPick)Text("Доступно для выбора: "+remaining,color=Muted)
+                            categoryMessage?.let{Text(it,color=Muted)}
+                        }
+                        items(current.categories,key={"category-"+it.id}){c->
                             Row(Modifier.fillMaxWidth().heightIn(min=WalletGrid.Touch),verticalAlignment=Alignment.CenterVertically){
                                 Column(Modifier.weight(1f)){Text(c.title,fontSize=16.sp);if(c.selected)Text("Выбрано",color=MaterialTheme.colorScheme.primary,fontSize=13.sp)}
                                 Text(c.rateLabel,fontWeight=FontWeight.SemiBold)
+                                if(canPick&&!c.selected)Checkbox(checked=c.id in picked,onCheckedChange={checked->
+                                    picked=if(checked&&picked.size<remaining)picked+c.id else if(!checked)picked-c.id else picked
+                                },enabled=!categoryBusy&&(c.id in picked||picked.size<remaining),modifier=Modifier.testTag("loyalty-category-"+c.id))
                             }
+                            HorizontalDivider()
+                        }
+                        if(canPick)item{
+                            WalletPrimaryButton(onClick={confirmCategories=true},modifier=Modifier.fillMaxWidth(),enabled=picked.isNotEmpty()&&!categoryBusy){Text("Применить категории")}
+                        }
+                    }
+                    if(LoyaltyCapability.COUPONS in current.capabilities){
+                        item{Text("Купоны",style=MaterialTheme.typography.titleLarge);if(current.coupons.isEmpty())Text("Доступных купонов пока нет",color=Muted)}
+                        items(current.coupons,key={"coupon-"+it.id}){coupon->
+                            Text(coupon.title,style=MaterialTheme.typography.titleMedium)
+                            if(coupon.description.isNotBlank())Text(coupon.description,color=Muted)
+                            coupon.expiresOn?.let{Text("До "+it,color=Muted)}
+                            if(coupon.favorite)Text("В избранном",color=Accent)
                             HorizontalDivider()
                         }
                     }
                     if(current.offers.isNotEmpty()){
                         item{Text("Предложения",fontSize=18.sp,fontWeight=FontWeight.SemiBold)}
-                        items(current.offers,key={it.id}){offer->
+                        items(current.offers,key={"offer-"+it.id}){offer->
                             Text(offer.title,fontWeight=FontWeight.Medium)
                             Text(offer.description,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             HorizontalDivider()
@@ -141,7 +185,7 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
                     }
                     if(current.history.isNotEmpty()){
                         item{Text("История",fontSize=18.sp,fontWeight=FontWeight.SemiBold)}
-                        items(current.history,key={it.id}){purchase->
+                        items(current.history,key={"history-"+it.id}){purchase->
                             val date=java.text.DateFormat.getDateInstance().format(java.util.Date(purchase.timestampMillis))
                             Row(Modifier.fillMaxWidth()){Text(date,Modifier.weight(1f));Text(java.math.BigDecimal.valueOf(purchase.amountMinor,2).toPlainString()+" ₽")}
                             HorizontalDivider()
@@ -150,6 +194,28 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
                 }
             }
         }
+    }
+    if(confirmCategories&&categoryActions!=null){
+        val names=account?.categories.orEmpty().filter{it.id in picked}.joinToString("\n"){it.title}
+        AlertDialog(onDismissRequest={confirmCategories=false},title={Text("Подтвердить выбор?")},text={Text(names)},
+            dismissButton={TextButton(onClick={confirmCategories=false}){Text("Отмена")}},
+            confirmButton={TextButton(onClick={
+                confirmCategories=false
+                val ids=picked.toList()
+                categoryBusy=true
+                scope.launch{
+                    val result=categoryActions.chooseConfirmedCategories(ids)
+                    categoryMessage=when(result){
+                        CategoryChange.SUCCESS->"Категории обновлены"
+                        CategoryChange.REFRESH->"Список изменился. Проверьте доступные категории"
+                        CategoryChange.SIGNED_OUT->"Сеанс истёк. Войдите снова"
+                        CategoryChange.RATE_LIMITED->"Слишком много запросов. Попробуйте позже"
+                        CategoryChange.UNAVAILABLE->"Не удалось подтвердить выбор"
+                    }
+                    picked=emptySet();categoryBusy=false
+                    if(result!=CategoryChange.RATE_LIMITED)reload++
+                }
+            }){Text("Подтвердить")}})
     }
 }
 @Composable private fun NativeQr(code:CheckoutCode){

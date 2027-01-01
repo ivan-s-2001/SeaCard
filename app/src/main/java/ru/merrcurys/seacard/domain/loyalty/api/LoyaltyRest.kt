@@ -90,11 +90,13 @@ class LoyaltyRestEngine(private val source:AuthorizedTokenSource,private val wir
             if(body==null||body.length>65536)return ApiResult.Failure(ApiFailure.REJECTED)
             if(consent==null||!consent.consume(operation,body))return ApiResult.Failure(ApiFailure.CONSENT_REQUIRED)
         }
-        val token=source.current()?:return ApiResult.Failure(ApiFailure.AUTH_REQUIRED)
+        val token=try{source.current()}catch(c:kotlinx.coroutines.CancellationException){throw c}catch(_:Exception){return ApiResult.Failure(ApiFailure.NETWORK)}
+            ?:return ApiResult.Failure(ApiFailure.AUTH_REQUIRED)
         val first=send(operation,body,token)
         // No automatic replays of POST, no retries on forbidden or rate limit.
         if(first is ApiResult.Failure&&first.kind==ApiFailure.AUTH_REQUIRED&&operation.method==HttpVerb.GET){
-            val replacement=source.refresh()?:return first
+            val replacement=try{source.refresh()}catch(c:kotlinx.coroutines.CancellationException){throw c}catch(_:Exception){return ApiResult.Failure(ApiFailure.NETWORK)}
+                ?:return first
             return send(operation,null,replacement)
         }
         return first
@@ -132,7 +134,7 @@ object MagnitApi {
     val couponCategories=get("couponCategories","/v2/coupons/categories")
     val offers=get("offers","/promoter-v2/v1/offers")
     val chooseCategories=post("chooseCategories","/v2/fc-opt-in").copy(evidence=ApiEvidence.VERIFIED_PUBLIC_REQUEST)
-    val favoriteCoupon=post("favoriteCoupon","/v2/user/coupons/favorite")
+    val favoriteCoupon=post("favoriteCoupon","/v2/user/coupons/favorite").copy(evidence=ApiEvidence.VERIFIED_PUBLIC_REQUEST)
     val redeemCoupon=post("redeemCoupon","/v3/user/coupons")
     val optInOffer=post("optInOffer","/v3/offers/opt-in")
     fun offer(id:String)=get("offer","/promoter-v2/v1/offers/"+idSegment(id))

@@ -2,7 +2,7 @@ package ru.merrcurys.seacard.domain.loyalty
 
 /** Provider-neutral, UI-independent contract. Upstream data must be authenticated and verified. */
 enum class LoyaltyProvider { X5, MAGNIT }
-enum class LoyaltyCapability { CARD, BALANCE, CATEGORIES, OFFERS, HISTORY }
+enum class LoyaltyCapability { CARD, BALANCE, CATEGORIES, OFFERS, HISTORY, COUPONS }
 enum class LoyaltyConnection { NOT_CONFIGURED, SIGNED_OUT, CONNECTED, EXPIRED, UNAVAILABLE }
 enum class CodeKind { STATIC, DYNAMIC }
 
@@ -25,6 +25,7 @@ data class CheckoutCode(
 
 data class CashbackCategory(val id: String, val title: String, val rateLabel: String, val selected: Boolean)
 data class LoyaltyOffer(val id: String, val title: String, val description: String)
+data class LoyaltyCoupon(val id:String,val title:String,val description:String,val favorite:Boolean,val expiresOn:String?)
 data class LoyaltyPurchase(val id: String, val timestampMillis: Long, val amountMinor: Long)
 data class LoyaltyAccount(
     val provider: LoyaltyProvider,
@@ -34,7 +35,9 @@ data class LoyaltyAccount(
     val categories: List<CashbackCategory> = emptyList(),
     val offers: List<LoyaltyOffer> = emptyList(),
     val history: List<LoyaltyPurchase> = emptyList(),
-    val fetchedAtMillis: Long? = null
+    val fetchedAtMillis: Long? = null,
+    val coupons:List<LoyaltyCoupon> = emptyList(),
+    val categoryLimit:Int? = null
 )
 
 /**
@@ -50,4 +53,12 @@ interface LoyaltyAdapter {
 class UnconfiguredLoyaltyAdapter(override val provider: LoyaltyProvider) : LoyaltyAdapter {
     override suspend fun account() = LoyaltyAccount(provider, LoyaltyConnection.NOT_CONFIGURED)
     override suspend fun checkoutCode(): CheckoutCode? = null
+}
+
+
+enum class CategoryChange { SUCCESS, REFRESH, SIGNED_OUT, RATE_LIMITED, UNAVAILABLE }
+/** Called exclusively after an explicit native confirmation for the selected IDs. */
+interface LoyaltyCategoryActions {
+    val supportsCategorySelection:Boolean
+    suspend fun chooseConfirmedCategories(ids:List<String>):CategoryChange
 }
