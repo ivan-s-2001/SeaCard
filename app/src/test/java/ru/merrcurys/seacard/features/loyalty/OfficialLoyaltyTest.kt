@@ -41,4 +41,11 @@ class OfficialLoyaltyTest {
         assertEquals("https://x5club.ru/lk/loyalty",OfficialPortal.entry(OfficialLoyalty.X5,PortalSection.CATEGORIES))
         assertEquals("https://my.magnit.ru/",OfficialPortal.entry(OfficialLoyalty.MAGNIT,PortalSection.ACCOUNT))
     }
+    @Test fun visibleX5QrOnlyOnExactCardPage(){
+        assertTrue(X5VisibleQrPolicy.allows("https://x5club.ru/lk/cards"))
+        assertTrue(X5VisibleQrPolicy.allows("https://x5club.ru/lk/cards/123"))
+        assertFalse(X5VisibleQrPolicy.allows("https://id.x5.ru/auth/login"))
+        assertFalse(X5VisibleQrPolicy.allows("https://x5club.ru/lk/history"))
+        assertFalse(X5VisibleQrPolicy.allows("https://x5club.ru.evil.invalid/lk/cards"))
+    }
 }

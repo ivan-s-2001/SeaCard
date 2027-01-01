@@ -303,6 +303,7 @@ fun WalletHome(
     val context=LocalContext.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val exposed=72.dp
+        val faceWidth=maxWidth
         val faceHeight=(maxWidth/1.574f).coerceIn(148.dp,232.dp)
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(exposed-faceHeight)) {
             cards.forEachIndexed { index,card->
@@ -322,7 +323,7 @@ fun WalletHome(
                         Box(Modifier.fillMaxSize()){
                             if(art!=null){
                                 var loaded by remember(art.file){mutableStateOf(false)}
-                                val imageSize=if(front)faceHeight*0.88f else exposed*1.12f
+                                val imageSize=if(front)minOf(faceHeight*0.88f,faceWidth*0.46f) else exposed*1.12f
                                 AsyncImage(model="file:///android_asset/"+art.mascotPath,contentDescription=null,
                                     contentScale=ContentScale.Fit,
                                     modifier=Modifier.align(if(front)Alignment.CenterEnd else Alignment.TopEnd)
@@ -334,7 +335,7 @@ fun WalletHome(
                             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(if(front)faceHeight else exposed)
                                 .clickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel="Открыть код"){onCard(card)}){
                                 if(art!=null){
-                                    Column(Modifier.align(Alignment.TopStart).fillMaxWidth(if(front)0.58f else 0.70f)
+                                    Column(Modifier.align(Alignment.TopStart).fillMaxWidth(if(front)0.54f else 0.70f)
                                         .heightIn(min=exposed).padding(start=18.dp,end=8.dp,top=if(front)16.dp else 8.dp,bottom=8.dp),
                                         verticalArrangement=if(front)Arrangement.Top else Arrangement.Center){
                                         Text(card.name,style=MaterialTheme.typography.titleLarge,fontSize=if(front)24.sp else 20.sp,

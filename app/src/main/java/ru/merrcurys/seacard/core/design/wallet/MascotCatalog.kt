@@ -36,7 +36,11 @@ object MascotCatalog {
                     val file=row.getString("file")
                     if(file.contains('/')||file.contains('\\')||!file.endsWith(".webp"))continue
                     val bg=Color.parseColor(row.getString("background"))
-                    val fg=WalletPalette.cardForeground(bg)
+                    val preferred=runCatching{Color.parseColor(row.getString("foreground"))}.getOrElse{WalletPalette.cardForeground(bg)}
+                    val l1=WalletPalette.luminance(bg);val l2=WalletPalette.luminance(preferred)
+                    // Bold 20sp+ headlines may use the approved palette if contrast is at least 3:1.
+                    val contrast=(maxOf(l1,l2)+0.05)/(minOf(l1,l2)+0.05)
+                    val fg=if(contrast>=3.0)preferred else WalletPalette.cardForeground(bg)
                     put(file,MascotArt(file,bg,fg))
                 }
             }

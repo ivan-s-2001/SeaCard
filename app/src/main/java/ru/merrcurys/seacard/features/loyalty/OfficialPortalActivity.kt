@@ -22,6 +22,19 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.launch
+import ru.merrcurys.seacard.domain.loyalty.api.MagnitPortalReadAdapter
+import ru.merrcurys.seacard.domain.loyalty.api.MagnitPortalReadPolicy
+import ru.merrcurys.seacard.domain.loyalty.LoyaltyProvider
+import ru.merrcurys.seacard.features.loyalty.nativeui.NativeLoyaltyScreen
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -77,6 +90,12 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
     var pageReady by remember { mutableStateOf(false) }
     var autoFallbackUsed by remember { mutableStateOf(false) }
     var browserOpened by remember { mutableStateOf(false) }
+    var currentPage by remember { mutableStateOf<String?>(null) }
+    var showNative by remember { mutableStateOf(false) }
+    var visibleQr by remember { mutableStateOf<VisibleQr?>(null) }
+    var qrBusy by remember { mutableStateOf(false) }
+    val scope=rememberCoroutineScope()
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
     var inProgress by remember { mutableIntStateOf(0) }
     var failure by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -98,10 +117,19 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
             // Default platform UA; no request interception, no injected script or fake identity.
         }
     }
+    val magnitNative=remember(web){MagnitPortalReadAdapter(PortalReadTransport(web))}
+    DisposableEffect(lifecycle){
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP){visibleQr=null;showNative=false}}
+        lifecycle.addObserver(observer)
+        onDispose{lifecycle.removeObserver(observer)}
+    }
+    LaunchedEffect(visibleQr){
+        visibleQr?.let{q->delay((q.expiresAtMillis-System.currentTimeMillis()).coerceAtLeast(0));visibleQr=null;notice="Код обновляется в официальном кабинете. Откройте его снова."}
+    }
     fun navigate(target:PortalSection){
         section=target
         if(target==PortalSection.CARD)prefs.edit().putBoolean(key,true).apply()
-        browserOpened=false
+        browserOpened=false;visibleQr=null;showNative=false;currentPage=null
         failure=null;notice=null;inProgress=0;pageReady=false;attempt++
         web.stopLoading()
         web.loadUrl(if(target==PortalSection.ACCOUNT&&!prefs.getBoolean(key,false))OfficialPortal.firstEntry(provider) else OfficialPortal.entry(provider,target))
@@ -134,13 +162,16 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
                     return
                 }
                 // OIDC redirects remain within the provider, with the original session.
-                failure=null;pageReady=false
+                failure=null;pageReady=false;currentPage=null;visibleQr=null;showNative=false
             }
             override fun onPageCommitVisible(view:WebView,url:String){
-                if(OfficialPortal.allows(provider,url))pageReady=true
+                if(OfficialPortal.allows(provider,url)){pageReady=true;currentPage=url}
+            }
+            override fun doUpdateVisitedHistory(view:WebView,url:String,isReload:Boolean){
+                if(OfficialPortal.allows(provider,url))currentPage=url
             }
             override fun onPageFinished(view:WebView,url:String){
-                if(OfficialPortal.allows(provider,url)&&failure==null){inProgress=100;pageReady=true}
+                if(OfficialPortal.allows(provider,url)&&failure==null){inProgress=100;pageReady=true;currentPage=url}
             }
             override fun onReceivedError(view:WebView,request:WebResourceRequest,error:WebResourceError){
                 if(request.isForMainFrame){
@@ -182,7 +213,8 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
             if(!autoFallbackUsed&&!browserOpened){autoFallbackUsed=true;external()}
         }
     }
-    BackHandler { back() }
+    BackHandler { if(visibleQr!=null)visibleQr=null else if(showNative)showNative=false else back() }
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         contentWindowInsets=WindowInsets.safeDrawing,
         topBar={
@@ -206,6 +238,23 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
                 Text("Официальный кабинет",style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick={external()}){Text("В браузере")}
             }
+            if(provider==OfficialLoyalty.MAGNIT&&pageReady&&MagnitPortalReadPolicy.pageAllowed(currentPage)){
+                Button(onClick={showNative=true},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)){Text("Баллы, категории и карта")}
+            }
+            if(provider==OfficialLoyalty.X5&&pageReady&&X5VisibleQrPolicy.allows(currentPage)){
+                Button(onClick={
+                    if(!qrBusy){qrBusy=true;notice=null
+                        scope.launch{
+                            val result=PortalVisibleX5Qr.read(web)
+                            qrBusy=false
+                            if(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)){
+                                if(result!=null&&result.expiresAtMillis>System.currentTimeMillis())visibleQr=result
+                                else notice="Сначала откройте сам QR на странице X5 Клуба, затем повторите."
+                            }
+                        }
+                    }
+                },enabled=!qrBusy,modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)){Text(if(qrBusy)"Получаем код…" else "Показать QR крупно")}
+            }
             if(inProgress in 0..99&&failure==null)LinearProgressIndicator(progress={inProgress/100f},modifier=Modifier.fillMaxWidth())
             notice?.let { Text(it,modifier=Modifier.padding(12.dp),style=MaterialTheme.typography.bodySmall) }
             Box(Modifier.weight(1f).fillMaxWidth()){
@@ -222,5 +271,19 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
                 }
             }
         }
+    }
+    if(showNative){
+        // Keep the official WebView attached behind the native read-only screen.
+        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
+            NativeLoyaltyScreen(LoyaltyProvider.MAGNIT,magnitNative,null,{}){showNative=false}
+        }
+    }
+    }
+    visibleQr?.let { code->
+        AlertDialog(onDismissRequest={visibleQr=null},title={Text("QR из X5 Клуба")},
+            text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Image(code.bitmap.asImageBitmap(),"Код карты X5",modifier=Modifier.fillMaxWidth().aspectRatio(1f).background(Color.White),contentScale=ContentScale.Fit)
+                Text("Код показан на короткое время. Для обновления откройте его снова.",style=MaterialTheme.typography.bodySmall)
+            }},confirmButton={TextButton(onClick={visibleQr=null}){Text("Закрыть")}})
     }
 }
