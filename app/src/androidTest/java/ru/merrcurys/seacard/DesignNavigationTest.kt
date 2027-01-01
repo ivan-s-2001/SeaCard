@@ -27,7 +27,9 @@ class DesignNavigationTest {
         ).use{it.readBytes()}
     }
     private fun waitText(text:String) {
-        ui.waitUntil(20_000){ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}
+        // A real Activity transition can briefly have zero resumed Compose roots.
+        // Missing target still fails after the bounded wait; do not skip assertions.
+        ui.waitUntil(20_000){ui.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
     }
     private fun openMenu(item:String) {
         ui.onNodeWithContentDescription("Инструменты").performClick()
@@ -38,7 +40,7 @@ class DesignNavigationTest {
         android.os.ParcelFileDescriptor.AutoCloseInputStream(runtime.uiAutomation.executeShellCommand("pm grant "+runtime.targetContext.packageName+" android.permission.CAMERA")).use{it.readBytes()}
         waitText("Мои карты")
         openMenu("Настройки")
-        waitText("Настройки")
+        waitText("Цвет оформления")
         ui.onNodeWithText("Цвет оформления").assertIsDisplayed()
         capture("settings")
         ui.onNodeWithText("Цвет оформления").performClick()
