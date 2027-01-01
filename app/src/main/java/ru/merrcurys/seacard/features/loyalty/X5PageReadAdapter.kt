@@ -33,28 +33,13 @@ object X5PageSnapshotCodec {
 }
 
 /**
- * Read only the explicitly known display keys already loaded by the current
- * official route. Full raw loader state, cookies, tokens, phone and card number
+ * Read only the visible balance control in the current official page.
+ * Full raw page state, cookies, tokens, phone and card number
  * never leave the page. Unrecognized page/version fails closed.
  */
 internal class X5PageReadAdapter(private val web:WebView):LoyaltyAdapter {
     override val provider=LoyaltyProvider.X5
-    private val source="""(() => {
-        if(location.origin!=="https://x5club.ru"||!/^\/lk(?:\/|$)/.test(location.pathname))return null;
-        const state=window.__reactRouterDataRouter?.state;
-        if(!state||state.location?.pathname!==location.pathname||!state.loaderData)return null;
-        const out={};
-        const ids=["routes/_auth.lk","routes/_auth.lk.cards","routes/_auth.lk.cards._index",
-            "routes/_auth.lk.cards.${'$'}cardNo","routes/_auth.lk.loyalty","routes/_auth.lk.loyalty.selectedFavoriteCategories"];
-        for(const id of ids){
-            const d=state.loaderData[id];if(!d||typeof d!=="object")continue;
-            const b=d.balanceResponse;
-            if(b&&b.error!==true&&b.data&&typeof b.data.balance!=="undefined"){
-                const v=String(b.data.balance);if(/^-?[0-9]{1,14}(\.[0-9]{1,8})?$/.test(v))out.balance=v;
-            }
-        }
-        return Object.keys(out).length?JSON.stringify(out):null;
-    })()"""
+    private val source=VisibleBonusReader.x5Script
     override suspend fun account():LoyaltyAccount=withContext(Dispatchers.Main.immediate){
         val url=web.url
         if(!X5PageReadPolicy.allows(url))return@withContext LoyaltyAccount(provider,LoyaltyConnection.UNAVAILABLE)

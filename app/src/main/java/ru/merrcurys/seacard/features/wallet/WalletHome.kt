@@ -77,9 +77,10 @@ fun WalletHome(
 ) {
     val context=LocalContext.current
     val prefs=remember(context){context.getSharedPreferences("online-wallet-shortcuts",Context.MODE_PRIVATE)}
-    var online by remember { mutableStateOf(prefs.getStringSet("providers",emptySet()).orEmpty().toSet()) }
+    var online by remember { mutableStateOf(OnlineWalletSelection.normalize(prefs.getStringSet("providers",emptySet()).orEmpty().toSet())) }
+    LaunchedEffect(Unit){prefs.edit().putStringSet("providers",online).apply()}
     fun saveOnline(next:Set<String>){online=next;prefs.edit().putStringSet("providers",next).apply()}
-    var removingOnline by remember { mutableStateOf<PartnerProviders?>(null) }
+    var removingOnline by remember { mutableStateOf<OnlineWalletCard?>(null) }
     var listMode by remember { mutableStateOf(prefs.getBoolean("list-mode",false)) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     val largeText=LocalDensity.current.fontScale>1.15f
@@ -93,8 +94,8 @@ fun WalletHome(
         val q=query.trim().lowercase().replace('ё','е')
         cards.filter{it.name.lowercase().replace('ё','е').contains(q)}
     }
-    val onlineVisible=PartnerProviders.entries.filter{p->
-        !favoritesOnly && p.name in online && (query.isBlank()||listOf(p.title,p.signInLabel).any{it.lowercase().replace('ё','е').contains(query.trim().lowercase().replace('ё','е'))})
+    val onlineVisible=OnlineWalletCard.entries.filter{p->
+        !favoritesOnly && p.name in online && (query.isBlank()||listOf(p.title,if(p.provider==OfficialLoyalty.X5)"X5 ID" else "Магнит ID").any{it.lowercase().replace('ё','е').contains(query.trim().lowercase().replace('ё','е'))})
     }
     val quick=remember(searched,favorites){ QuickFavorites.ordered(searched,favorites) }
     val others=remember(searched,quick,favoritesOnly){if(favoritesOnly)emptyList() else searched.filterNot { c->quick.any{it.id==c.id} }}
@@ -158,10 +159,10 @@ fun WalletHome(
                     item(key="online-heading"){Section("Онлайн-карты",onlineVisible.size,walletMotion())}
                     items(onlineVisible,key={"online-"+it.name}){p->
                         Row(walletMotion().fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically){
-                            Row(Modifier.weight(1f).clickable(role=Role.Button,onClickLabel="Открыть онлайн-карту"){openProvider(context,p)},verticalAlignment=Alignment.CenterVertically){
+                            Row(Modifier.weight(1f).clickable(role=Role.Button,onClickLabel="Открыть онлайн-карту"){p.provider.open(context,p.storefront)},verticalAlignment=Alignment.CenterVertically){
                                 StoreLogo("file:///android_asset/"+MascotCatalog.cover(context,"cards/"+p.logo,illustrated),p.title)
                                 Spacer(Modifier.width(WalletGrid.M))
-                                Column(Modifier.weight(1f)){Text(p.title,fontWeight=FontWeight.SemiBold,color=Ink);Text("Официальный кабинет · онлайн",fontSize=13.sp,color=Muted)}
+                                Column(Modifier.weight(1f)){Text(p.title,fontWeight=FontWeight.SemiBold,color=Ink);Text(if(p.provider==OfficialLoyalty.X5)"X5 Клуб · общий счёт" else "Официальный кабинет · онлайн",fontSize=13.sp,color=Muted)}
                             }
                             IconButton(onClick={removingOnline=p}){Icon(Icons.Default.Close,"Убрать онлайн-карту: "+p.title,tint=Muted)}
                         }
@@ -263,10 +264,10 @@ fun WalletHome(
                 }
                 Text("Обычные карты можно сохранять и без аккаунта.",fontSize=14.sp,color=Muted)
                 PartnerProviders.entries.forEach { p->
-                    Surface(onClick={choosingAccount=false;adding=false;saveOnline(online+p.name);openProvider(context,p)},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
+                    Surface(onClick={choosingAccount=false;adding=false;saveOnline(OnlineWalletSelection.add(online,OfficialLoyalty.valueOf(p.name)));openProvider(context,p)},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
                         Row(Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically) {
                             StoreLogo("file:///android_asset/cards/"+p.logo,p.title)
-                            Spacer(Modifier.width(WalletGrid.M));Text(p.signInLabel,Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
+                            Spacer(Modifier.width(WalletGrid.M));Column(Modifier.weight(1f)){Text(p.signInLabel,fontWeight=FontWeight.SemiBold);if(p==PartnerProviders.X5)Text("Пятёрочка и Перекрёсток",fontSize=13.sp,color=Muted)}
                             Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
                         }
                     }

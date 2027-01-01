@@ -26,7 +26,7 @@ internal data class PortalCheckoutData(val balance:String?,val qr:VisibleQr?)
 /** Only the two things needed at checkout. No card numbers or secondary account data. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PortalCheckoutPanel(provider:OfficialLoyalty,read:suspend ()->PortalCheckoutData,onBack:()->Unit,onOfficial:()->Unit){
+internal fun PortalCheckoutPanel(provider:OfficialLoyalty,read:suspend ()->PortalCheckoutData,onBack:()->Unit,onOfficial:()->Unit,onRefresh:(()->Unit)?=null,storefront:X5Storefront=X5Storefront.PYATEROCHKA){
     var generation by remember{mutableIntStateOf(0)}
     val data by key(generation){produceState<PortalCheckoutData?>(null){
         value=null
@@ -40,7 +40,7 @@ internal fun PortalCheckoutPanel(provider:OfficialLoyalty,read:suspend ()->Porta
     val visible=data?.qr?.takeIf{it.expiresAtMillis>now&&it.expiresAtMillis>System.currentTimeMillis()}
     Scaffold(
         contentWindowInsets=WindowInsets.safeDrawing,
-        topBar={TopAppBar(title={WalletTitle(if(provider==OfficialLoyalty.X5)"X5 Клуб" else "Магнит")},
+        topBar={TopAppBar(title={WalletTitle(if(provider==OfficialLoyalty.X5)storefront.title else "Магнит")},
             navigationIcon={IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Назад")}})}
     ){padding->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
@@ -60,7 +60,7 @@ internal fun PortalCheckoutPanel(provider:OfficialLoyalty,read:suspend ()->Porta
                     Text(if(d.qr!=null)"Код больше не отображается. Обновите карту." else "Актуальный QR не получен.",style=MaterialTheme.typography.bodyLarge)
                 }
                 if(provider==OfficialLoyalty.MAGNIT){
-                    Button(onClick={generation++},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text("Обновить QR и бонусы")}
+                    Button(onClick={if(onRefresh!=null)onRefresh() else generation++},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text("Обновить QR и бонусы")}
                 }else{
                     Button(onClick=onOfficial,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text("Открыть QR в X5 Клубе")}
                 }

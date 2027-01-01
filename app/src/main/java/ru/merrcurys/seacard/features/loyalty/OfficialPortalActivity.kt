@@ -22,22 +22,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.launch
-import ru.merrcurys.seacard.domain.loyalty.api.MagnitPortalReadAdapter
 import ru.merrcurys.seacard.domain.loyalty.api.MagnitPortalReadPolicy
-import ru.merrcurys.seacard.domain.loyalty.LoyaltyProvider
-import ru.merrcurys.seacard.domain.loyalty.LoyaltyCapability
-import ru.merrcurys.seacard.features.quick.QuickBarcode
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -58,15 +47,18 @@ import ru.merrcurys.seacard.core.design.wallet.WalletTitle
 /**
  * Official account runs in its own first-party WebView session.
  * The app never asks for the password/SMS, copies cookies, injects a JS bridge,
- * collects page contents, changes UA, or claims this is a native REST connection.
+ * changes UA, or claims this is a native REST connection. Reads only the two user-requested visible fields.
  */
+private enum class MagnitCheckoutStage { IDLE, BALANCE, CARD }
+
 class OfficialPortalActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         val provider=OfficialLoyalty.fromId(intent.getStringExtra(EXTRA_PROVIDER))?:run{finish();return}
         // Protect personal account pages and temporary checkout codes.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        setContent { SeaCardTheme { OfficialPortalScreen(provider){finish()} } }
+        val storefront=X5Storefront.fromId(intent.getStringExtra(EXTRA_STOREFRONT))
+        setContent { SeaCardTheme { OfficialPortalScreen(provider,storefront){finish()} } }
     }
     override fun onStop(){
         runCatching { CookieManager.getInstance().flush() }
@@ -74,8 +66,10 @@ class OfficialPortalActivity:ComponentActivity(){
     }
     companion object{
         private const val EXTRA_PROVIDER="official_portal_provider"
-        fun intent(context:Context,provider:OfficialLoyalty)=Intent(context,OfficialPortalActivity::class.java).apply {
+        private const val EXTRA_STOREFRONT="x5_storefront"
+        fun intent(context:Context,provider:OfficialLoyalty,storefront:X5Storefront=X5Storefront.PYATEROCHKA)=Intent(context,OfficialPortalActivity::class.java).apply {
             putExtra(EXTRA_PROVIDER,provider.name)
+            putExtra(EXTRA_STOREFRONT,storefront.name)
             if(context !is android.app.Activity)addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
@@ -84,7 +78,7 @@ class OfficialPortalActivity:ComponentActivity(){
 @SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
+internal fun OfficialPortalScreen(provider:OfficialLoyalty,storefront:X5Storefront=X5Storefront.PYATEROCHKA,onClose:()->Unit){
     val context=LocalContext.current
     val prefs=remember(context){context.getSharedPreferences("portal-display",Context.MODE_PRIVATE)}
     val key="card-requested-"+provider.name
@@ -95,6 +89,9 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
     var browserOpened by remember { mutableStateOf(false) }
     var currentPage by remember { mutableStateOf<String?>(null) }
     var showNative by remember { mutableStateOf(false) }
+    var magnitStage by remember { mutableStateOf(MagnitCheckoutStage.IDLE) }
+    var pendingBalance by remember { mutableStateOf<String?>(null) }
+    var magnitData by remember { mutableStateOf<PortalCheckoutData?>(null) }
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var inProgress by remember { mutableIntStateOf(0) }
     var failure by remember { mutableStateOf<String?>(null) }
@@ -117,22 +114,48 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
             // Default platform UA; no request interception, no injected script or fake identity.
         }
     }
-    val magnitNative=remember(web){MagnitPortalReadAdapter(PortalReadTransport(web))}
     val x5Native=remember(web){X5PageReadAdapter(web)}
     DisposableEffect(lifecycle){
-        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP){showNative=false}}
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP){showNative=false;magnitStage=MagnitCheckoutStage.IDLE;pendingBalance=null;magnitData=null}}
         lifecycle.addObserver(observer)
         onDispose{lifecycle.removeObserver(observer)}
     }
-    fun navigate(target:PortalSection){
+    fun navigate(target:PortalSection,checkoutFlow:Boolean=false){
+        if(!checkoutFlow){magnitStage=MagnitCheckoutStage.IDLE;pendingBalance=null;magnitData=null}
         section=target
         if(target==PortalSection.CARD)prefs.edit().putBoolean(key,true).apply()
         browserOpened=false;showNative=false;currentPage=null
         failure=null;notice=null;inProgress=0;pageReady=false;attempt++
         web.stopLoading()
-        web.loadUrl(if(target==PortalSection.ACCOUNT&&!prefs.getBoolean(key,false))OfficialPortal.firstEntry(provider) else OfficialPortal.entry(provider,target))
+        web.loadUrl(if(checkoutFlow&&provider==OfficialLoyalty.MAGNIT&&target==PortalSection.ACCOUNT)"https://my.magnit.ru/today" else if(target==PortalSection.ACCOUNT&&!prefs.getBoolean(key,false))OfficialPortal.firstEntry(provider) else OfficialPortal.entry(provider,target))
+    }
+    fun beginMagnitCheckout(){
+        showNative=false;pendingBalance=null;magnitData=null;magnitStage=MagnitCheckoutStage.BALANCE
+        if(!pageReady||!VisibleBonusReader.magnitPage(currentPage))navigate(PortalSection.ACCOUNT,checkoutFlow=true)
+    }
+    // The user's one explicit checkout request navigates the two observed official pages.
+    // Only read what those currently rendered pages already show; no credentials or private endpoints.
+    LaunchedEffect(magnitStage,pageReady,currentPage,attempt,failure){
+        if(magnitStage==MagnitCheckoutStage.IDLE)return@LaunchedEffect
+        if(failure!=null){magnitStage=MagnitCheckoutStage.IDLE;pendingBalance=null;return@LaunchedEffect}
+        if(!pageReady)return@LaunchedEffect
+        if(magnitStage==MagnitCheckoutStage.BALANCE&&VisibleBonusReader.magnitPage(currentPage)){
+            val balance=withTimeoutOrNull(6000){
+                repeat(12){VisibleBonusReader.magnit(web)?.let{return@withTimeoutOrNull it};delay(350)}
+                null
+            }
+            pendingBalance=balance;magnitStage=MagnitCheckoutStage.CARD
+            navigate(PortalSection.CARD,checkoutFlow=true)
+        }else if(magnitStage==MagnitCheckoutStage.CARD&&PortalVisibleMagnitQr.allows(currentPage)){
+            val qr=withTimeoutOrNull(6500){
+                repeat(12){PortalVisibleMagnitQr.read(web)?.let{return@withTimeoutOrNull it};delay(350)}
+                null
+            }
+            magnitData=PortalCheckoutData(pendingBalance,qr);pendingBalance=null;magnitStage=MagnitCheckoutStage.IDLE;showNative=true
+        }
     }
     fun back(){
+        magnitStage=MagnitCheckoutStage.IDLE;pendingBalance=null;magnitData=null
         if(web.canGoBack()){
             failure=null;notice=null;web.goBack()
         }else onClose()
@@ -211,13 +234,13 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
             if(!autoFallbackUsed&&!browserOpened){autoFallbackUsed=true;external()}
         }
     }
-    BackHandler { if(showNative)showNative=false else back() }
+    BackHandler { if(showNative){showNative=false;magnitData=null}else back() }
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         contentWindowInsets=WindowInsets.safeDrawing,
         topBar={
             TopAppBar(
-                title={ WalletTitle(if(provider==OfficialLoyalty.X5)"X5 Клуб" else "Магнит") },
+                title={ WalletTitle(if(provider==OfficialLoyalty.X5)storefront.title else "Магнит") },
                 navigationIcon={IconButton(onClick=onClose){Icon(Icons.AutoMirrored.Filled.ArrowBack,"К кошельку")}},
                 actions={ IconButton(onClick={navigate(section)}) { Icon(Icons.Default.Refresh,"Обновить кабинет") } }
             )
@@ -240,8 +263,14 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
                 OfficialLoyalty.MAGNIT->MagnitPortalReadPolicy.pageAllowed(currentPage)
                 OfficialLoyalty.X5->X5PageReadPolicy.allows(currentPage)
             }
-            if(canRead){
-                Button(onClick={showNative=true},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)){
+            if(magnitStage!=MagnitCheckoutStage.IDLE){
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
+                    Text(if(magnitStage==MagnitCheckoutStage.BALANCE)"Получаем бонусы…" else "Открываем QR…",modifier=Modifier.weight(1f))
+                    TextButton(onClick={magnitStage=MagnitCheckoutStage.IDLE;pendingBalance=null}){Text("Отмена")}
+                }
+            }else if(canRead){
+                Button(onClick={if(provider==OfficialLoyalty.MAGNIT)beginMagnitCheckout() else showNative=true},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)){
                     Text("QR и бонусы")
                 }
             }
@@ -267,20 +296,13 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,onClose:()->Unit){
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
             PortalCheckoutPanel(provider,read={
                 if(provider==OfficialLoyalty.MAGNIT){
-                    val account=magnitNative.account()
-                    val code=if(LoyaltyCapability.CARD in account.capabilities)magnitNative.checkoutCode() else null
-                    val qr=if(code!=null&&code.usableAt(System.currentTimeMillis())){
-                        val bitmap=withContext(Dispatchers.Default){runCatching{QuickBarcode.bitmap(code.value,code.format,640)}.getOrNull()}
-                        val expiry=code.expiresAtMillis
-                        if(bitmap!=null&&expiry!=null)VisibleQr(bitmap,expiry) else null
-                    }else null
-                    PortalCheckoutData(account.balanceLabel,qr)
+                    magnitData?:PortalCheckoutData(null,null)
                 }else{
                     val account=x5Native.account()
                     val qr=PortalVisibleX5Qr.read(web)
                     PortalCheckoutData(account.balanceLabel,qr)
                 }
-            },onBack={showNative=false},onOfficial={navigate(PortalSection.CARD)})
+            },onBack={showNative=false;magnitData=null},onOfficial={if(provider==OfficialLoyalty.X5&&X5VisibleQrPolicy.allows(currentPage)){showNative=false;notice="Откройте свежий QR выбранной карты X5."}else navigate(PortalSection.CARD)},onRefresh=if(provider==OfficialLoyalty.MAGNIT)({beginMagnitCheckout()}) else null,storefront=storefront)
         }
     }
     }

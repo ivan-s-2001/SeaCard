@@ -89,7 +89,7 @@ class WalletFlowTest {
             ui.onNodeWithText("Аккаунт магазина").performScrollTo().performClick()
             ui.onNodeWithText("X5 ID").assertIsDisplayed()
             ui.onNodeWithText("Магнит ID").performScrollTo().assertIsDisplayed()
-            ui.waitUntil(10_000){listOf("Пятёрочка / Перекрёсток","Магнит").all{ui.onAllNodesWithTag("cover-ready-"+it,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
+            ui.waitUntil(10_000){listOf("Пятёрочка","Магнит").all{ui.onAllNodesWithTag("cover-ready-"+it,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
             capture(c,"accounts")
             ui.onNodeWithContentDescription("Назад к добавлению").performClick()
             ui.onNodeWithText("Сканировать карту").assertIsDisplayed()
@@ -164,15 +164,23 @@ class WalletFlowTest {
             ui.onNodeWithTag("portal-section-CARD").performClick()
             ui.onNodeWithTag("portal-section-CARD").assertIsSelected()
             ui.onNodeWithContentDescription("К кошельку").performClick()
-            ui.waitUntil(20_000){ui.onAllNodesWithText("Пятёрочка / Перекрёсток").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            ui.onNodeWithText("Пятёрочка / Перекрёсток").performClick()
+            ui.waitUntil(20_000){ui.onAllNodesWithText("Пятёрочка").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithText("Перекрёсток").assertIsDisplayed()
+            ui.onNodeWithText("Пятёрочка").performClick()
             ui.waitUntil(20_000){ui.onAllNodesWithTag("portal-section-CARD").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
             ui.onNodeWithTag("portal-section-CARD").assertIsSelected()
             ui.onNodeWithContentDescription("К кошельку").performClick()
-            ui.waitUntil(20_000){ui.onAllNodesWithContentDescription("Убрать онлайн-карту: Пятёрочка / Перекрёсток").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            ui.onNodeWithContentDescription("Убрать онлайн-карту: Пятёрочка / Перекрёсток").performClick()
+            ui.waitUntil(20_000){ui.onAllNodesWithText("Перекрёсток").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithText("Перекрёсток").performClick()
+            ui.waitUntil(20_000){ui.onAllNodesWithTag("portal-section-CARD").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithText("Перекрёсток").assertIsDisplayed()
+            ui.onNodeWithTag("portal-section-CARD").assertIsSelected()
+            ui.onNodeWithContentDescription("К кошельку").performClick()
+            ui.waitUntil(20_000){ui.onAllNodesWithContentDescription("Убрать онлайн-карту: Пятёрочка").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithContentDescription("Убрать онлайн-карту: Пятёрочка").performClick()
             ui.onNodeWithText("Убрать").performClick()
-            ui.onNodeWithText("Пятёрочка / Перекрёсток").assertDoesNotExist()
+            ui.onNodeWithText("Пятёрочка").assertDoesNotExist()
+            ui.onNodeWithText("Перекрёсток").assertIsDisplayed()
         } finally {
             prefs.edit().putStringSet("providers",old).commit()
             if(hadFlag)portalPrefs.edit().putBoolean("card-requested-X5",oldFlag).commit() else portalPrefs.edit().remove("card-requested-X5").commit()

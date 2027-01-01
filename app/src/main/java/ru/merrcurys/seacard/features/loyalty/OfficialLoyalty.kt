@@ -14,27 +14,33 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 
+/** Display choice only. Both X5 brands share a single official session and balance. */
+enum class X5Storefront(val title:String){
+    PYATEROCHKA("Пятёрочка"),PEREKRESTOK("Перекрёсток");
+    companion object{fun fromId(id:String?)=entries.firstOrNull{it.name==id}?:PYATEROCHKA}
+}
+
 /** Fixed provider choices. Native REST is preferred when configured; otherwise open the official account. */
 enum class OfficialLoyalty(val title: String, val url: String, val subtitle: String) {
-    X5("Пятёрочка / X5", "https://x5club.ru/lk/cards", "Виртуальная карта X5"),
+    X5("Пятёрочка", "https://x5club.ru/lk/cards", "Виртуальная карта X5"),
     MAGNIT("Магнит", "https://my.magnit.ru/qr", "Магнит Плюс");
 
     companion object {
         fun fromId(id: String?): OfficialLoyalty? = entries.firstOrNull { it.name == id }
     }
 
-    fun open(context: Context) {
+    fun open(context: Context,storefront:X5Storefront=X5Storefront.PYATEROCHKA) {
         val provider=ru.merrcurys.seacard.domain.loyalty.LoyaltyProvider.valueOf(name)
         val registry=ru.merrcurys.seacard.features.loyalty.nativeui.NativeLoyaltyRegistry
         val target=if(registry.authGateway(provider)!=null)
             ru.merrcurys.seacard.features.loyalty.nativeui.NativeLoyaltyActivity.intent(context,provider)
-        else OfficialPortalActivity.intent(context,this)
+        else OfficialPortalActivity.intent(context,this,storefront)
         context.startActivity(target)
     }
 
     fun shortcut(context: Context): ShortcutInfo =
         ShortcutInfo.Builder(context, "official-loyalty-$name")
-            .setShortLabel(if (this == X5) "X5 Клуб" else "Магнит")
+            .setShortLabel(if (this == X5) "Пятёрочка" else "Магнит")
             .setLongLabel(title)
              .setIcon(runCatching {
                 val asset=if(this==X5) "cards/pyaterochka.webp" else "cards/magnit.webp"

@@ -25,7 +25,8 @@ internal data class VisibleQr(val bitmap:Bitmap,val expiresAtMillis:Long)
 internal object PortalVisibleX5Qr {
     private val source="""(() => {
         if(location.origin!=="https://x5club.ru" || !/^\/lk\/cards(?:\/|$)/.test(location.pathname))return null;
-        const el=Array.from(document.images).find(i=>{
+        if(!/Отсканируйте\s+QR-код\s+на\s+кассе/.test(document.body.innerText))return null;
+        const rows=Array.from(document.images).filter(i=>{
             const r=i.getBoundingClientRect(),s=getComputedStyle(i);
             let u;try{u=new URL(i.currentSrc||i.src,location.href)}catch{return false}
             return u.origin===location.origin && u.pathname.startsWith("/qrcode/")&&
@@ -33,14 +34,43 @@ internal object PortalVisibleX5Qr {
                 r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&
                 s.display!=="none"&&s.visibility==="visible";
         });
-        if(!el)return null;
+        if(rows.length!==1)return null;
+        const el=rows[0];
         try{
             const c=document.createElement("canvas");c.width=el.naturalWidth;c.height=el.naturalHeight;
             c.getContext("2d").drawImage(el,0,0);return c.toDataURL("image/png");
         }catch{return null}
     })()"""
-    suspend fun read(web:WebView):VisibleQr?=withContext(Dispatchers.Main.immediate){
-        if(!X5VisibleQrPolicy.allows(web.url))return@withContext null
+    suspend fun read(web:WebView):VisibleQr?=readVisibleQr(web,source,X5VisibleQrPolicy::allows)
+}
+
+internal object PortalVisibleMagnitQr {
+    fun allows(url:String?):Boolean{
+        if(url==null||!OfficialPortal.allows(OfficialLoyalty.MAGNIT,url))return false
+        val u=runCatching{URI(url)}.getOrNull()?:return false
+        return u.host=="my.magnit.ru"&&u.path=="/qr"
+    }
+    private val source="""(() => {
+        if(location.origin!=="https://my.magnit.ru"||location.pathname!=="/qr")return null;
+        if(!document.body.innerText.includes("Покажите QR-код кассиру"))return null;
+        const rows=Array.from(document.images).filter(i=>{
+            const r=i.getBoundingClientRect(),s=getComputedStyle(i);
+            return (i.currentSrc||i.src).startsWith("data:image/png;base64,")&&i.complete&&
+                i.naturalWidth===640&&i.naturalHeight===640&&r.width>100&&r.height>100&&
+                r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&s.display!=="none"&&s.visibility==="visible";
+        });
+        if(rows.length!==1)return null;
+        try{
+            const c=document.createElement("canvas");c.width=640;c.height=640;
+            c.getContext("2d").drawImage(rows[0],0,0);return c.toDataURL("image/png");
+        }catch{return null}
+    })()"""
+    suspend fun read(web:WebView):VisibleQr?=readVisibleQr(web,source,::allows)
+}
+
+private suspend fun readVisibleQr(web:WebView,source:String,allows:(String?)->Boolean):VisibleQr?=withContext(Dispatchers.Main.immediate){
+
+        if(!allows(web.url))return@withContext null
         val initial=web.url;val issued=System.currentTimeMillis()
         val raw=withTimeoutOrNull(4000){
             suspendCancellableCoroutine<String?>{c->
@@ -60,7 +90,6 @@ internal object PortalVisibleX5Qr {
                 BitmapFactory.decodeByteArray(bytes,0,bytes.size)
             }.getOrNull()
         }?:return@withContext null
-        if(!X5VisibleQrPolicy.allows(web.url)||web.url!=initial)return@withContext null
+        if(!allows(web.url)||web.url!=initial)return@withContext null
         VisibleQr(bitmap,issued+20_000)
     }
-}
