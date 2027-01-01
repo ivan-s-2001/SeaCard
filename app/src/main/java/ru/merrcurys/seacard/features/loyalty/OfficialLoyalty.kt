@@ -14,7 +14,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 
-/** Only fixed official portals. Authentication stays in the user's browser. */
+/** Only fixed official portals. Authentication stays on the first-party site. */
 enum class OfficialLoyalty(val title: String, val url: String, val subtitle: String) {
     X5("Пятёрочка / X5", "https://x5club.ru/lk/cards", "Виртуальная карта X5"),
     MAGNIT("Магнит", "https://my.magnit.ru/qr", "Магнит Плюс");
@@ -24,20 +24,8 @@ enum class OfficialLoyalty(val title: String, val url: String, val subtitle: Str
     }
 
     fun open(context: Context) {
-        val uri = Uri.parse(url)
-        try {
-            val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
-            if (context !is Activity) tab.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            tab.launchUrl(context, uri)
-        } catch (_: ActivityNotFoundException) {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
-                    if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                })
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, "Не найден браузер для входа в магазин", Toast.LENGTH_LONG).show()
-            }
-        }
+        val provider=ru.merrcurys.seacard.domain.loyalty.LoyaltyProvider.valueOf(name)
+        context.startActivity(ru.merrcurys.seacard.features.loyalty.portal.LoyaltyPortalActivity.intent(context,provider))
     }
 
     fun shortcut(context: Context): ShortcutInfo =

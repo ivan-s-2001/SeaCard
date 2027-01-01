@@ -44,12 +44,18 @@ import java.io.File
 import ru.merrcurys.seacard.core.design.wallet.*
 import ru.merrcurys.seacard.domain.loyalty.LoyaltyAccount
 import ru.merrcurys.seacard.domain.loyalty.LoyaltyConnection
+import ru.merrcurys.seacard.domain.loyalty.LoyaltyProvider
+import ru.merrcurys.seacard.features.loyalty.portal.LoyaltyPortalActivity
+import ru.merrcurys.seacard.features.loyalty.portal.PortalRoutes
+import ru.merrcurys.seacard.features.loyalty.portal.PortalAccountStore
+import kotlinx.coroutines.delay
 
 private fun openOfficial(context:Context,url:String) {
-    // All destinations come from the fixed provider catalog.
-    if(!PartnerProviders.entries.any { p -> p.links().any { it.second == url } || p.officialAccountUrl==url })return
-    runCatching { CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context,Uri.parse(url)) }
-        .onFailure { Toast.makeText(context,"Не удалось открыть кабинет. Проверьте браузер и интернет.",Toast.LENGTH_LONG).show() }
+    val p=PartnerProviders.entries.firstOrNull{p->p.links().any{it.second==url}} ?: return
+    val provider=LoyaltyProvider.valueOf(p.name)
+    val section=PortalRoutes.sectionFor(provider,url) ?: return
+    runCatching {context.startActivity(LoyaltyPortalActivity.intent(context,provider,section))}
+        .onFailure{Toast.makeText(context,"Не удалось открыть кабинет",Toast.LENGTH_LONG).show()}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,10 +70,12 @@ fun WalletHome(
     var adding by rememberSaveable { mutableStateOf(false) }
     var provider by rememberSaveable { mutableStateOf<String?>(null) }
     val chosen=provider?.let{ p->PartnerProviders.entries.firstOrNull{it.name==p} }
-    val account by produceState<LoyaltyAccount?>(null,chosen) {
-        value=null
-        if(chosen!=null) value=chosen.adapter.account()
+    val observations by PortalAccountStore.observations.collectAsState()
+    val now by produceState(System.currentTimeMillis()) {
+        while(true){delay(15_000);value=System.currentTimeMillis()}
     }
+    fun recent(p:PartnerProviders)=observations[LoyaltyProvider.valueOf(p.name)]?.takeIf{it.isFresh(maxOf(now,System.currentTimeMillis()))}?.data
+    val currentObservation=chosen?.let{recent(it)}
     val searched=remember(cards,query) {
         val q=query.trim().lowercase().replace('ё','е')
         cards.filter{it.name.lowercase().replace('ё','е').contains(q)}
@@ -171,7 +179,7 @@ fun WalletHome(
                                 Spacer(Modifier.width(WalletGrid.M))
                                 Column(Modifier.weight(1f)){
                                     Text(p.title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
-                                    Text("Официальный кабинет",color=Muted,fontSize=13.sp)
+                                    Text(recent(p)?.balance?.let{"Баллы: "+it.points+" · недавно"} ?: "Карта и бонусы",color=Muted,fontSize=13.sp)
                                 }
                             }
                             IconButton(onClick={provider=p.name}){Icon(Icons.Default.AccountCircle,"Аккаунт "+p.title,tint=Muted)}
@@ -213,17 +221,24 @@ fun WalletHome(
                     StoreLogo("file:///android_asset/cards/"+chosen.logo,chosen.title)
                     Spacer(Modifier.width(12.dp));Text(chosen.title,fontSize=21.sp,fontWeight=FontWeight.Bold)
                 }
-                Text(when(account?.state){
-                    LoyaltyConnection.CONNECTED -> "Аккаунт подключён"
-                    LoyaltyConnection.EXPIRED -> "Требуется повторный вход"
-                    LoyaltyConnection.UNAVAILABLE -> "Сервис недоступен"
-                    LoyaltyConnection.SIGNED_OUT -> "Войдите в аккаунт"
-                    LoyaltyConnection.NOT_CONFIGURED -> "Аккаунт не подключён"
-                    null -> "Проверяем подключение"
-                }+" · "+chosen.signInLabel,color=Muted,fontSize=14.sp)
-                Text("Пока доступна официальная карта. Баллы, категории и история появятся здесь после подключения API.",color=Muted,fontSize=14.sp,lineHeight=20.sp)
+                Text(if(currentObservation!=null)"Данные недавно получены · "+chosen.signInLabel else "Вход на сайте · "+chosen.signInLabel,color=Muted,fontSize=14.sp)
+                currentObservation?.balance?.let{b->
+                    Text(b.points+" баллов",color=Ink,fontSize=28.sp,fontWeight=FontWeight.Bold)
+                    b.equivalentRubles?.let{Text(it+" ₽",color=Muted,fontSize=14.sp)}
+                    b.expiringPoints?.let{Text("К сгоранию: "+it+(b.expiryLabel?.let{d->" · "+d}?:""),color=Muted,fontSize=14.sp)}
+                }
+                currentObservation?.categories?.takeIf{it.isNotEmpty()}?.let{list->
+                    Text("Доступные категории: "+list.size,color=Muted,fontSize=14.sp)
+                    list.take(3).forEach { category->
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                            Text(category.name,Modifier.weight(1f),fontSize=14.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
+                            Text(category.percent.toString()+"%",color=Accent,fontWeight=FontWeight.SemiBold)
+                        }
+                    }
+                }
+                Text("Вход и данные остаются на сайте магазина внутри приложения. Прямой REST-доступ пока не подтверждён.",color=Muted,fontSize=14.sp,lineHeight=20.sp)
                 Button(onClick={openOfficial(context,chosen.officialCardUrl)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),shape=RoundedCornerShape(14.dp)) {
-                    Icon(Icons.Default.QrCode,null);Spacer(Modifier.width(10.dp));Text("Показать официальную карту")
+                    Icon(Icons.Default.QrCode,null);Spacer(Modifier.width(10.dp));Text("Открыть карту")
                 }
                 chosen.links().drop(1).forEach { (name,url)->
                     TextButton(onClick={openOfficial(context,url)},modifier=Modifier.fillMaxWidth()) { Text(name);Spacer(Modifier.weight(1f));Icon(Icons.Default.KeyboardArrowRight,null) }

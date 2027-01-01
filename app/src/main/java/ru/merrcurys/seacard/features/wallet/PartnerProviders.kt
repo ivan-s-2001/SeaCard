@@ -19,17 +19,23 @@ enum class PartnerProviders(
         "https://id.x5.ru/auth/realms/ssox5id","https://x5id.ru/partners",
         "https://x5club.ru/lk/cards","https://x5club.ru/lk"),
     MAGNIT("Магнит","Магнит ID","magnit.webp",null,"https://id.magnit.ru/",
-        "https://my.magnit.ru/qr","https://my.magnit.ru/");
+        "https://my.magnit.ru/qr","https://my.magnit.ru/today");
 
     val adapter: LoyaltyAdapter get() = UnconfiguredLoyaltyAdapter(LoyaltyProvider.valueOf(name))
     fun links(): List<Pair<String,String>> = when(this) {
         X5 -> listOf("Официальная карта" to officialCardUrl,
-            "Баллы и кешбэк" to "https://x5club.ru/lk/cashback",
-            "Любимые категории" to "https://x5club.ru/lk/loyalty/selectedFavoriteCategories",
-            "История покупок" to "https://x5club.ru/lk/history")
+            "Баллы и кешбэк" to officialAccountUrl,
+            "Любимые категории" to "https://x5club.ru/lk/loyalty/selectionFavoriteCategories?type=D",
+            "История покупок" to "https://x5club.ru/lk/history",
+            "Кешбэк" to "https://x5club.ru/lk/cashback",
+            "Предложения" to "https://x5club.ru/lk/partners",
+            "Профиль" to "https://x5club.ru/lk/profile")
         MAGNIT -> listOf("Официальная карта" to officialCardUrl,
-            "Баллы, категории и предложения" to officialAccountUrl,
-            "Личный профиль" to "https://my.magnit.ru/profile")
+            "Баллы" to officialAccountUrl,
+            "Любимые категории" to "https://my.magnit.ru/profile/favorite-categories?edit=true",
+            "История бонусов" to "https://my.magnit.ru/profile/mplus",
+            "Предложения" to "https://my.magnit.ru/profile/personal-promotions",
+            "Купоны" to "https://my.magnit.ru/profile/coupons",
+            "Профиль" to "https://my.magnit.ru/profile")
     }
 }
-

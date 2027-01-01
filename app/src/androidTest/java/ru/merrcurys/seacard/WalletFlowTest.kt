@@ -23,11 +23,12 @@ class WalletFlowTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
 
     private fun capture(context:android.content.Context,name:String) {
-        val shot=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-            ?: error("No screenshot for "+name)
-        val dir=File(context.filesDir,"ui-proof").apply{mkdirs()}
-        File(dir,name+".png").outputStream().use{shot.compress(Bitmap.CompressFormat.PNG,100,it)}
-        shot.recycle()
+        // Gradle uninstalls the target package after connected tests; persist
+        // synthetic screenshots in the emulator's shell-owned Download directory.
+        val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("screencap -p /sdcard/Download/seacard-$name.png")
+        ).use{it.readBytes()}
     }
 
     @Test fun realWalletSearchAndCheckout() {
