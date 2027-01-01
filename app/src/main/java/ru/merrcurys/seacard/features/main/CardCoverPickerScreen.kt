@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.font.FontWeight
@@ -210,17 +211,18 @@ fun CardCoverPickerScreen(
                                 val assetPath = "cards/$coverName"
                                 val displayName = coverNameMap[coverName] ?: coverName.substringBeforeLast('.')
                                 Surface(onClick={onCoverSelected(assetPath)},shape=WalletShapes.large,color=Color.Transparent) {
-                                    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                                        var loaded by remember(assetPath,illustrated){mutableStateOf(false)}
-                                        Box(Modifier.fillMaxWidth().aspectRatio(1.574f)
-                                            .background(Panel,WalletShapes.large).clip(WalletShapes.large),contentAlignment=Alignment.Center) {
-                                            if(!loaded)Text(displayName,style=MaterialTheme.typography.titleMedium,color=Muted,modifier=Modifier.padding(8.dp))
-                                            AsyncImage(model="file:///android_asset/"+MascotCatalog.cover(context,assetPath,illustrated),contentDescription=displayName,
-                                                modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop,
-                                                onSuccess={loaded=true})
+                                    if(largeText){
+                                        Row(Modifier.fillMaxWidth().heightIn(min=76.dp).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+                                            CatalogueCover(assetPath,displayName,illustrated,Modifier.width(88.dp).aspectRatio(1.574f),false)
+                                            Spacer(Modifier.width(WalletGrid.M))
+                                            Text(displayName,style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
                                         }
-                                        if(!illustrated||largeText)Text(displayName,style=MaterialTheme.typography.bodyMedium,
-                                            maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=4.dp,vertical=2.dp))
+                                    }else{
+                                        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                            CatalogueCover(assetPath,displayName,illustrated,Modifier.fillMaxWidth().aspectRatio(1.574f),true)
+                                            if(!illustrated)Text(displayName,style=MaterialTheme.typography.bodyMedium,
+                                                maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=4.dp,vertical=2.dp))
+                                        }
                                     }
                                 }
                             }
@@ -254,5 +256,17 @@ fun CardCoverPickerScreen(
                 onDismiss = { showFilterMenu = false }
             )
         }
+    }
+}
+
+@Composable
+private fun CatalogueCover(assetPath:String,displayName:String,illustrated:Boolean,modifier:Modifier,showPlaceholderTitle:Boolean){
+    val context=LocalContext.current
+    val art=remember(assetPath,illustrated){if(illustrated)MascotCatalog.art(context,assetPath) else null}
+    var loaded by remember(assetPath,illustrated){mutableStateOf(false)}
+    Box(modifier.background(art?.let{Color(it.background)}?:Panel,WalletShapes.medium).clip(WalletShapes.medium),contentAlignment=Alignment.Center){
+        if(!loaded&&showPlaceholderTitle)Text(displayName,style=MaterialTheme.typography.titleMedium,color=art?.let{Color(WalletPalette.cardForeground(it.background))}?:Muted,modifier=Modifier.padding(8.dp),maxLines=2,overflow=TextOverflow.Ellipsis)
+        AsyncImage(model="file:///android_asset/"+MascotCatalog.cover(context,assetPath,illustrated),contentDescription=if(showPlaceholderTitle)displayName else null,
+            modifier=Modifier.fillMaxSize().then(if(loaded)Modifier.testTag("catalogue-cover-ready") else Modifier),contentScale=ContentScale.Crop,onSuccess={loaded=true})
     }
 }

@@ -105,6 +105,7 @@ class DesignNavigationTest {
         ui.onNodeWithText("Добавить карту").performClick()
         ui.onNodeWithText("Выбрать магазин").performClick()
         waitText("Выберите магазин")
+        ui.waitUntil(20_000){ui.onAllNodesWithTag("catalogue-cover-ready",useUnmergedTree=true).fetchSemanticsNodes(atLeastOneRootRequired=false).size>=2}
         capture("catalogue")
         // The catalogue can launch scanner without supplying a cover.
         ui.onNodeWithText("Добавить вручную").performClick()
