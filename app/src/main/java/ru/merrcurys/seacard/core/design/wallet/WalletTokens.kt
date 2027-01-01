@@ -13,6 +13,25 @@ object WalletPalette {
     const val MUTED = -4931388
     const val ACCENT = -7216952
     const val ACCENT_INK = -15387092
+
+    /** Shared brand tone for the stack and checkout. */
+    fun cardTone(argb:Int):Int {
+        fun channel(shift:Int):Int {
+            val brand=(argb ushr shift) and 255
+            val base=(PANEL ushr shift) and 255
+            return ((brand*78+base*22+50)/100).coerceIn(0,255)
+        }
+        return (0xff shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+    }
+    fun luminance(argb:Int):Double {
+        fun component(shift:Int):Double {
+            val value=((argb ushr shift) and 255)/255.0
+            return if(value<=0.04045)value/12.92 else Math.pow((value+0.055)/1.055,2.4)
+        }
+        return component(16)*0.2126+component(8)*0.7152+component(0)*0.0722
+    }
+    /** Choose the higher contrast of black and white (minimum 4.5:1). */
+    fun cardForeground(tone:Int):Int=if(luminance(tone)>0.179)0xff000000.toInt() else 0xffffffff.toInt()
 }
 internal val Bg = Color(WalletPalette.BG)
 internal val Panel = Color(WalletPalette.PANEL)

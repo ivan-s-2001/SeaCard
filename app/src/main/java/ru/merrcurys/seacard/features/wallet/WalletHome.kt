@@ -274,25 +274,26 @@ fun WalletHome(
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy((-48).dp)) {
         cards.forEachIndexed { index,card->
             key(card.id){
-                val tone=lerp(Panel,Color(card.color).copy(alpha=1f),0.27f)
+                val tone=Color(WalletPalette.cardTone(card.color))
+                val foreground=Color(WalletPalette.cardForeground(WalletPalette.cardTone(card.color)))
                 Surface(onClick={onCard(card)},modifier=Modifier.fillMaxWidth().height(120.dp).zIndex(index.toFloat()),
-                    shape=WalletShapes.large,color=tone,border=BorderStroke(1.dp,lerp(tone,Ink,0.12f)),
+                    shape=WalletShapes.large,color=tone,border=BorderStroke(1.dp,lerp(tone,foreground,0.16f)),
                     shadowElevation=2.dp) {
                     Column(Modifier.fillMaxSize().padding(horizontal=WalletGrid.M,vertical=WalletGrid.M)){
                         Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
                             val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
                             StoreLogo(model,card.name)
                             Spacer(Modifier.width(WalletGrid.M))
-                            Text(card.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=Ink,
+                            Text(card.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=foreground,
                                 maxLines=2,overflow=TextOverflow.Ellipsis)
-                            if(star)Icon(Icons.Default.Star,"Избранная карта",tint=Accent,modifier=Modifier.size(18.dp))
+                            if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(18.dp))
                             Spacer(Modifier.width(WalletGrid.S))
                             Icon(if(card.type=="none")Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner,
-                                null,tint=Ink,modifier=Modifier.size(23.dp))
+                                null,tint=foreground,modifier=Modifier.size(23.dp))
                         }
                         Spacer(Modifier.weight(1f))
                         // A subtle edge gives the uncovered final card physical depth without artificial labels.
-                        HorizontalDivider(color=Ink.copy(alpha=0.10f))
+                        HorizontalDivider(color=foreground.copy(alpha=0.20f))
                     }
                 }
             }

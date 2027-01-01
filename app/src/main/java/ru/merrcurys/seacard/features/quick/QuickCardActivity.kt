@@ -5,6 +5,10 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.Color
+import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.view.View
+import java.io.File
 import android.content.res.ColorStateList
 import android.graphics.drawable.RippleDrawable
 import ru.merrcurys.seacard.core.design.wallet.WalletPalette
@@ -35,6 +39,8 @@ import ru.merrcurys.seacard.features.main.MainActivity
 class QuickCardActivity : ComponentActivity() {
     private lateinit var root: LinearLayout
     private lateinit var titleView: TextView
+    private lateinit var brandHeader: LinearLayout
+    private lateinit var brandLogo: ImageView
     private lateinit var codeBox: FrameLayout
     private lateinit var valueView: TextView
     private lateinit var favorite: Button
@@ -62,8 +68,15 @@ class QuickCardActivity : ComponentActivity() {
             finish()
         }}
         root.addView(close, LinearLayout.LayoutParams(-2,-2).apply {gravity=Gravity.START})
-        titleView = label("Открываем карту",28f,true).apply { maxLines=3; gravity=Gravity.START; setTextColor(WalletPalette.INK) }
-        root.addView(titleView,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8); bottomMargin=dp(8) })
+        titleView = label("Открываем карту",24f,true).apply { maxLines=3; gravity=Gravity.START; setTextColor(WalletPalette.INK) }
+        brandLogo=ImageView(this).apply {scaleType=ImageView.ScaleType.FIT_CENTER;visibility=View.GONE}
+        brandHeader=LinearLayout(this).apply {
+            orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minHeight=dp(76)
+            setPadding(dp(14),dp(12),dp(14),dp(12));background=rounded(WalletPalette.PANEL,16)
+            addView(brandLogo,LinearLayout.LayoutParams(dp(64),dp(44)).apply{rightMargin=dp(12)})
+            addView(titleView,LinearLayout.LayoutParams(0,-2,1f))
+        }
+        root.addView(brandHeader,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8); bottomMargin=dp(8) })
         codeBox = FrameLayout(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             setPadding(dp(8),dp(8),dp(8),dp(8))
@@ -101,6 +114,8 @@ class QuickCardActivity : ComponentActivity() {
         job?.cancel(); card=null
         val token=++generation
         titleView.text="Открываем карту"; valueView.text=""
+        brandHeader.background=rounded(WalletPalette.PANEL,16);titleView.setTextColor(WalletPalette.INK)
+        brandLogo.setImageDrawable(null);brandLogo.visibility=View.GONE
         favorite.isEnabled=false; shortcut.isEnabled=false; edit.isEnabled=false
         codeBox.removeAllViews()
         codeBox.addView(ProgressBar(this),FrameLayout.LayoutParams(dp(42),dp(42),Gravity.CENTER))
@@ -116,6 +131,18 @@ class QuickCardActivity : ComponentActivity() {
                 titleView.text="Карта не найдена"; showMessage("Откройте кошелёк и выберите другую карту"); return@launch
             }
             card=result; titleView.text=result.name
+            val tone=WalletPalette.cardTone(result.color)
+            brandHeader.background=rounded(tone,16)
+            titleView.setTextColor(WalletPalette.cardForeground(tone))
+            // Reserve cover space before measuring the code, so late artwork cannot reflow it.
+            brandLogo.visibility=if(result.frontCoverPath.isNullOrBlank()) View.GONE else View.INVISIBLE
+            brandHeader.alpha=0.82f;brandHeader.animate().alpha(1f).setDuration(140).start()
+            // Artwork loads independently; the scannable code is never gated by it.
+            lifecycleScope.launch {
+                val cover=withContext(Dispatchers.IO){loadCover(result.frontCoverPath)}
+                if(generation!=token){cover?.recycle();return@launch}
+                if(cover!=null){brandLogo.setImageBitmap(cover);brandLogo.visibility=View.VISIBLE}
+            }
             valueView.text=if(result.code.length <= 45) result.code else ""
             favorite.isEnabled=true; shortcut.isEnabled=true; edit.isEnabled=true
             favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ Избранное" else "☆ В избранное"
@@ -148,6 +175,19 @@ class QuickCardActivity : ComponentActivity() {
                 }
             }
         }
+    }
+    private fun loadCover(path:String?):Bitmap? {
+        if(path.isNullOrBlank())return null
+        return runCatching {
+            fun stream()=if(path.startsWith("cards/"))assets.open(path) else File(path).inputStream()
+            val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+            stream().use{BitmapFactory.decodeStream(it,null,opts)}
+            if(opts.outWidth<=0||opts.outHeight<=0)return null
+            var sample=1
+            while(maxOf(opts.outWidth,opts.outHeight)/sample>384)sample*=2
+            opts.inJustDecodeBounds=false;opts.inSampleSize=sample
+            stream().use{BitmapFactory.decodeStream(it,null,opts)}
+        }.getOrNull()
     }
     private fun toggleFavorite(id: Long) {
         val enabled=QuickFavorites.toggle(this,id)
