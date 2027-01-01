@@ -41,8 +41,8 @@ android {
     defaultConfig {
         minSdk = 28
         targetSdk = 37
-        versionCode = 28
-        versionName = "3.6.1"
+        versionCode = 29
+        versionName = "3.6.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -120,6 +120,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets.getByName("main").java.srcDir(rootProject.file("shared/watch/src/main/java"))
     buildFeatures {
         compose = true
         buildConfig = true
@@ -151,6 +152,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
     implementation("androidx.browser:browser:1.9.0")
     implementation(libs.play.app.update)
     implementation(libs.play.app.update.ktx)

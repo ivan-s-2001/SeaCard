@@ -27,4 +27,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "SeaCard"
 include(":app")
- 
+include(":wear")

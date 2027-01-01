@@ -1,6 +1,8 @@
 package ru.merrcurys.seacard.features.loyalty
 
 import android.widget.Toast
+import android.content.Intent
+import ru.merrcurys.seacard.features.watch.WatchSyncActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +38,7 @@ fun OfficialLoyaltyRow() {
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Онлайн-карты", modifier=Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick={ context.startActivity(Intent(context, WatchSyncActivity::class.java)) }) { Text("Часы") }
             TextButton(onClick={
                 if(!QuickWidgetProvider.pin(context)) Toast.makeText(context,"Добавьте виджет «Быстрые карты» в меню рабочего стола",Toast.LENGTH_LONG).show()
             }) { Text("Виджет") }
