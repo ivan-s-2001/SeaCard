@@ -17,7 +17,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 /** Only fixed official portals. Authentication stays in the user's browser. */
 enum class OfficialLoyalty(val title: String, val url: String, val subtitle: String) {
     X5("Пятёрочка / X5", "https://x5club.ru/lk/cards", "Виртуальная карта X5"),
-    MAGNIT("Магнит", "https://my.magnit.ru/", "Магнит Плюс");
+    MAGNIT("Магнит", "https://my.magnit.ru/qr", "Магнит Плюс");
 
     companion object {
         fun fromId(id: String?): OfficialLoyalty? = entries.firstOrNull { it.name == id }

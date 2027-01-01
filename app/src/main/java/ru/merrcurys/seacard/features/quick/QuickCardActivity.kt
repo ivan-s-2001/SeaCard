@@ -5,6 +5,9 @@ import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.Color
+import android.content.res.ColorStateList
+import android.graphics.drawable.RippleDrawable
+import ru.merrcurys.seacard.core.design.wallet.WalletPalette
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
@@ -48,28 +51,28 @@ class QuickCardActivity : ComponentActivity() {
         if (prefs.getBoolean(SettingsKeys.KEY_MAX_BRIGHTNESS,true)) window.attributes = window.attributes.apply { screenBrightness = 1f }
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            setBackgroundColor(Color.rgb(17,21,26))
+            setBackgroundColor(WalletPalette.BG)
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, wi ->
             val i = wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(i.left+dp(16),i.top+dp(8),i.right+dp(16),i.bottom+dp(10)); wi
         }
-        val close = Button(this).apply { text="←  Кошелёк"; setOnClickListener {
+        val close = action("←  Кошелёк").apply { gravity=Gravity.CENTER_VERTICAL or Gravity.START; setOnClickListener {
             if (isTaskRoot) startActivity(Intent(this@QuickCardActivity,MainActivity::class.java))
             finish()
         }}
-        root.addView(close, LinearLayout.LayoutParams(-1,dp(48)))
-        titleView = label("Открываем карту",24f,true).apply { maxLines=2 }
+        root.addView(close, LinearLayout.LayoutParams(-1,-2))
+        titleView = label("Открываем карту",28f,true).apply { maxLines=3; gravity=Gravity.START; setTextColor(WalletPalette.INK) }
         root.addView(titleView,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8); bottomMargin=dp(8) })
         codeBox = FrameLayout(this).apply {
-            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius=dp(18).toFloat() }
+            background = rounded(WalletPalette.PANEL,18)
             setPadding(dp(8),dp(8),dp(8),dp(8))
         }
         root.addView(codeBox,LinearLayout.LayoutParams(-1,0,1f))
-        valueView = label("",15f,false)
+        valueView = label("",16f,false).apply {setTextColor(WalletPalette.MUTED)}
         root.addView(valueView,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(6) })
         val quickTools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        favorite = Button(this).apply { text="☆ В виджет"; setOnClickListener { card?.let {
+        favorite = action("В избранное").apply { setOnClickListener { card?.let {
             val selected=QuickFavorites.ids(this@QuickCardActivity)
             if(it.id !in selected && selected.size==QuickFavorites.MAX_SLOTS) {
                 android.app.AlertDialog.Builder(this@QuickCardActivity).setTitle("Быстрые карты")
@@ -77,14 +80,14 @@ class QuickCardActivity : ComponentActivity() {
                     .setNegativeButton("Отмена",null).setPositiveButton("Заменить"){_,_->toggleFavorite(it.id)}.show()
             } else toggleFavorite(it.id)
         }}}
-        shortcut = Button(this).apply { text="Ярлык"; setOnClickListener { card?.let { pin(it) } } }
-        quickTools.addView(favorite,LinearLayout.LayoutParams(0,dp(50),1f))
-        quickTools.addView(shortcut,LinearLayout.LayoutParams(0,dp(50),1f))
+        shortcut = action("Ярлык").apply { setOnClickListener { card?.let { pin(it) } } }
+        quickTools.addView(favorite,LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=dp(4)})
+        quickTools.addView(shortcut,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(4)})
         root.addView(quickTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(6) })
-        edit = Button(this).apply { text="Редактировать"; setOnClickListener { card?.let {
+        edit = action("Редактировать").apply { setOnClickListener { card?.let {
             startActivity(Intent(this@QuickCardActivity, CardDetailActivity::class.java).putExtra("card_id",it.id))
         }}}
-        root.addView(edit,LinearLayout.LayoutParams(-1,dp(48)))
+        root.addView(edit,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         setContentView(root)
         load(intent.getLongExtra("card_id",-1))
     }
@@ -115,7 +118,7 @@ class QuickCardActivity : ComponentActivity() {
             card=result; titleView.text=result.name
             valueView.text=if(result.code.length <= 45) result.code else ""
             favorite.isEnabled=true; shortcut.isEnabled=true; edit.isEnabled=true
-            favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ В виджете" else "☆ В виджет"
+            favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ Избранное" else "☆ В избранное"
             codeBox.post {
                 if(generation!=token) return@post
                 val side=minOf(codeBox.width-codeBox.paddingLeft-codeBox.paddingRight,codeBox.height-codeBox.paddingTop-codeBox.paddingBottom)
@@ -129,8 +132,9 @@ class QuickCardActivity : ComponentActivity() {
                             contentDescription="Код карты "+result.name; scaleType=ImageView.ScaleType.CENTER
                             bitmap.density=resources.displayMetrics.densityDpi
                             setImageDrawable(BitmapDrawable(resources,bitmap).apply { isFilterBitmap=false })
+                            setBackgroundColor(Color.WHITE)
                         }
-                        codeBox.addView(image,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
+                        codeBox.addView(image,FrameLayout.LayoutParams(bitmap.width,bitmap.height,Gravity.CENTER))
                     }
                 }
             }
@@ -138,11 +142,11 @@ class QuickCardActivity : ComponentActivity() {
     }
     private fun toggleFavorite(id: Long) {
         val enabled=QuickFavorites.toggle(this,id)
-        favorite.text=if(enabled) "★ В виджете" else "☆ В виджет"
+        favorite.text=if(enabled) "★ Избранное" else "☆ В избранное"
     }
     private fun showMessage(message: String) {
         codeBox.removeAllViews()
-        val text=label(message,18f,false).apply {setTextColor(Color.BLACK);gravity=Gravity.CENTER;setPadding(dp(18),0,dp(18),0)}
+        val text=label(message,18f,false).apply {setTextColor(WalletPalette.INK);gravity=Gravity.CENTER;setPadding(dp(18),0,dp(18),0)}
         codeBox.addView(text,FrameLayout.LayoutParams(-1,-1,Gravity.CENTER))
     }
     private fun pin(card: Card) {
@@ -158,6 +162,12 @@ class QuickCardActivity : ComponentActivity() {
     private fun label(text: String, size: Float, bold: Boolean)=TextView(this).apply {
         this.text=text; textSize=size; setTextColor(Color.WHITE); gravity=Gravity.CENTER
         if(bold) typeface=Typeface.DEFAULT_BOLD
+    }
+    private fun rounded(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
+    private fun action(caption:String)=Button(this).apply{
+        text=caption;isAllCaps=false;textSize=14f;minHeight=dp(48);minimumHeight=dp(48)
+        setPadding(dp(10),dp(10),dp(10),dp(10));setTextColor(WalletPalette.INK)
+        background=RippleDrawable(ColorStateList.valueOf(0x2291E0C8),rounded(WalletPalette.PANEL,12),rounded(Color.WHITE,12))
     }
     private fun dp(value:Int)=(value*resources.displayMetrics.density+0.5f).toInt()
     companion object {

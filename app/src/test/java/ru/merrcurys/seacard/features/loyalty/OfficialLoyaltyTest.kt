@@ -14,6 +14,6 @@ class OfficialLoyaltyTest {
 
     @Test fun linksAreOfficialHttps() {
         assertEquals("https://x5club.ru/lk/cards", OfficialLoyalty.X5.url)
-        assertEquals("https://my.magnit.ru/", OfficialLoyalty.MAGNIT.url)
+        assertEquals("https://my.magnit.ru/qr", OfficialLoyalty.MAGNIT.url)
     }
 }

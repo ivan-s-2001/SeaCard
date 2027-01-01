@@ -1,0 +1,49 @@
+package ru.merrcurys.seacard
+
+import android.graphics.Color
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.*
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import ru.merrcurys.seacard.core.db.CardEntity
+import ru.merrcurys.seacard.core.db.DatabaseProvider
+import ru.merrcurys.seacard.features.main.MainActivity
+
+@RunWith(AndroidJUnit4::class)
+class WalletFlowTest {
+    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+
+    @Test fun realWalletSearchAndCheckout() {
+        val c=ui.activity
+        val dao=DatabaseProvider.get(c).cardDao()
+        val name="Тестовая карта для кассы"
+        val id=runBlocking { dao.insert(CardEntity(name=name,code="1234567890128",type="ean13",addTime=System.currentTimeMillis(),usageCount=0,color=Color.BLUE,frontCoverPath=null,backCoverPath=null,note=null)) }
+        try {
+            ui.waitUntil(20_000){ ui.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Найти карту").assertIsDisplayed()
+            ui.onNodeWithText(name).performClick()
+            // Wait for the database and barcode background task, not only Activity visibility.
+            val end=System.currentTimeMillis()+15000
+            while(true) {
+                try { onView(withContentDescription("Код карты "+name)).check(matches(isDisplayed()));break }
+                catch(e:Throwable) { if(System.currentTimeMillis()>=end) throw e;Thread.sleep(250) }
+            }
+            onView(withText("1234567890128")).check(matches(isDisplayed()))
+            androidx.test.espresso.Espresso.pressBack()
+            ui.waitUntil(15_000){ui.onAllNodesWithText("Найти карту").fetchSemanticsNodes().isNotEmpty()}
+            ui.onNode(hasSetTextAction()).performTextInput("несуществующий магазин")
+            ui.onNodeWithText("По запросу ничего не найдено").assertIsDisplayed()
+            ui.onNodeWithContentDescription("Очистить поиск").performClick()
+            ui.onNodeWithText("Добавить карту").performClick()
+            ui.onNodeWithText("Сканировать карту").assertIsDisplayed()
+            ui.onNodeWithText("X5 ID").assertIsDisplayed()
+            ui.onNodeWithText("Магнит ID").assertIsDisplayed()
+        } finally { runBlocking { dao.deleteById(id) } }
+    }
+}

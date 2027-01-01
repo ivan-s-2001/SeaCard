@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.RemoteViews
+import android.view.View
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -47,8 +48,10 @@ class QuickWidgetProvider : AppWidgetProvider() {
                     slots.forEachIndexed { index, view ->
                         val card = favorites.getOrNull(index)
                         if (card != null) bind(view,card.name,"Открыть карту "+card.name,QuickCardActivity.intent(context,card.id),"card-"+card.id)
-                        else bind(view,"＋ Карта","Выбрать карту в кошельке",Intent(context, MainActivity::class.java),"empty-"+index)
+                        else if(index==favorites.size) bind(view,"Добавить","Выбрать карту в кошельке",Intent(context, MainActivity::class.java),"empty-"+index)
+                        views.setViewVisibility(view,if(card!=null||index==favorites.size)View.VISIBLE else View.GONE)
                     }
+                    views.setViewVisibility(R.id.quick_row2,if(favorites.size>=2)View.VISIBLE else View.GONE)
                     manager.updateAppWidget(widgetId,views)
                 }
             } finally { pending.finish() }

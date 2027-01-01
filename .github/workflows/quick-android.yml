@@ -43,6 +43,43 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:testMerrcurysDebugUnitTest :app:assembleMerrcurysDebug :wear:testDebugUnitTest :wear:assembleDebug
+      - name: Android UI checkout smoke test
+        timeout-minutes: 20
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          "$manager" --sdk_root="$sdk" "emulator" "system-images;android-35;google_apis;x86_64"
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force -n sea-ci -k "system-images;android-35;google_apis;x86_64"
+          "$sdk/emulator/emulator" -avd sea-ci -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -skin 720x1600 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap '"$sdk/platform-tools/adb" emu kill || true' EXIT
+          adb="$sdk/platform-tools/adb"
+          timeout 300 "$adb" wait-for-device
+          for i in $(seq 1 60); do
+            if [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 5
+          done
+          test "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1
+          "$adb" shell input keyevent 82
+          "$adb" shell wm size 720x1600
+          "$adb" shell wm density 320
+          ./gradlew --no-daemon :app:connectedMerrcurysDebugAndroidTest
+          mkdir -p ui-proof
+          "$adb" shell am start -n ru.merrcurys.seacard.quick/ru.merrcurys.seacard.features.main.MainActivity
+          sleep 3
+          "$adb" exec-out screencap -p > ui-proof/wallet.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-ui-proof
+          path: |
+            ui-proof/
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: ignore
       - name: Verify APK signature and metadata
         run: |
           apk=app/build/outputs/apk/merrcurys/debug/app-merrcurys-debug.apk
@@ -100,6 +137,6 @@ jobs:
           else
             gh release create "$tag" dist/* --target "$GITHUB_SHA" --prerelease \
               --title "SeaCard Quick — preview ${GITHUB_SHA:0:8}" \
-              --notes "Экспериментальная сборка: быстрый экран, виджеты, ярлыки, отдельный Wear OS APK и экспорт постоянных карт в Catima. Официальные кабинеты X5 и Магнит. Прямой REST-доступ пока не реализован. Отладочная подпись; обновление поверх старого preview может потребовать переустановки. Кассой не проверено." \
+              --notes "Экспериментальная сборка: быстрый экран, виджеты, ярлыки, отдельный Wear OS APK и экспорт постоянных карт в Catima. Официальные кабинеты X5 и Магнит. Новый нативный кошелёк и дизайн-система; API лояльности не подключён. Отладочная подпись; обновление поверх старого preview может потребовать переустановки. Кассой не проверено." \
               --repo "$GITHUB_REPOSITORY"
           fi

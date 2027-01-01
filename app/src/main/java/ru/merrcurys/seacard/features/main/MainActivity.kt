@@ -147,6 +147,8 @@ import ru.merrcurys.seacard.domain.entity.Folder
 import ru.merrcurys.seacard.features.detail.CardDetailActivity
 import ru.merrcurys.seacard.features.loyalty.OfficialLoyaltyRow
 import ru.merrcurys.seacard.features.quick.QuickCardActivity
+import ru.merrcurys.seacard.features.quick.QuickFavorites
+import ru.merrcurys.seacard.features.wallet.WalletHome
 import ru.merrcurys.seacard.features.folders.FolderActionsSheet
 import ru.merrcurys.seacard.features.folders.FolderDeleteConfirmDialog
 import ru.merrcurys.seacard.features.folders.FolderNameDialog
@@ -321,6 +323,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: MainViewModel = viewModel()
             val cards by viewModel.cards.collectAsStateWithLifecycle(initialValue = emptyList())
+            val walletCards by viewModel.walletCards.collectAsStateWithLifecycle()
+            var showManager by rememberSaveable { mutableStateOf(false) }
+            var walletFavorites by remember { mutableStateOf(QuickFavorites.ids(this@MainActivity)) }
             val cardsFromDbReady by viewModel.cardsFromDbReady.collectAsStateWithLifecycle(initialValue = false)
             val currentSortType by viewModel.sortType.collectAsStateWithLifecycle()
             val showCoverPicker by viewModel.showCoverPicker.collectAsStateWithLifecycle()
@@ -333,9 +338,10 @@ class MainActivity : ComponentActivity() {
             val foldersEnabled by viewModel.foldersEnabled.collectAsStateWithLifecycle()
 
             val scanCardLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
-            val cardDetailLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+            val cardDetailLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { walletFavorites=QuickFavorites.ids(this@MainActivity) }
             val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
             val context = this@MainActivity
+            BackHandler(enabled=showManager && !showCoverPicker) { showManager=false }
 
             LaunchedEffect(installSource) {
                 if (installSource == AppInstallSource.UNKNOWN) return@LaunchedEffect
@@ -371,9 +377,17 @@ class MainActivity : ComponentActivity() {
                             },
                             onBack = { viewModel.setShowCoverPicker(false) }
                         )
+                    } else if (!showManager) {
+                        WalletHome(walletCards,cardsFromDbReady,walletFavorites,
+                            onCard={card -> cardDetailLauncher.launch(Intent(context,QuickCardActivity::class.java).putExtra("card_id",card.id))},
+                            onAdd={viewModel.selectTab(TabSelection.All);viewModel.setShowCoverPicker(true)},
+                            onManage={showManager=true},
+                            onSettings={settingsLauncher.launch(Intent(context,SettingsActivity::class.java))}
+                        )
                     } else {
                         MainScreen(
                             cards = cards,
+                            onExitManager={showManager=false},
                             cardsFromDbReady = cardsFromDbReady,
                             currentSortType = currentSortType,
                             gridColumns = gridColumns,
@@ -419,6 +433,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainScreen(
     cards: List<CardModel>,
+    onExitManager: (() -> Unit)? = null,
     cardsFromDbReady: Boolean = true,
     currentSortType: SortType,
     gridColumns: Int,
@@ -657,7 +672,11 @@ fun MainScreen(
                             Text("Карты", color = colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 24.sp)
                         }
                     },
-                    navigationIcon = {},
+                    navigationIcon = {
+                        if(onExitManager!=null && !showSearch && !selectionMode) IconButton(onClick=onExitManager) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack,"Кошелёк")
+                        }
+                    },
                     actions = {
                         if (selectionMode) {
                             if (foldersEnabled) {
@@ -786,9 +805,6 @@ fun MainScreen(
                             onOrderClick = { showFolderOrderSheet = true },
                             onFolderLongPress = { folderActionTarget = it }
                         )
-                    }
-                    if (!selectionMode && !showSearch && selectedTab == TabSelection.All) {
-                        OfficialLoyaltyRow()
                     }
                     val swipeTabs = remember(folders) {
                         buildList<TabSelection> {

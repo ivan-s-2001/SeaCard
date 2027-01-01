@@ -119,6 +119,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = emptyList()
         )
 
+    val walletCards: StateFlow<List<CardModel>> =
+        combine(cardsFromDb, sortType) { list, sort -> CardSortUtil.sorted(list, sort.name) }
+            .stateIn(scope=viewModelScope, started=SharingStarted.WhileSubscribed(5000), initialValue=emptyList())
+
     private fun loadSortTypePref(): SortType =
         CardSortUtil.parseSortType(prefs.getString("sort_type", null))
 
