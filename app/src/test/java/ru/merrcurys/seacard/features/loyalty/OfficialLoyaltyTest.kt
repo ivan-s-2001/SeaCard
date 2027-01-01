@@ -16,4 +16,27 @@ class OfficialLoyaltyTest {
         assertEquals("https://x5club.ru/lk/cards", OfficialLoyalty.X5.url)
         assertEquals("https://my.magnit.ru/qr", OfficialLoyalty.MAGNIT.url)
     }
+    @Test fun exactProviderNavigationOnly() {
+        assertTrue(OfficialPortal.allows(OfficialLoyalty.X5,"https://id.x5.ru/auth/callback?state=test"))
+        assertTrue(OfficialPortal.allows(OfficialLoyalty.X5,"https://x5club.ru/lk/cards"))
+        assertTrue(OfficialPortal.allows(OfficialLoyalty.MAGNIT,"https://my.magnit.ru/qr"))
+        assertTrue(OfficialPortal.allows(OfficialLoyalty.MAGNIT,"https://id.magnit.ru/login"))
+        listOf("http://x5club.ru","https://x5club.ru.evil.invalid","https://x5club.ru@evil.invalid",
+            "https://evil.invalid@x5club.ru","https://x5club.ru:8443","file:///data/local/tmp/x",
+            "intent://x5club.ru","javascript:alert(1)","https://my.magnit.ru/qr").forEach {
+            assertFalse(OfficialPortal.allows(OfficialLoyalty.X5,it))
+        }
+        assertFalse(OfficialPortal.allows(OfficialLoyalty.MAGNIT,"https://id.x5.ru/"))
+    }
+
+    @Test fun sectionsUseFixedVerifiedOfficialRoutes() {
+        OfficialLoyalty.entries.forEach { p->
+            assertEquals(p.url,OfficialPortal.entry(p,PortalSection.CARD))
+            OfficialPortal.sections(p).forEach { section ->
+                assertTrue(OfficialPortal.allows(p,OfficialPortal.entry(p,section)))
+            }
+        }
+        assertEquals("https://x5club.ru/lk/loyalty",OfficialPortal.entry(OfficialLoyalty.X5,PortalSection.CATEGORIES))
+        assertEquals("https://my.magnit.ru/",OfficialPortal.entry(OfficialLoyalty.MAGNIT,PortalSection.ACCOUNT))
+    }
 }

@@ -61,6 +61,7 @@
             android:name=".features.loyalty.OfficialLoyaltyActivity"
             android:exported="true"
             android:noHistory="true" />
+        <activity android:name=".features.loyalty.OfficialPortalActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.Material.NoActionBar"/>
         <activity android:name=".features.loyalty.nativeui.NativeLoyaltyActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.Material.NoActionBar"/>
         <activity android:name=".features.watch.WatchSyncActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"/>
         <activity android:name=".features.quick.QuickCardActivity"

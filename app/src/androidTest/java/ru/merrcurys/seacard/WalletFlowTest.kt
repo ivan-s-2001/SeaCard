@@ -116,4 +116,26 @@ class WalletFlowTest {
         }finally{runBlocking{ids.forEach{dao.deleteById(it)}}}
     }
 
+    @Test fun onlineProviderOpensFromWalletAndRemainsReachable(){
+        val prefs=ui.activity.getSharedPreferences("online-wallet-shortcuts",android.content.Context.MODE_PRIVATE)
+        val old=prefs.getStringSet("providers",emptySet()).orEmpty().toSet()
+        try {
+            ui.waitUntil(20_000){ui.onAllNodesWithText("Добавить карту").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithText("Добавить карту").performClick()
+            ui.onNodeWithText("Аккаунт магазина").performScrollTo().performClick()
+            ui.onNodeWithText("X5 ID").performClick()
+            ui.waitUntil(20_000){ui.onAllNodesWithTag("portal-section-CARD").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithTag("portal-section-CARD").assertIsSelected()
+            ui.onNodeWithTag("official-web").assertExists()
+            ui.onNodeWithContentDescription("К кошельку").performClick()
+            ui.waitUntil(20_000){ui.onAllNodesWithText("Пятёрочка / Перекрёсток").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithText("Пятёрочка / Перекрёсток").performClick()
+            ui.waitUntil(20_000){ui.onAllNodesWithTag("portal-section-CARD").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithContentDescription("К кошельку").performClick()
+            ui.waitUntil(20_000){ui.onAllNodesWithContentDescription("Убрать онлайн-карту: Пятёрочка / Перекрёсток").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithContentDescription("Убрать онлайн-карту: Пятёрочка / Перекрёсток").performClick()
+            ui.onNodeWithText("Убрать").performClick()
+            ui.onNodeWithText("Пятёрочка / Перекрёсток").assertDoesNotExist()
+        } finally {prefs.edit().putStringSet("providers",old).commit()}
+    }
 }

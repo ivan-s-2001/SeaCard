@@ -80,6 +80,8 @@ class NativeLoyaltyActivity:ComponentActivity(){
 @Composable
 fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGateway:NativeAuthGateway?,onConnected:(LoyaltyAdapter)->Unit,onBack:()->Unit){
     val title=if(provider==LoyaltyProvider.X5)"X5 Клуб" else "Магнит"
+    val context=LocalContext.current
+    val official=ru.merrcurys.seacard.features.loyalty.OfficialLoyalty.valueOf(provider.name)
     var reload by remember{mutableIntStateOf(0)}
     val categoryActions=adapter as? LoyaltyCategoryActions
     var picked by remember(adapter){mutableStateOf(emptySet<String>())}
@@ -123,7 +125,7 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
                         Text("Аккаунт не подключён",fontSize=26.sp,fontWeight=FontWeight.SemiBold)
                         Spacer(Modifier.height(WalletGrid.S))
                         Text(when(current.state){
-                            LoyaltyConnection.NOT_CONFIGURED->"Подключение пока недоступно. Обычную карту магазина можно сохранить в кошельке без входа."
+                            LoyaltyConnection.NOT_CONFIGURED->"Войдите на официальной странице. Карта, баллы и остальные функции доступны в кабинете магазина."
                             LoyaltyConnection.SIGNED_OUT->"Вход в аккаунт пока недоступен."
                             LoyaltyConnection.EXPIRED->"Срок сеанса истёк. Выполните вход повторно."
                             else->"Сервис временно недоступен."
@@ -131,7 +133,8 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
                         Spacer(Modifier.height(WalletGrid.L))
                         if(current.state!=LoyaltyConnection.NOT_CONFIGURED)
                             Button(onClick={reload++}){Text("Повторить")}
-                        else Button(onClick=onBack,modifier=Modifier.fillMaxWidth().heightIn(min=WalletGrid.PrimaryAction)){Text("Вернуться к картам")}
+                        Button(onClick={context.startActivity(ru.merrcurys.seacard.features.loyalty.OfficialPortalActivity.intent(context,official))},modifier=Modifier.fillMaxWidth().heightIn(min=WalletGrid.PrimaryAction)){Text("Открыть официальный кабинет")}
+                        TextButton(onClick=onBack){Text("Вернуться к картам")}
                     }
                 }else{
                     item{

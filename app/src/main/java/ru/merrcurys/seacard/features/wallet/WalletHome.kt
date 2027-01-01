@@ -53,17 +53,15 @@ import ru.merrcurys.seacard.features.quick.QuickWidgetProvider
 import ru.merrcurys.seacard.features.watch.WatchSyncActivity
 import java.io.File
 import ru.merrcurys.seacard.core.design.wallet.*
-import ru.merrcurys.seacard.domain.loyalty.LoyaltyProvider
-import ru.merrcurys.seacard.features.loyalty.nativeui.NativeLoyaltyActivity
+import ru.merrcurys.seacard.features.loyalty.OfficialLoyalty
 
 private const val REORDER_MS = 220
 private const val APPEAR_MS = 140
 
 private fun LazyItemScope.walletMotion():Modifier = Modifier.animateItem(fadeInSpec=tween(APPEAR_MS),fadeOutSpec=null,placementSpec=tween(REORDER_MS,easing=FastOutSlowInEasing))
 
-private fun openNativeProvider(context:Context,p:PartnerProviders){
-    val provider=LoyaltyProvider.valueOf(p.name)
-    context.startActivity(NativeLoyaltyActivity.intent(context,provider))
+private fun openProvider(context:Context,p:PartnerProviders){
+    OfficialLoyalty.valueOf(p.name).open(context)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,6 +71,10 @@ fun WalletHome(
     onCard:(Card)->Unit, onAdd:()->Unit, onChooseCover:()->Unit, onManage:()->Unit, onSettings:()->Unit
 ) {
     val context=LocalContext.current
+    val prefs=remember(context){context.getSharedPreferences("online-wallet-shortcuts",Context.MODE_PRIVATE)}
+    var online by remember { mutableStateOf(prefs.getStringSet("providers",emptySet()).orEmpty().toSet()) }
+    fun saveOnline(next:Set<String>){online=next;prefs.edit().putStringSet("providers",next).apply()}
+    var removingOnline by remember { mutableStateOf<PartnerProviders?>(null) }
     val compactRows=LocalDensity.current.fontScale>1.15f
     var query by rememberSaveable { mutableStateOf("") }
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -81,6 +83,9 @@ fun WalletHome(
     val searched=remember(cards,query) {
         val q=query.trim().lowercase().replace('ё','е')
         cards.filter{it.name.lowercase().replace('ё','е').contains(q)}
+    }
+    val onlineVisible=PartnerProviders.entries.filter{p->
+        p.name in online && (query.isBlank()||listOf(p.title,p.signInLabel).any{it.lowercase().replace('ё','е').contains(query.trim().lowercase().replace('ё','е'))})
     }
     val quick=remember(searched,favorites){ QuickFavorites.ordered(searched,favorites) }
     val others=remember(searched,quick){searched.filterNot { c->quick.any{it.id==c.id} }}
@@ -131,6 +136,20 @@ fun WalletHome(
                 item(key="search") {
                     WalletSearchField(query,{query=it},"Найти карту")
                 }
+                if(onlineVisible.isNotEmpty()){
+                    item(key="online-heading"){Section("Онлайн-карты",onlineVisible.size,walletMotion())}
+                    items(onlineVisible,key={"online-"+it.name}){p->
+                        Row(walletMotion().fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically){
+                            Row(Modifier.weight(1f).clickable(role=Role.Button,onClickLabel="Открыть онлайн-карту"){openProvider(context,p)},verticalAlignment=Alignment.CenterVertically){
+                                StoreLogo("file:///android_asset/cards/"+p.logo,p.title)
+                                Spacer(Modifier.width(WalletGrid.M))
+                                Column(Modifier.weight(1f)){Text(p.title,fontWeight=FontWeight.SemiBold,color=Ink);Text("Официальный кабинет · онлайн",fontSize=13.sp,color=Muted)}
+                            }
+                            IconButton(onClick={removingOnline=p}){Icon(Icons.Default.Close,"Убрать онлайн-карту: "+p.title,tint=Muted)}
+                        }
+                        HorizontalDivider(color=Border)
+                    }
+                }
                 if(quick.isNotEmpty()) {
                     item(key="favorite-heading"){Section("Избранное",quick.size,walletMotion())}
                     if(compactRows || query.isNotBlank()) {
@@ -156,7 +175,7 @@ fun WalletHome(
                         CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp)
                         Spacer(Modifier.width(WalletGrid.M));Text("Загружаем карты",color=Ink)
                     }
-                } else if(cards.isEmpty()&&query.isBlank()) item(key="empty-wallet") {
+                } else if(cards.isEmpty()&&online.isEmpty()&&query.isBlank()) item(key="empty-wallet") {
                     Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally) {
                         Icon(Icons.Default.CreditCard,null,Modifier.size(56.dp),tint=Muted)
                         Spacer(Modifier.height(WalletGrid.L))
@@ -164,7 +183,7 @@ fun WalletHome(
                         Spacer(Modifier.height(WalletGrid.S))
                         Text("Добавьте карту магазина. Код будет доступен даже без интернета.",color=Muted,style=MaterialTheme.typography.bodyLarge,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                     }
-                } else if(searched.isEmpty()) item(key="empty-search") {
+                } else if(searched.isEmpty()&&onlineVisible.isEmpty()&&query.isNotBlank()) item(key="empty-search") {
                     Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally) {
                         Icon(Icons.Default.SearchOff,null,Modifier.size(40.dp),tint=Muted)
                         Spacer(Modifier.height(WalletGrid.M))
@@ -175,6 +194,12 @@ fun WalletHome(
 
             }
         }
+        }
+        removingOnline?.let { provider ->
+            AlertDialog(onDismissRequest={removingOnline=null},title={Text("Убрать из кошелька?")},
+                text={Text("Ярлык «"+provider.title+"» будет удалён. В аккаунте магазина ничего не изменится.")},
+                dismissButton={TextButton(onClick={removingOnline=null}){Text("Отмена")}},
+                confirmButton={TextButton(onClick={saveOnline(online-provider.name);removingOnline=null}){Text("Убрать")}})
         }
         if(adding || choosingAccount) ModalBottomSheet(onDismissRequest={adding=false;choosingAccount=false},containerColor=Panel) {
             AnimatedContent(targetState=choosingAccount,transitionSpec={
@@ -214,7 +239,7 @@ fun WalletHome(
                 }
                 Text("Обычные карты можно сохранять и без аккаунта.",fontSize=14.sp,color=Muted)
                 PartnerProviders.entries.forEach { p->
-                    Surface(onClick={choosingAccount=false;adding=false;openNativeProvider(context,p)},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
+                    Surface(onClick={choosingAccount=false;adding=false;saveOnline(online+p.name);openProvider(context,p)},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
                         Row(Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically) {
                             StoreLogo("file:///android_asset/cards/"+p.logo,p.title)
                             Spacer(Modifier.width(WalletGrid.M));Text(p.signInLabel,Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
