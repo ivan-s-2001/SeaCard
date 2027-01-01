@@ -7,6 +7,8 @@ import java.io.File
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import ru.merrcurys.seacard.features.quick.QuickFavorites
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -51,8 +53,13 @@ class WalletFlowTest {
             }
             onView(withText("1234567890128")).check(matches(isDisplayed()))
             capture(c,"checkout")
+            onView(withText("☆ В избранное")).perform(click())
+            onView(withText("★ Избранное")).check(matches(isDisplayed()))
             androidx.test.espresso.Espresso.pressBack()
             ui.waitUntil(15_000){ui.onAllNodesWithText("Найти карту").fetchSemanticsNodes().isNotEmpty()}
+            ui.onNodeWithText("Избранное").assertIsDisplayed()
+            ui.onNodeWithText(name).assertIsDisplayed()
+            capture(c,"favorites")
             ui.onNode(hasSetTextAction()).performTextInput("несуществующий магазин")
             ui.onNodeWithText("По запросу ничего не найдено").assertIsDisplayed()
             capture(c,"search-empty")
@@ -68,6 +75,9 @@ class WalletFlowTest {
             ui.onNodeWithText("X5 ID").assertIsDisplayed()
             ui.onNodeWithText("Магнит ID").performScrollTo().assertIsDisplayed()
             capture(c,"accounts")
-        } finally { runBlocking { dao.deleteById(id) } }
+            ui.onNodeWithContentDescription("Назад к добавлению").performClick()
+            ui.onNodeWithText("Сканировать карту").assertIsDisplayed()
+            ui.onNodeWithText("X5 ID").assertDoesNotExist()
+        } finally { if(id in QuickFavorites.ids(c))QuickFavorites.toggle(c,id);runBlocking { dao.deleteById(id) } }
     }
 }

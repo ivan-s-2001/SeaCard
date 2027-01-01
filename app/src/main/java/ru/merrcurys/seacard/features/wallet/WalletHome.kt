@@ -4,10 +4,19 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,6 +52,11 @@ import java.io.File
 import ru.merrcurys.seacard.core.design.wallet.*
 import ru.merrcurys.seacard.domain.loyalty.LoyaltyProvider
 import ru.merrcurys.seacard.features.loyalty.nativeui.NativeLoyaltyActivity
+
+private const val REORDER_MS = 220
+private const val APPEAR_MS = 140
+
+private fun LazyItemScope.walletMotion():Modifier = Modifier.animateItem(fadeInSpec=tween(APPEAR_MS),fadeOutSpec=null,placementSpec=tween(REORDER_MS,easing=FastOutSlowInEasing))
 
 private fun openNativeProvider(context:Context,p:PartnerProviders){
     val provider=LoyaltyProvider.valueOf(p.name)
@@ -112,7 +126,7 @@ fun WalletHome(
                 contentPadding=PaddingValues(start=WalletGrid.Edge,end=WalletGrid.Edge,top=WalletGrid.S,bottom=WalletGrid.L),
                 verticalArrangement=Arrangement.spacedBy(WalletGrid.XS)
             ) {
-                item {
+                item(key="search") {
                     TextField(
                         value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),
                         singleLine=true,shape=RoundedCornerShape(WalletGrid.Radius),
@@ -127,12 +141,12 @@ fun WalletHome(
                     )
                 }
                 if(quick.isNotEmpty()) {
-                    item{Section("Избранное",quick.size)}
+                    item(key="favorite-heading"){Section("Избранное",quick.size,walletMotion())}
                     if(compactRows || query.isNotBlank()) {
-                        items(quick,key={"fav-"+it.id}){card->WalletCardRow(card,true){onCard(card)}}
+                        items(quick,key={"fav-"+it.id}){card->WalletCardRow(card,true,walletMotion()){onCard(card)}}
                     } else {
                         items(quick.chunked(2),key={row->"fav-row-"+row.first().id}){row->
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(WalletGrid.M)) {
+                            Row(walletMotion().fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(WalletGrid.M)) {
                                 row.forEach { card->FavoriteTile(card,Modifier.weight(1f)){onCard(card)} }
                                 if(row.size==1)Spacer(Modifier.weight(1f))
                             }
@@ -140,15 +154,15 @@ fun WalletHome(
                     }
                 }
                 if(others.isNotEmpty()) {
-                    item{Section(if(quick.isEmpty())"Все карты" else "Остальные карты",others.size)}
-                    items(others,key={"card-"+it.id}){card->WalletCardRow(card,false){onCard(card)}}
+                    item(key="all-heading"){Section(if(quick.isEmpty())"Все карты" else "Остальные карты",others.size,walletMotion())}
+                    items(others,key={"card-"+it.id}){card->WalletCardRow(card,false,walletMotion()){onCard(card)}}
                 }
-                if(!ready) item {
+                if(!ready) item(key="loading") {
                     Row(Modifier.fillMaxWidth().padding(vertical=WalletGrid.L),verticalAlignment=Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp)
                         Spacer(Modifier.width(WalletGrid.M));Text("Загружаем карты",color=Ink)
                     }
-                } else if(cards.isEmpty()&&query.isBlank()) item {
+                } else if(cards.isEmpty()&&query.isBlank()) item(key="empty-wallet") {
                     Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally) {
                         Icon(Icons.Default.CreditCard,null,Modifier.size(56.dp),tint=Muted)
                         Spacer(Modifier.height(WalletGrid.L))
@@ -156,7 +170,7 @@ fun WalletHome(
                         Spacer(Modifier.height(WalletGrid.S))
                         Text("Добавьте карту магазина. Код будет доступен даже без интернета.",color=Muted,style=MaterialTheme.typography.bodyLarge,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                     }
-                } else if(searched.isEmpty()) item {
+                } else if(searched.isEmpty()) item(key="empty-search") {
                     Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally) {
                         Icon(Icons.Default.SearchOff,null,Modifier.size(40.dp),tint=Muted)
                         Spacer(Modifier.height(WalletGrid.M))
@@ -168,8 +182,13 @@ fun WalletHome(
             }
         }
         }
-        if(adding) ModalBottomSheet(onDismissRequest={adding=false},containerColor=Panel) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=WalletGrid.Edge).padding(bottom=WalletGrid.L),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)) {
+        if(adding || choosingAccount) ModalBottomSheet(onDismissRequest={adding=false;choosingAccount=false},containerColor=Panel) {
+            AnimatedContent(targetState=choosingAccount,transitionSpec={
+                val direction=if(targetState)1 else -1
+                (fadeIn(tween(APPEAR_MS)) + slideInHorizontally(tween(REORDER_MS,easing=FastOutSlowInEasing)){ it/7*direction }) togetherWith
+                (fadeOut(tween(100)) + slideOutHorizontally(tween(REORDER_MS,easing=FastOutSlowInEasing)){ -it/7*direction })
+            },label="add-card-page"){accounts->
+            if(!accounts) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=WalletGrid.Edge).padding(bottom=WalletGrid.L),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)) {
                 Text("Добавить карту",color=Ink,fontSize=24.sp,fontWeight=FontWeight.Bold)
                 Surface(onClick={adding=false;onAdd()},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
                     Row(Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically) {
@@ -191,17 +210,17 @@ fun WalletHome(
                     }
                 }
                 HorizontalDivider(color=Border)
-                TextButton(onClick={adding=false;choosingAccount=true},modifier=Modifier.fillMaxWidth()){
+                TextButton(onClick={choosingAccount=true},modifier=Modifier.fillMaxWidth()){
                     Text("Аккаунт магазина",color=Muted);Spacer(Modifier.weight(1f));Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
                 }
-            }
-        }
-        if(choosingAccount) ModalBottomSheet(onDismissRequest={choosingAccount=false},containerColor=Panel) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=WalletGrid.Edge).padding(bottom=WalletGrid.L),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)){
-                Text("Аккаунт магазина",fontSize=24.sp,fontWeight=FontWeight.SemiBold)
+            } else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=WalletGrid.Edge).padding(bottom=WalletGrid.L),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    IconButton(onClick={choosingAccount=false}){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Назад к добавлению")}
+                    Text("Аккаунт магазина",fontSize=24.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
+                }
                 Text("Обычные карты можно сохранять и без аккаунта.",fontSize=14.sp,color=Muted)
                 PartnerProviders.entries.forEach { p->
-                    Surface(onClick={choosingAccount=false;openNativeProvider(context,p)},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
+                    Surface(onClick={choosingAccount=false;adding=false;openNativeProvider(context,p)},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
                         Row(Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically) {
                             StoreLogo("file:///android_asset/cards/"+p.logo,p.title)
                             Spacer(Modifier.width(WalletGrid.M));Text(p.signInLabel,Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
@@ -210,12 +229,13 @@ fun WalletHome(
                     }
                 }
             }
+            }
         }
 
     }
 }
-@Composable private fun Section(label:String,count:Int?) {
-    Row(Modifier.fillMaxWidth().padding(top=WalletGrid.L,bottom=WalletGrid.XS),verticalAlignment=Alignment.CenterVertically) {
+@Composable private fun Section(label:String,count:Int?,modifier:Modifier=Modifier) {
+    Row(modifier.fillMaxWidth().padding(top=WalletGrid.L,bottom=WalletGrid.XS),verticalAlignment=Alignment.CenterVertically) {
         Text(label,Modifier.weight(1f),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=Muted)
         if(count!=null)Text(count.toString(),fontSize=14.sp,color=Muted)
     }
@@ -227,7 +247,8 @@ fun WalletHome(
         Text(name.take(1).ifBlank{"К"},fontSize=20.sp,fontWeight=FontWeight.Bold,color=Ink)
     }
 }
-@Composable private fun WalletCardRow(card:Card,star:Boolean,onClick:()->Unit) {
+@Composable private fun WalletCardRow(card:Card,star:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {
+    Column(modifier.fillMaxWidth()) {
     Row(
         Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row)
             .clickable(role=Role.Button,onClickLabel="Открыть код",onClick=onClick).padding(vertical=WalletGrid.S),
@@ -245,6 +266,7 @@ fun WalletHome(
         Icon(if(card.type=="none") Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner, null,tint=Muted,modifier=Modifier.size(24.dp))
     }
     HorizontalDivider(Modifier.padding(start=WalletGrid.RowTextInset),color=Border)
+    }
 }
 
 /** Saved card is the only promoted object; the brand comes from its original cover. */
