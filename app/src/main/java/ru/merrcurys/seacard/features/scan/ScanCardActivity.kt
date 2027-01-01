@@ -78,6 +78,7 @@ class ScanCardActivity : ComponentActivity() {
         val coverAsset = intent.getStringExtra("cover_asset")
         val initialFolderId = intent.getLongExtra(EXTRA_FOLDER_ID, -1L).takeIf { it >= 0L }
         val barcodePickOnly = intent.getBooleanExtra(EXTRA_BARCODE_PICK_ONLY, false)
+        val receiptScan=intent.getBooleanExtra("receipt_scan",false)
 
         fun deliverBarcodeResult(code: String, type: String) {
             setResult(
@@ -157,6 +158,7 @@ class ScanCardActivity : ComponentActivity() {
                                 for (barcode in barcodes) {
                                     val codeType = barcodeFormatToCodeType(barcode.format)
                                     val code = barcode.rawValue ?: continue
+                                    if(receiptScan && (codeType!="qr" || ru.merrcurys.seacard.features.purchases.FiscalReceipt.parse(code)==null))continue
                                     if (barcodePickOnly) {
                                         vibrateOnScan()
                                         deliverBarcodeResult(code, codeType)
@@ -172,7 +174,7 @@ class ScanCardActivity : ComponentActivity() {
                                         return@addOnSuccessListener
                                     }
                                 }
-                                android.widget.Toast.makeText(context, "Код не был найден", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(context, if(receiptScan)"QR кассового чека не найден" else "Код не был найден", android.widget.Toast.LENGTH_SHORT).show()
                             }
                             .addOnFailureListener { e ->
                                 android.widget.Toast.makeText(
@@ -265,6 +267,7 @@ class ScanCardActivity : ComponentActivity() {
                             onBack={finish()},
                             onRequestPermission={permissionLauncher.launch(Manifest.permission.CAMERA)},
                             alternativeOptionsLabel = if (barcodePickOnly) "Галерея" else "Варианты",
+                            receiptScan=receiptScan,
                             alternativeOptionsIcon = if (barcodePickOnly) Icons.Filled.Photo else Icons.Filled.Tune,
                             onOptionsClick = {
                                 if (barcodePickOnly) {
@@ -509,6 +512,7 @@ fun ScanCardScreen(
     onScanResult:(String,String)->Unit,onBack:()->Unit,onRequestPermission:()->Unit,
     alternativeOptionsLabel:String="Варианты",
     alternativeOptionsIcon:androidx.compose.ui.graphics.vector.ImageVector=Icons.Filled.Tune,
+    receiptScan:Boolean=false,
     onOptionsClick:()->Unit
 ){
     val context=LocalContext.current
@@ -520,7 +524,7 @@ fun ScanCardScreen(
         }
         onDispose{activity?.applySeaCardSystemBarColors()}
     }
-    CameraSection(hasCameraPermission,scanSuccess,scanned,onScanResult,onBack,onRequestPermission,alternativeOptionsLabel,alternativeOptionsIcon,onOptionsClick)
+    CameraSection(hasCameraPermission,scanSuccess,scanned,onScanResult,onBack,onRequestPermission,alternativeOptionsLabel,alternativeOptionsIcon,receiptScan,onOptionsClick)
 }
 
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
@@ -530,6 +534,7 @@ fun CameraSection(
     onScanResult:(String,String)->Unit,onBack:()->Unit,onRequestPermission:()->Unit,
     alternativeOptionsLabel:String="Варианты",
     alternativeOptionsIcon:androidx.compose.ui.graphics.vector.ImageVector=Icons.Filled.Tune,
+    receiptScan:Boolean=false,
     onOptionsClick:()->Unit
 ){
     val context=LocalContext.current
@@ -542,7 +547,7 @@ fun CameraSection(
         if(hasCameraPermission){
             val cameraView=remember(context){PreviewView(context).apply{implementationMode=PreviewView.ImplementationMode.COMPATIBLE}}
             AndroidView(factory={cameraView},modifier=Modifier.fillMaxSize())
-            DisposableEffect(lifecycleOwner,cameraView,retry){
+            DisposableEffect(lifecycleOwner,cameraView,retry,receiptScan){
                 cameraError=false
                 val active=AtomicBoolean(true)
                 val delivered=AtomicBoolean(false)
@@ -568,7 +573,7 @@ fun CameraSection(
                                     scanner.process(InputImage.fromMediaImage(media,proxy.imageInfo.rotationDegrees))
                                         .addOnSuccessListener{codes->
                                             if(active.get()&&!latestScanned){
-                                                val first=codes.firstOrNull{!it.rawValue.isNullOrBlank()&&it.format!=Barcode.FORMAT_UNKNOWN}
+                                                val first=codes.firstOrNull{!it.rawValue.isNullOrBlank()&&it.format!=Barcode.FORMAT_UNKNOWN&&(!receiptScan||(it.format==Barcode.FORMAT_QR_CODE&&ru.merrcurys.seacard.features.purchases.FiscalReceipt.parse(it.rawValue!!)!=null))}
                                                 if(first!=null&&delivered.compareAndSet(false,true))latestScan(first.rawValue!!,barcodeFormatToCodeType(first.format))
                                             }
                                         }
@@ -596,7 +601,7 @@ fun CameraSection(
             }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.M),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(WalletGrid.S)){
-                Text(if(cameraError)"Камера не запустилась" else "Наведите камеру на код карты",color=Color.White,style=MaterialTheme.typography.bodyLarge,textAlign=TextAlign.Center)
+                Text(if(cameraError)"Камера не запустилась" else if(receiptScan)"Наведите камеру на QR кассового чека" else "Наведите камеру на код карты",color=Color.White,style=MaterialTheme.typography.bodyLarge,textAlign=TextAlign.Center)
                 if(cameraError)TextButton(onClick={retry++}){Text("Повторить",color=Color.White)}
                 Button(onClick=onOptionsClick,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=WalletShapes.large,
                     colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Color(0xFF17171B))){
@@ -606,7 +611,7 @@ fun CameraSection(
         }else{
             Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(WalletGrid.L),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(WalletGrid.M)){
                 WalletTitle("Камера недоступна")
-                Text("Можно добавить карту из изображения или вручную.",color=Muted,textAlign=TextAlign.Center)
+                Text(if(receiptScan)"Можно выбрать изображение чека из галереи." else "Можно добавить карту из изображения или вручную.",color=Muted,textAlign=TextAlign.Center)
                 WalletPrimaryButton(onClick=onOptionsClick,modifier=Modifier.fillMaxWidth()){Text(alternativeOptionsLabel)}
                 TextButton(onClick=onRequestPermission){Text("Разрешить камеру")}
             }

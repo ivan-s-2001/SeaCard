@@ -328,6 +328,8 @@ class MainActivity : ComponentActivity() {
             val cards by viewModel.cards.collectAsStateWithLifecycle(initialValue = emptyList())
             val walletCards by viewModel.walletCards.collectAsStateWithLifecycle()
             var showManager by rememberSaveable { mutableStateOf(false) }
+            var showPurchases by rememberSaveable { mutableStateOf(false) }
+            val homeState=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
             var walletFavorites by remember { mutableStateOf(QuickFavorites.ids(this@MainActivity)) }
             val cardsFromDbReady by viewModel.cardsFromDbReady.collectAsStateWithLifecycle(initialValue = false)
             val currentSortType by viewModel.sortType.collectAsStateWithLifecycle()
@@ -345,6 +347,7 @@ class MainActivity : ComponentActivity() {
             val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
             val context = this@MainActivity
             BackHandler(enabled=showManager && !showCoverPicker) { showManager=false }
+            BackHandler(enabled=showPurchases && !showManager && !showCoverPicker){showPurchases=false}
 
             LaunchedEffect(installSource) {
                 if (installSource == AppInstallSource.UNKNOWN) return@LaunchedEffect
@@ -380,8 +383,10 @@ class MainActivity : ComponentActivity() {
                             },
                             onBack = { viewModel.setShowCoverPicker(false) }
                         )
+                    } else if (!showManager && showPurchases) {
+                        ru.merrcurys.seacard.features.purchases.PurchasesScreen(onCards={showPurchases=false})
                     } else if (!showManager) {
-                        WalletHome(walletCards,cardsFromDbReady,walletFavorites,
+                        homeState.SaveableStateProvider("wallet"){ WalletHome(walletCards,cardsFromDbReady,walletFavorites,
                             onCard={card,origin ->
                                 val launch=Intent(context,QuickCardActivity::class.java).putExtra("card_id",card.id)
                                 origin?.writeTo(launch)
@@ -391,8 +396,9 @@ class MainActivity : ComponentActivity() {
                             onAdd={viewModel.selectTab(TabSelection.All);scanCardLauncher.launch(Intent(context,ScanCardActivity::class.java))},
                             onChooseCover={viewModel.selectTab(TabSelection.All);viewModel.setShowCoverPicker(true)},
                             onManage={showManager=true},
-                            onSettings={settingsLauncher.launch(Intent(context,SettingsActivity::class.java))}
-                        )
+                            onSettings={settingsLauncher.launch(Intent(context,SettingsActivity::class.java))},
+                            onPurchases={showPurchases=true}
+                        ) }
                     } else {
                         MainScreen(
                             cards = cards,

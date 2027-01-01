@@ -35,6 +35,37 @@ class DesignNavigationTest {
         ui.onNodeWithContentDescription("Инструменты").performClick()
         ui.onNodeWithText(item).performClick()
     }
+    @Test fun purchasesTabManualReceiptDeduplicatesAndDeletes(){
+        waitText("Мои карты")
+        ui.onNodeWithTag("tab-purchases").performClick()
+        waitText("Мои покупки")
+        capture("purchases-empty")
+        ui.onNodeWithText("Ввести QR вручную").performClick()
+        waitText("QR чека")
+        ui.onNode(hasSetTextAction()).performTextInput("t=20270101T2045&s=125.50&fn=1234567890123456&i=12&fp=1234567890&n=1")
+        Espresso.closeSoftKeyboard()
+        ui.onNodeWithText("Продолжить").performClick()
+        waitText("Добавить чек")
+        ui.onNode(hasSetTextAction()).performTextInput("Тестовый магазин")
+        Espresso.closeSoftKeyboard()
+        ui.onNodeWithText("Сохранить").performClick()
+        waitText("Тестовый магазин")
+        capture("purchases-list")
+        // A second insert with identical fiscal identifiers must not change the stored check.
+        val synthetic=ru.merrcurys.seacard.features.purchases.FiscalReceipt.parse("t=20270101T2045&s=125.50&fn=1234567890123456&i=12&fp=1234567890&n=1")!!
+        ru.merrcurys.seacard.features.purchases.ReceiptStore(ui.activity).use{store->
+            check(!store.insert(synthetic,"Дубликат"))
+            check(store.all().count{it.fiscal.key==synthetic.key}==1)
+        }
+        ui.onNodeWithText("Тестовый магазин").performClick()
+        waitText("Список товаров не получен. Чек не проверен ФНС.")
+        capture("purchase-detail")
+        ui.onNodeWithText("Удалить").performClick()
+        ui.onNodeWithText("Удалить чек",substring=false).performClick()
+        waitText("Пока нет чеков")
+        ui.onNodeWithTag("tab-cards").performClick()
+        waitText("Мои карты")
+    }
     @Test fun settingsCatalogueManagementAndScanner() {
         val runtime=InstrumentationRegistry.getInstrumentation()
         android.os.ParcelFileDescriptor.AutoCloseInputStream(runtime.uiAutomation.executeShellCommand("pm grant "+runtime.targetContext.packageName+" android.permission.CAMERA")).use{it.readBytes()}

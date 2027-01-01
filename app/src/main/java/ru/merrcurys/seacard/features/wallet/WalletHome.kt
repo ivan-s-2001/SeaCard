@@ -78,7 +78,7 @@ private fun openProvider(context:Context,p:PartnerProviders){
 @Composable
 fun WalletHome(
     cards:List<Card>, ready:Boolean, favorites:List<Long>,
-    onCard:(Card,CardMotionOrigin?)->Unit, onAdd:()->Unit, onChooseCover:()->Unit, onManage:()->Unit, onSettings:()->Unit
+    onCard:(Card,CardMotionOrigin?)->Unit, onAdd:()->Unit, onChooseCover:()->Unit, onManage:()->Unit, onSettings:()->Unit, onPurchases:()->Unit={}
 ) {
     val context=LocalContext.current
     val prefs=remember(context){context.getSharedPreferences("online-wallet-shortcuts",Context.MODE_PRIVATE)}
@@ -139,11 +139,12 @@ fun WalletHome(
                 )
             },
             bottomBar={
-                Surface(color=Bg,modifier=Modifier.navigationBarsPadding()) {
+                Surface(color=Bg,modifier=Modifier.navigationBarsPadding()) { Column {
                     WalletPrimaryButton(onClick={adding=true},modifier=Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S)) {
                         Icon(Icons.Default.Add,null,Modifier.size(24.dp));Spacer(Modifier.width(10.dp));Text("Добавить карту",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
                     }
-                }
+                    ru.merrcurys.seacard.features.purchases.WalletMainTabs(false,{},onPurchases)
+                } }
             }
         ){insets->
             LazyColumn(
