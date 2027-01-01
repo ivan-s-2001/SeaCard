@@ -11,13 +11,17 @@ class MagnitNativeAdapter(
     private val granted:Set<LoyaltyCapability>,
     private val grantedCategoryWrite:Boolean=false,
     private val clock:()->Long=System::currentTimeMillis
-):LoyaltyAdapter,LoyaltyCategoryActions {
+):LoyaltyAdapter,LoyaltyCategoryActions,LoyaltyHistoryActions {
     override val provider=LoyaltyProvider.MAGNIT
     override val supportsCategorySelection get()=grantedCategoryWrite&&LoyaltyCapability.CATEGORIES in granted
     private var categorySnapshot:MagnitCategorySnapshot?=null
     private val mutationLock=Mutex()
+    private var active=false
+    private var nextPage:Int?=null
+    private var activeCode:CheckoutCode?=null
+    private fun deviceDate()=java.time.OffsetDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX"))
     override suspend fun account():LoyaltyAccount=mutationLock.withLock {
-        categorySnapshot=null
+        categorySnapshot=null;active=false;activeCode=null;nextPage=null
         val capabilities=linkedSetOf<LoyaltyCapability>()
         val errors=mutableListOf<ApiResult.Failure>()
         var balance:String?=null
@@ -25,6 +29,8 @@ class MagnitNativeAdapter(
         var categoryLimit:Int?=null
         var coupons=emptyList<LoyaltyCoupon>()
         var offers=emptyList<LoyaltyOffer>()
+        var cards=emptyList<LoyaltyCardSummary>()
+        var operations=emptyList<LoyaltyOperation>()
         val now=clock()
         fun result(raw:ApiResult):String?=when(raw){
             is ApiResult.Success->raw.body
@@ -60,6 +66,18 @@ class MagnitNativeAdapter(
                 if(decoded!=null){offers=decoded;capabilities.add(LoyaltyCapability.OFFERS)}
                 else errors.add(ApiResult.Failure(ApiFailure.INVALID_RESPONSE))}
         }
+        if(errors.none{it.kind==ApiFailure.AUTH_REQUIRED||it.kind==ApiFailure.RATE_LIMITED}&&LoyaltyCapability.CARDS_LIST in granted){
+            val raw=result(api.cards())
+            if(raw!=null){val decoded=MagnitCardListCodec.decode(raw)
+                if(decoded!=null){cards=decoded;capabilities.add(LoyaltyCapability.CARDS_LIST)}
+                else errors.add(ApiResult.Failure(ApiFailure.INVALID_RESPONSE))}
+        }
+        if(errors.none{it.kind==ApiFailure.AUTH_REQUIRED||it.kind==ApiFailure.RATE_LIMITED}&&LoyaltyCapability.HISTORY in granted){
+            val raw=result(api.transactions(1,deviceDate()))
+            if(raw!=null){val decoded=MagnitOperationsCodec.decode(raw,1)
+                if(decoded!=null){operations=decoded.items;nextPage=decoded.nextPage;capabilities.add(LoyaltyCapability.HISTORY)}
+                else errors.add(ApiResult.Failure(ApiFailure.INVALID_RESPONSE))}
+        }
         val authError=errors.firstOrNull{it.kind==ApiFailure.AUTH_REQUIRED}
         if(authError!=null){
             categorySnapshot=null
@@ -67,12 +85,30 @@ class MagnitNativeAdapter(
         }
         if(capabilities.isEmpty())return@withLock LoyaltyAccount(provider,
             if(granted.isEmpty())LoyaltyConnection.NOT_CONFIGURED else LoyaltyConnection.UNAVAILABLE)
+        active=true
+        if(LoyaltyCapability.CARD in granted)capabilities.add(LoyaltyCapability.CARD)
         LoyaltyAccount(provider,LoyaltyConnection.CONNECTED,capabilities,balance,categories,offers,
-            fetchedAtMillis=now,coupons=coupons,categoryLimit=categoryLimit)
+            fetchedAtMillis=now,coupons=coupons,categoryLimit=categoryLimit,linkedCards=cards,operations=operations,historyHasMore=nextPage!=null)
     }
-    /** Static/rotating checkout code is deliberately disabled until provider supplies
-     * an approved read contract including expiration. Never generate from a secret seed. */
-    override suspend fun checkoutCode():CheckoutCode?=null
+    /** A server-issued OTP is never generated locally, persisted or exported. */
+    override suspend fun checkoutCode():CheckoutCode?=mutationLock.withLock{
+        if(!active||LoyaltyCapability.CARD !in granted)return@withLock null
+        val now=clock()
+        activeCode?.takeIf{it.usableAt(now)}?.let{return@withLock it}
+        activeCode=null
+        when(val result=api.checkout()){
+            is ApiResult.Success->MagnitCheckoutCodec.decode(result.body,now)?.also{activeCode=it}
+            is ApiResult.Failure->{if(result.kind==ApiFailure.AUTH_REQUIRED)active=false;null}
+        }
+    }
+    override suspend fun loadNextHistoryPage():LoyaltyHistoryPage?=mutationLock.withLock{
+        if(!active||LoyaltyCapability.HISTORY !in granted)return@withLock null
+        val page=nextPage?:return@withLock null
+        when(val response=api.transactions(page,deviceDate())){
+            is ApiResult.Success->MagnitOperationsCodec.decode(response.body,page)?.also{nextPage=it.nextPage}
+            is ApiResult.Failure->{if(response.kind==ApiFailure.AUTH_REQUIRED){active=false;nextPage=null};null}
+        }
+    }
     override suspend fun chooseConfirmedCategories(ids:List<String>):CategoryChange {
         if(!supportsCategorySelection)return CategoryChange.UNAVAILABLE
         if(!mutationLock.tryLock())return CategoryChange.UNAVAILABLE

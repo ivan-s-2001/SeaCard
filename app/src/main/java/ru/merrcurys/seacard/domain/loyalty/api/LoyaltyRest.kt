@@ -128,8 +128,16 @@ object MagnitApi {
     val balance=get("balance","/v3/user/balance")
     val benefits=get("benefits","/v2/user/benefits")
     val cards=get("cards","/v2/user/cards")
+    // Server-issued one-time value (not a local secret or seed); only CARD grant may use it.
+    val checkout=get("checkout","/v1/user/totp")
     val categories=get("categories","/v2/favorite-categories")
     val transactions=get("transactions","/v5/user/transactions")
+    fun transactionsPage(page:Int,deviceDate:String):ApiOperation {
+        require(page in 1..1000)
+        java.time.OffsetDateTime.parse(deviceDate)
+        val encoded=URLEncoder.encode(deviceDate,StandardCharsets.UTF_8.name())
+        return transactions.copy(url=URI(transactions.url.toString()+"?page="+page+"&deviceDate="+encoded))
+    }
     val coupons=get("coupons","/v3/user/coupons/list")
     val couponCategories=get("couponCategories","/v2/coupons/categories")
     val offers=get("offers","/promoter-v2/v1/offers")

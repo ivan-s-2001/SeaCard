@@ -37,7 +37,7 @@ class LoyaltyRestTest{
         var calls=0
         val e=LoyaltyRestEngine(Tokens()){calls++;response(200)}
         val body="{\"selection\":[\"fixture\"]}"
-        val op=MagnitApi.favoriteCoupon
+        val op=MagnitApi.redeemCoupon
         val result=e.execute(op,body,MutationConsent.fromExplicitConfirmation(op,body)) as ApiResult.Failure
         assertEquals(ApiFailure.NOT_CONFIGURED,result.kind);assertEquals(0,calls)
     }

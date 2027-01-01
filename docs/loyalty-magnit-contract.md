@@ -27,3 +27,11 @@ NativeLoyaltyRegistry.installApprovedGateway binds a registered provider gateway
 
 ## Required developer access request
 Open-source Android wallet "Море карт", repository https://github.com/ivan-s-2001/SeaCard. Request application client registration, approved native auth grant (or provider-operated authorization where required), redirect/refresh requirements, and explicit consumer read permissions for card code/expiry, balance, categories, offers/coupons and history. Separately request category selection/favorite coupons/offer activation scopes with user confirmation. Request sandbox and test accounts. No purchase/point-spending/payment scopes requested.
+
+
+## 3.7.3 — additional public payloads
+- Magnit card list: 1KjUyuMo4.js maps identifiers[], CJY7D2_h3.js reads identifierNo and id. Decode to masked cards only.
+- History: C5AlOIkq3.js confirms page and deviceDate (ISO offset seconds via ClimrAKB.js), monthlyTotals[].transactions[], nextPage; DowENuJF3.js displays header/date/money[].value/bonusChanges[].value. Preserve display values exactly, never guess ruble amounts. Paginate only by observed next page.
+- Server-issued checkout value: 1KjUyuMo4.js requests a fresh server OTP and builds the QR payload from identifier and issued OTP. No secret seed is generated, copied, stored or requested. Use only a separate granted CARD capability and explicit user tap. Client displays for at most 60s (official UI uses 5min cache); actual cashier acceptance is NOT verified. Never export a dynamic code to watch/widget or retain offline.
+- X5 public home served HTML and manifest 5266055b; _auth.lk.cards._index-Z80Dxo7C.js observes cardsResponse.status/data/cardNo/cardName; CardDetailsPopup-V7gr4sx6.js reads balanceResponse.data.balance; selectedFavoriteCategories-BkXmKbP8.js reads selectedCategoriesResponse.data[D/S].category/countCategory/countFactCategory. NameTc-OP73qTpr.js identifies D=Пятёрочка, S=Перекрёсток. X5's publicly visible QR component uses GET image /qrcode/{cardNo} inside the authorized web session. Do not copy browser session or generate a fake QR from card number; no native auth for separate client has been confirmed. X5 codecs are synthetic-test verified payload readers, not live API.
+- User elected not to contact official provider support; developer registration request was not sent. No real account actions performed.

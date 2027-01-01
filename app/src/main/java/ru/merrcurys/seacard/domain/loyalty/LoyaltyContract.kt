@@ -2,7 +2,7 @@ package ru.merrcurys.seacard.domain.loyalty
 
 /** Provider-neutral, UI-independent contract. Upstream data must be authenticated and verified. */
 enum class LoyaltyProvider { X5, MAGNIT }
-enum class LoyaltyCapability { CARD, BALANCE, CATEGORIES, OFFERS, HISTORY, COUPONS }
+enum class LoyaltyCapability { CARD, BALANCE, CATEGORIES, OFFERS, HISTORY, COUPONS, CARDS_LIST }
 enum class LoyaltyConnection { NOT_CONFIGURED, SIGNED_OUT, CONNECTED, EXPIRED, UNAVAILABLE }
 enum class CodeKind { STATIC, DYNAMIC }
 
@@ -26,6 +26,9 @@ data class CheckoutCode(
 data class CashbackCategory(val id: String, val title: String, val rateLabel: String, val selected: Boolean)
 data class LoyaltyOffer(val id: String, val title: String, val description: String)
 data class LoyaltyCoupon(val id:String,val title:String,val description:String,val favorite:Boolean,val expiresOn:String?)
+data class LoyaltyCardSummary(val id:String,val title:String,val maskedNumber:String)
+data class LoyaltyOperation(val id:String,val title:String,val dateLabel:String,val amounts:List<String>,val bonusChanges:List<String>)
+data class LoyaltyHistoryPage(val items:List<LoyaltyOperation>,val hasMore:Boolean,internal val nextPage:Int?)
 data class LoyaltyPurchase(val id: String, val timestampMillis: Long, val amountMinor: Long)
 data class LoyaltyAccount(
     val provider: LoyaltyProvider,
@@ -37,7 +40,10 @@ data class LoyaltyAccount(
     val history: List<LoyaltyPurchase> = emptyList(),
     val fetchedAtMillis: Long? = null,
     val coupons:List<LoyaltyCoupon> = emptyList(),
-    val categoryLimit:Int? = null
+    val categoryLimit:Int? = null,
+    val linkedCards:List<LoyaltyCardSummary> = emptyList(),
+    val operations:List<LoyaltyOperation> = emptyList(),
+    val historyHasMore:Boolean = false
 )
 
 /**
@@ -62,3 +68,5 @@ interface LoyaltyCategoryActions {
     val supportsCategorySelection:Boolean
     suspend fun chooseConfirmedCategories(ids:List<String>):CategoryChange
 }
+
+interface LoyaltyHistoryActions { suspend fun loadNextHistoryPage():LoyaltyHistoryPage? }

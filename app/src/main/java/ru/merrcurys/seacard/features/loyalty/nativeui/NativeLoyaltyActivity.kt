@@ -96,6 +96,11 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
         value=null
         if(requestCode>0)value=runCatching{adapter.checkoutCode()}.getOrNull()
     }
+    val historyActions=adapter as? LoyaltyHistoryActions
+    var appendedHistory by remember(account?.fetchedAtMillis){mutableStateOf(emptyList<LoyaltyOperation>())}
+    var historyMore by remember(account?.fetchedAtMillis){mutableStateOf(account?.historyHasMore?:false)}
+    var loadingHistory by remember(adapter){mutableStateOf(false)}
+    var historyError by remember(adapter){mutableStateOf(false)}
     val now by produceState(System.currentTimeMillis(),code){
         if(code!=null)while(true){value=System.currentTimeMillis();delay(1000)}
     }
@@ -142,6 +147,11 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
                         }
                     }
                     if(valid!=null)item{ NativeQr(valid) }
+                    if(requestCode>0&&code==null)item{Text("Если код не появился, обновите его или проверьте подключение.",color=Muted)}
+                    if(LoyaltyCapability.CARDS_LIST in current.capabilities){
+                        item{Text("Привязанные карты",style=MaterialTheme.typography.titleLarge)}
+                        items(current.linkedCards,key={"linked-"+it.id}){card->Text(card.title);Text(card.maskedNumber,color=Muted);HorizontalDivider()}
+                    }
                     if(code!=null&&valid==null)item{Text("Срок действия кода истёк. Обновите карту.")}
                     if(LoyaltyCapability.CATEGORIES in current.capabilities){
                         val remaining=((current.categoryLimit?:0)-current.categories.count{it.selected}).coerceAtLeast(0)
@@ -181,6 +191,27 @@ fun NativeLoyaltyScreen(provider:LoyaltyProvider,adapter:LoyaltyAdapter,authGate
                             Text(offer.title,fontWeight=FontWeight.Medium)
                             Text(offer.description,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             HorizontalDivider()
+                        }
+                    }
+                    if(LoyaltyCapability.HISTORY in current.capabilities){
+                        item{Text("История операций",style=MaterialTheme.typography.titleLarge)}
+                        items((current.operations+appendedHistory).distinctBy{it.id},key={"operation-"+it.id}){operation->
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                Column(Modifier.weight(1f)){Text(operation.title,style=MaterialTheme.typography.titleMedium);Text(operation.dateLabel,color=Muted)}
+                                Column(horizontalAlignment=Alignment.End){operation.amounts.forEach{Text(it)};operation.bonusChanges.forEach{Text(it,color=Accent)}}
+                            };HorizontalDivider()
+                        }
+                        if(historyMore&&historyActions!=null)item{
+                            if(historyError)Text("Не удалось загрузить. Повторите.",color=Muted)
+                            TextButton(onClick={
+                                loadingHistory=true;historyError=false
+                                scope.launch{
+                                    val page=historyActions.loadNextHistoryPage()
+                                    if(page!=null){appendedHistory=appendedHistory+page.items;historyMore=page.hasMore}
+                                    else historyError=true
+                                    loadingHistory=false
+                                }
+                            },enabled=!loadingHistory){Text(if(loadingHistory)"Загрузка…" else "Показать ещё")}
                         }
                     }
                     if(current.history.isNotEmpty()){
