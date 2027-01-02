@@ -6,7 +6,10 @@ import ru.merrcurys.seacard.features.live.LiveShop
 import ru.merrcurys.seacard.features.live.openCard
 import ru.merrcurys.seacard.features.wallet.storeKeys
 
-import coil.compose.AsyncImage
+import android.graphics.drawable.BitmapDrawable
+import coil.imageLoader
+import coil.request.ImageRequest
+import coil.request.SuccessResult
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -277,10 +280,28 @@ fun CardCoverPickerScreen(
 private fun CatalogueCover(assetPath:String,displayName:String,illustrated:Boolean,modifier:Modifier,showPlaceholderTitle:Boolean){
     val context=LocalContext.current
     val art=remember(assetPath,illustrated){if(illustrated)MascotCatalog.art(context,assetPath) else null}
-    var loaded by remember(assetPath,illustrated){mutableStateOf(false)}
+    val model = remember(context, assetPath, illustrated) {
+        "file:///android_asset/" + MascotCatalog.cover(context, assetPath, illustrated)
+    }
+    // Keep layout out of asynchronous image requests. Coil decodes a bounded
+    // thumbnail and a main-thread effect publishes the completed bitmap once.
+    val width = with(LocalDensity.current) { (if (showPlaceholderTitle) 180.dp else 88.dp).roundToPx() }
+    var bitmap by remember(model, width) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(model, width) {
+        val request = ImageRequest.Builder(context).data(model)
+            .size(width, (width / 1.574f).toInt().coerceAtLeast(1)).build()
+        val result = context.imageLoader.execute(request) as? SuccessResult
+        bitmap = (result?.drawable as? BitmapDrawable)?.bitmap?.asImageBitmap()
+    }
     Box(modifier.background(art?.let{Color(it.background)}?:Panel,WalletShapes.medium).clip(WalletShapes.medium),contentAlignment=Alignment.Center){
-        if(!loaded&&showPlaceholderTitle)Text(displayName,style=MaterialTheme.typography.titleMedium,color=art?.let{Color(WalletPalette.cardForeground(it.background))}?:Muted,modifier=Modifier.padding(8.dp),maxLines=2,overflow=TextOverflow.Ellipsis)
-        AsyncImage(model="file:///android_asset/"+MascotCatalog.cover(context,assetPath,illustrated),contentDescription=if(showPlaceholderTitle)displayName else null,
-            modifier=Modifier.fillMaxSize().then(if(loaded)Modifier.testTag("catalogue-cover-ready") else Modifier),contentScale=ContentScale.Crop,onSuccess={loaded=true})
+        val cover = bitmap
+        if (cover != null) {
+            Image(bitmap = cover, contentDescription = if (showPlaceholderTitle) displayName else null,
+                modifier = Modifier.fillMaxSize().testTag("catalogue-cover-ready"), contentScale = ContentScale.Crop)
+        } else if (showPlaceholderTitle) {
+            Text(displayName, style = MaterialTheme.typography.titleMedium,
+                color = art?.let { Color(WalletPalette.cardForeground(it.background)) } ?: Muted,
+                modifier = Modifier.padding(8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }

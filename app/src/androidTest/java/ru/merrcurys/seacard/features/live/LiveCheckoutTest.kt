@@ -3,6 +3,7 @@ package ru.merrcurys.seacard.features.live
 import android.graphics.Bitmap
 import android.webkit.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.webkit.WebViewCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.zxing.*
 import com.google.zxing.common.HybridBinarizer
@@ -33,10 +34,14 @@ class LiveCheckoutTest {
     private fun fixture(shop: LiveShop, serve: (String) -> WebResourceResponse,
                         check: suspend (LiveReader, WebView) -> Unit) = runBlocking {
         withContext(Dispatchers.Main) {
-            val browser = WebView(context)
+            val browser = shop.createBrowser(context)
             val ready = CompletableDeferred<Unit>()
             try {
-                browser.settings.javaScriptEnabled = true
+                val profile = WebViewCompat.getProfile(browser)
+                assertEquals(shop.profile, profile.name)
+                assertFalse(profile.cookieManager.acceptThirdPartyCookies(browser))
+                assertFalse(browser.settings.allowFileAccess)
+                assertFalse(browser.settings.allowContentAccess)
                 browser.webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) = serve(r.url.path.orEmpty())
                     override fun onPageFinished(v: WebView, url: String) { ready.complete(Unit) }

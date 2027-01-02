@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.webkit.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.webkit.ProfileStore
 import androidx.webkit.WebStorageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -39,6 +40,27 @@ internal fun rememberLiveCards(context: Context): Map<LiveShop, Boolean> {
 }
 
 internal enum class Stage { INTRO, LOADING, SITE, CODE, ERROR, REMOVING }
+
+@SuppressLint("SetJavaScriptEnabled")
+internal fun LiveShop.createBrowser(context: Context): WebView {
+    check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+    return WebView(context).apply {
+        WebViewCompat.setProfile(this, this@createBrowser.profile)
+        WebViewCompat.getProfile(this).cookieManager.setAcceptThirdPartyCookies(this, false)
+        settings.apply {
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+            cacheMode = WebSettings.LOAD_NO_CACHE
+            safeBrowsingEnabled = true
+        }
+        isSaveEnabled = false
+    }
+}
 
 /** A single foreground checkout. Only a fully decoded QR creates a wallet entry. */
 internal class LiveSession(
@@ -118,28 +140,6 @@ internal class LiveSession(
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun createBrowser(): WebView {
-        check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
-        return WebView(context).apply {
-            WebViewCompat.setProfile(this, shop.profile)
-            WebViewCompat.getProfile(this).cookieManager.setAcceptThirdPartyCookies(this, false)
-            settings.apply {
-                allowFileAccess = false
-                allowContentAccess = false
-                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                javaScriptEnabled = true
-                domStorageEnabled = true
-                javaScriptCanOpenWindowsAutomatically = false
-                setSupportMultipleWindows(false)
-                cacheMode = WebSettings.LOAD_NO_CACHE
-                safeBrowsingEnabled = true
-            }
-            isSaveEnabled = false
-            webViewClient = client
-        }
-    }
-
     fun open() {
         if (closed || !foreground) return
         invalidate()
@@ -147,7 +147,10 @@ internal class LiveSession(
         manualSite = false
         navigating = true
         stage = Stage.LOADING
-        val browser = web ?: runCatching { createBrowser() }.getOrNull()?.also { web = it }
+        val browser = web ?: runCatching { shop.createBrowser(context) }.getOrNull()?.also {
+            it.webViewClient = client
+            web = it
+        }
         if (browser == null) {
             fail("Для раздельного входа в магазины обновите Android System WebView или Chrome.")
             return
@@ -309,7 +312,11 @@ internal class LiveSession(
         if (closed) return
         closed = true
         stage = Stage.REMOVING
-        val profile = web?.let { WebViewCompat.getProfile(it) }
+        // Even if the renderer exited, disconnect must clear just this store.
+        val profile = web?.let { WebViewCompat.getProfile(it) } ?: if (forget &&
+            WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            ProfileStore.getInstance().getProfile(shop.profile)
+        } else null
         disposeBrowser()
         if (forget) cards.forget(shop)
         if (profile == null || (linked && !forget)) {
