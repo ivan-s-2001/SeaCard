@@ -9,9 +9,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
@@ -29,6 +32,12 @@ import ru.merrcurys.seacard.core.design.wallet.WalletGrid
 class NativeTicketTest {
     @get:Rule val ui = createComposeRule()
 
+    private fun capture(name:String){
+        val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("screencap -p /sdcard/Download/seacard-$name.png")
+        ).use{it.readBytes()}
+    }
     private fun displayedValue(): String {
         val bitmap = ui.onNodeWithTag("live-qr").performScrollTo().assertIsDisplayed().captureToImage()
             .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
@@ -48,20 +57,74 @@ class NativeTicketTest {
         ui.setContent {
             SeaCardTheme {
                 var current by remember { mutableStateOf(first) }
+                var starred by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
                     .padding(WalletGrid.Edge), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    LiveTicket(LiveShop.MAGNIT, current, true) { current = second }
+                    LiveTicket(LiveShop.MAGNIT, current, true, starred, favoriteAction={starred=!starred}) { current = second }
                 }
             }
         }
         ui.onNodeWithTag("live-balance").performScrollTo().assertTextEquals("125,5").assertIsDisplayed()
         assertEquals("E001122334455T000001", displayedValue())
+        val firstCode=ui.onNodeWithTag("live-qr").getUnclippedBoundsInRoot()
+        val firstPaper=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
+        ui.onNodeWithTag("live-ticket").performScrollTo()
+        capture("live-ticket")
+        for (caption in listOf("☆ Избранное", "Обновить QR")) {
+            val layouts=mutableListOf<TextLayoutResult>()
+            ui.onNodeWithText(caption,useUnmergedTree=true).performScrollTo()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            check(layouts.isNotEmpty()) { "No text layout for $caption" }
+            for(layout in layouts){
+                check(layout.lineCount>0)
+                check((0 until layout.lineCount).none{layout.isLineEllipsized(it)}) { "Text ellipsized: $caption" }
+                check(layout.getLineEnd(layout.lineCount-1)==caption.length) { "Text truncated: $caption" }
+                check(layout.getLineBottom(layout.lineCount-1)<=layout.size.height+1f) { "Vertical text overflow: $caption ${layout.size}" }
+                check((0 until layout.lineCount).all{layout.getLineLeft(it)>=-1f&&layout.getLineRight(it)<=layout.size.width+1f}) {
+                    "Horizontal text overflow: $caption ${layout.size}, lines=" + (0 until layout.lineCount).map { layout.getLineLeft(it) to layout.getLineRight(it) }
+                }
+            }
+        }
+        ui.onNodeWithText("☆ Избранное").performClick()
+        ui.onNodeWithText("★ Избранное").assertIsDisplayed()
         ui.onNodeWithText("Обновить QR").performScrollTo().performClick()
         ui.onNodeWithTag("live-balance").assertDoesNotExist()
         ui.onNodeWithTag("live-qr").performScrollTo()
         assertEquals("E001122334455T000002", displayedValue())
+        val secondCode=ui.onNodeWithTag("live-qr").getUnclippedBoundsInRoot()
+        val secondPaper=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
+        assertEquals((firstCode.right-firstCode.left),(secondCode.right-secondCode.left))
+        assertEquals((firstCode.bottom-firstCode.top),(secondCode.bottom-secondCode.top))
+        assertEquals((firstPaper.bottom-firstPaper.top),(secondPaper.bottom-secondPaper.top))
+        assertEquals(firstCode.top-firstPaper.top,secondCode.top-secondPaper.top)
     }
+    @Test fun loadingAndFailureKeepTheSameTicketGeometry(){
+        val ready=LiveReader.decode(LiveShop.MAGNIT,JSONObject().put("state","ready")
+            .put("identifier","001122334455").put("temporary","000001").put("balance",12)) as LiveReply.Code
+        val current=mutableStateOf<LiveReply.Code?>(null)
+        val error=mutableStateOf<String?>(null)
+        ui.setContent{
+            SeaCardTheme {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(WalletGrid.Edge)){
+                    LiveTicket(LiveShop.MAGNIT,current.value,true,error=error.value){}
+                }
+            }
+        }
+        val loading=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
+        ui.onNodeWithTag("live-qr").assertDoesNotExist()
+        capture("live-loading")
+        ui.runOnIdle{current.value=ready}
+        assertEquals("E001122334455T000001",displayedValue())
+        val shown=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
+        assertEquals((loading.bottom-loading.top),(shown.bottom-shown.top))
+        ui.runOnIdle{current.value=null;error.value="Нет соединения"}
+        ui.onNodeWithText("Нет соединения").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("live-qr").assertDoesNotExist()
+        val failed=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
+        assertEquals((shown.bottom-shown.top),(failed.bottom-failed.top))
+    }
+
     @Test fun lentaTicketPreservesTheRetailerBarcodeInsteadOfQr() {
         val payload="P001122334455;SYNTHETIC-017"
         val code=LiveReader.decode(LiveShop.LENTA,JSONObject().put("state","ready")

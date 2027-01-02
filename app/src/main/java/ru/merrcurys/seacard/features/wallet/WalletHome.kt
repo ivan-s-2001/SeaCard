@@ -315,7 +315,7 @@ fun WalletHome(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val faceWidth=maxWidth
         val faceShape=WalletShapes.large
-        val faceHeight=(maxWidth/1.62f).coerceIn(148.dp,232.dp)
+        val faceHeight=CheckoutDesign.faceHeight(maxWidth.value).dp
         val exposed=((screenHeight-faceHeight.value-287f)/(cards.size-1).coerceAtLeast(1)).coerceIn(61f,99f).dp
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(exposed-faceHeight)) {
             cards.forEachIndexed { index,card->

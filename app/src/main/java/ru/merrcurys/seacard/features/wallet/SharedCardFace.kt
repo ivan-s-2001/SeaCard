@@ -37,12 +37,10 @@ internal fun SharedCardFace(
     onImageReady:()->Unit={},onMetrics:(FaceMetrics)->Unit={}
 ){
     val context=LocalContext.current
-    val art=remember(face.frontCoverPath,face.live){
-        face.live?.let{MascotArt(it.file,MatteCardColors.of(it.color))}
-            ?:MascotCatalog.art(context,face.frontCoverPath)
-    }
-    val model=remember(face.frontCoverPath,face.live,art){
-        face.live?.illustration ?: art?.let{"file:///android_asset/"+it.mascotPath}
+    val catalogArt=remember(face.frontCoverPath){MascotCatalog.art(context,face.frontCoverPath)}
+    val art=catalogArt?:face.live?.let{MascotArt(it.file,MatteCardColors.of(it.color))}
+    val model=remember(face.frontCoverPath,face.live,catalogArt){
+        catalogArt?.let{"file:///android_asset/"+it.mascotPath} ?:face.live?.illustration
             ?:face.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
     }
     val argb=art?.background?:WalletPalette.cardTone(face.color)

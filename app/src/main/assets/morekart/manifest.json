@@ -929,6 +929,68 @@
         "shadow": "#f6d4aa",
         "rim": "#f6dcba"
       }
+    },
+    {
+      "id": "magnit",
+      "name": "Магнит",
+      "asset": "magnit.webp",
+      "width": 512,
+      "height": 512,
+      "brandAccent": "#E6000E",
+      "cardStatus": "live_and_static",
+      "reference": "Оригинальная обложка сети; авторский объёмный знак",
+      "model": "Blender procedural original sculpture",
+      "officialMascot": false,
+      "file": "magnit.webp",
+      "displayName": "Магнит",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        512,
+        512
+      ],
+      "transparent": true,
+      "alphaSource": "Blender transparent film",
+      "background": "#f5dedc",
+      "foreground": "#50110f",
+      "material": {
+        "accent": "#E6000E",
+        "shadow": "#f1a4a6",
+        "rim": "#f2b6b7"
+      }
+    },
+    {
+      "id": "pyaterochka",
+      "name": "Пятёрочка",
+      "asset": "pyaterochka.webp",
+      "width": 512,
+      "height": 512,
+      "brandAccent": "#E52322",
+      "cardStatus": "live_and_static",
+      "reference": "Оригинальная обложка сети; авторский объёмный знак",
+      "model": "Blender procedural original sculpture",
+      "officialMascot": false,
+      "file": "pyaterochka.webp",
+      "displayName": "Пятёрочка",
+      "dimensions": [
+        600,
+        381
+      ],
+      "mascotDimensions": [
+        512,
+        512
+      ],
+      "transparent": true,
+      "alphaSource": "Blender transparent film",
+      "background": "#f5e1de",
+      "foreground": "#4f1c16",
+      "material": {
+        "accent": "#E52322",
+        "shadow": "#f1b0ad",
+        "rim": "#f2bfbc"
+      }
     }
   ],
   "style": "approved matte plastic with a continuous tonal contour and isolated original brand sculpture"

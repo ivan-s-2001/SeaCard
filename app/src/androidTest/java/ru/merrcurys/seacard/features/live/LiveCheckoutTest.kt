@@ -28,7 +28,7 @@ class LiveCheckoutTest {
         val pixels = IntArray(width * height) { -1 }
         b.getPixels(pixels, margin * width + margin, width, 0, 0, b.width, b.height)
         return MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(
-            width, height, pixels)))).text
+            width, height, pixels))), mapOf(DecodeHintType.TRY_HARDER to true)).text
     }
 
     private fun fixture(shop: LiveShop, serve: (String) -> WebResourceResponse, url:String=shop.home,
