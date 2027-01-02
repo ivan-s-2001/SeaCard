@@ -1,7 +1,7 @@
 package ru.merrcurys.seacard
 
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.matcher.ViewMatchers.*
@@ -14,6 +14,7 @@ import org.junit.runner.RunWith
 import ru.merrcurys.seacard.features.main.MainActivity
 
 /** Real destinations, not standalone decorative preview compositions. */
+@OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class DesignNavigationTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
@@ -119,7 +120,11 @@ class DesignNavigationTest {
         ui.onNodeWithText("Добавить карту").performClick()
         ui.onNodeWithText("Выбрать магазин").performClick()
         waitText("Выберите магазин")
-        ui.waitUntil(20_000){ui.onAllNodesWithTag("catalogue-cover-ready",useUnmergedTree=true).fetchSemanticsNodes(atLeastOneRootRequired=false).size>=2}
+        ui.waitUntil(20_000) {
+            ui.onAllNodesWithTag("catalogue-cover-ready", useUnmergedTree = true)
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).size >= 2
+        }
+        ui.onAllNodesWithTag("catalogue-cover-ready", useUnmergedTree = true)[0].assertIsDisplayed()
         capture("catalogue")
         // The catalogue can launch scanner without supplying a cover.
         ui.onNodeWithText("Сканировать без обложки").performClick()

@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -184,13 +186,13 @@ fun PurchasesScreen(onCards: () -> Unit) {
             ) {
                 when {
                     loadFailed -> item {
-                        WalletEmpty("Не удалось открыть покупки", "Попробуйте загрузить чеки ещё раз.", Icons.Default.ReceiptLong,
+                        WalletEmpty("Не удалось открыть покупки", "Попробуйте загрузить чеки ещё раз.", Icons.AutoMirrored.Filled.ReceiptLong,
                             "Повторить", { scope.launch { reload() } })
                     }
                     !ready -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                     receipts.isEmpty() -> item {
                         WalletEmpty("Пока нет чеков", "Отсканируйте QR с чека. Сумма и дата сохранятся на телефоне.",
-                            Icons.Default.ReceiptLong, "Ввести QR вручную", ::startManual)
+                            Icons.AutoMirrored.Filled.ReceiptLong, "Ввести QR вручную", ::startManual)
                     }
                     else -> {
                         item(key = "summary") {
@@ -308,7 +310,7 @@ private fun ReceiptRow(receipt: SavedReceipt, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(WalletGrid.M)) {
             Box(Modifier.size(38.dp).background(MaterialTheme.colorScheme.primaryContainer, WalletShapes.small),
                 contentAlignment = Alignment.Center) {
-                Icon(if (refund) Icons.Default.Undo else Icons.Default.ReceiptLong, null, Modifier.size(21.dp), tint = Accent)
+                Icon(if (refund) Icons.AutoMirrored.Filled.Undo else Icons.AutoMirrored.Filled.ReceiptLong, null, Modifier.size(21.dp), tint = Accent)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(WalletGrid.XS)) {
                 Text(receipt.shop.ifBlank { fiscal.operationLabel }, style = MaterialTheme.typography.titleMedium, maxLines = 2,

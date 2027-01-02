@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -23,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -177,7 +177,7 @@ internal fun WalletOption(
             Text(title, style = MaterialTheme.typography.titleMedium, color = if (destructive) colors.error else Ink)
             if (description != null) Text(description, style = MaterialTheme.typography.bodySmall, color = Muted)
         }
-        if (!destructive) Icon(Icons.Default.KeyboardArrowRight, null, tint = Muted)
+        if (!destructive) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
     }
 }
 

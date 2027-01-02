@@ -4,10 +4,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,7 +31,7 @@ internal fun WalletDock(purchases: Boolean, onSwitch: () -> Unit, onAction: () -
         HorizontalDivider(color = Border)
         Row(Modifier.fillMaxWidth().selectableGroup()) {
             MainTab("Карты", Icons.Default.CreditCard, !purchases, onSwitch, Modifier.weight(1f).testTag("tab-cards"))
-            MainTab("Покупки", Icons.Default.ReceiptLong, purchases, onSwitch, Modifier.weight(1f).testTag("tab-purchases"))
+            MainTab("Покупки", Icons.AutoMirrored.Filled.ReceiptLong, purchases, onSwitch, Modifier.weight(1f).testTag("tab-purchases"))
         }
     }
 }

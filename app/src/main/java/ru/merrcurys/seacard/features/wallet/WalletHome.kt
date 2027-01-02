@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -93,8 +95,8 @@ fun WalletHome(
         val key = searchKey(query)
         if (key.isEmpty()) collection else collection.filter { it.matches(key) }
     }
-    val favoriteCount = found.count { it.favorite }
-    val visible = if (favoritesOnly) found.take(favoriteCount) else found
+    val starred = remember(found) { found.filter { it.favorite } }
+    val visible = if (favoritesOnly) starred else found
     val manage = collection.firstOrNull { it.face.key == managingKey }
 
     fun open(face: WalletFace, origin: CardMotionOrigin?) {
@@ -126,7 +128,7 @@ fun WalletHome(
                     list.requestScrollToItem(0)
                 }) {
                     if (listMode) Icon(Icons.Default.ViewAgenda, "Показать стопку")
-                    else Icon(Icons.Default.ViewList, "Показать список")
+                    else Icon(Icons.AutoMirrored.Filled.ViewList, "Показать список")
                 }
             }
             Box {
@@ -168,7 +170,7 @@ fun WalletHome(
                 verticalArrangement = Arrangement.spacedBy(WalletGrid.S)
             ) {
                 if (collection.isNotEmpty()) item(key = "filters") {
-                    WalletFilters(found.size, favoriteCount, favoritesOnly) {
+                    WalletFilters(found.size, starred.size, favoritesOnly) {
                         favoritesOnly = it
                         focus.clearFocus()
                         list.requestScrollToItem(0)
@@ -295,7 +297,7 @@ fun WalletHome(
                                 else -> "Магнит"
                             }, style = MaterialTheme.typography.bodySmall, color = Muted)
                         }
-                        Icon(Icons.Default.KeyboardArrowRight, null, tint = Muted)
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
                     }
                 }
             }

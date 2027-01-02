@@ -26,9 +26,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -44,23 +42,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import ru.merrcurys.seacard.core.design.applySeaCardSystemBarColors
 import ru.merrcurys.seacard.core.design.SeaCardTheme
 import ru.merrcurys.seacard.core.prefs.SettingsKeys
-import ru.merrcurys.seacard.core.design.BlackBackground
 import ru.merrcurys.seacard.core.design.GradientBackground
 import ru.merrcurys.seacard.core.design.GradientUtils
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.Lifecycle
@@ -71,7 +65,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlinx.coroutines.launch
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.merrcurys.seacard.core.utils.createImagePickerChooserIntent
 import android.net.Uri
@@ -147,7 +140,6 @@ class ScanCardActivity : ComponentActivity() {
             val foldersEnabled = remember { SettingsKeys.isFoldersEnabled(this@ScanCardActivity) }
 
             val context = this@ScanCardActivity
-
 
             var pendingFrontCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
             var pendingBackCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
@@ -270,115 +262,115 @@ class ScanCardActivity : ComponentActivity() {
                             )
                         }
                         scanned -> {
-                        CardInputSection(
-                            cardName = cardName,
-                            cardCode = cardCode,
-                            selectedColor = selectedColor,
-                            onCardNameChange = { viewModel.setCardName(it) },
-                            onCardCodeChange = { viewModel.setCardCode(it) },
-                            onColorChange = { viewModel.setSelectedColor(it) },
-                            onSaveCard = { viewModel.submit() },
-                            coverAsset = activeCoverAsset,
-                            saving = saving,
-                            onBack = ::leaveEditor,
-                            frontCoverUri = frontCoverUri,
-                            backCoverUri = backCoverUri,
-                            onFrontCoverPick = {
-                                val (imageIntent,cameraUri)=createImagePickerChooserIntent(this@ScanCardActivity,hasCameraPermission)
-                                pendingFrontCameraUri=cameraUri;frontCoverPicker.launch(imageIntent)
-                            },
-                            onBackCoverPick = {
-                                val (imageIntent,cameraUri)=createImagePickerChooserIntent(this@ScanCardActivity,hasCameraPermission)
-                                pendingBackCameraUri=cameraUri;backCoverPicker.launch(imageIntent)
-                            },
-                            onFrontCoverRemove = { viewModel.setFrontCoverUri(null) },
-                            onBackCoverRemove = { viewModel.setBackCoverUri(null) },
-                            codeType = codeTypeState.ifBlank { "code128" },
-                            onCodeTypeChange = { viewModel.setCodeType(it) },
-                            showBarcodeFields = true,
-                            folderIds = folderIds,
-                            folders = folders,
-                            showFolderPicker = foldersEnabled,
-                            onFolderChange = { viewModel.setFolderIds(it) },
-                            onCreateFolder = { name -> viewModel.createFolder(name) }
-                        )
+                            CardInputSection(
+                                cardName = cardName,
+                                cardCode = cardCode,
+                                selectedColor = selectedColor,
+                                onCardNameChange = { viewModel.setCardName(it) },
+                                onCardCodeChange = { viewModel.setCardCode(it) },
+                                onColorChange = { viewModel.setSelectedColor(it) },
+                                onSaveCard = { viewModel.submit() },
+                                coverAsset = activeCoverAsset,
+                                saving = saving,
+                                onBack = ::leaveEditor,
+                                frontCoverUri = frontCoverUri,
+                                backCoverUri = backCoverUri,
+                                onFrontCoverPick = {
+                                    val (imageIntent,cameraUri)=createImagePickerChooserIntent(this@ScanCardActivity,hasCameraPermission)
+                                    pendingFrontCameraUri=cameraUri;frontCoverPicker.launch(imageIntent)
+                                },
+                                onBackCoverPick = {
+                                    val (imageIntent,cameraUri)=createImagePickerChooserIntent(this@ScanCardActivity,hasCameraPermission)
+                                    pendingBackCameraUri=cameraUri;backCoverPicker.launch(imageIntent)
+                                },
+                                onFrontCoverRemove = { viewModel.setFrontCoverUri(null) },
+                                onBackCoverRemove = { viewModel.setBackCoverUri(null) },
+                                codeType = codeTypeState.ifBlank { "code128" },
+                                onCodeTypeChange = { viewModel.setCodeType(it) },
+                                showBarcodeFields = true,
+                                folderIds = folderIds,
+                                folders = folders,
+                                showFolderPicker = foldersEnabled,
+                                onFolderChange = { viewModel.setFolderIds(it) },
+                                onCreateFolder = { name -> viewModel.createFolder(name) }
+                            )
                         }
                         else -> {
-                        ScanCardScreen(
-                            hasCameraPermission = hasCameraPermission,
-                            scanned = scanned || showOptionsSheet || showManualInputWarning,
-                            scanSuccess = scanSuccess,
-                            onScanResult = { code, type ->
-                                if (showOptionsSheet || showManualInputWarning || galleryPending || galleryUri != null) return@ScanCardScreen
-                                if (barcodePickOnly) {
-                                    vibrateOnScan()
-                                    deliverBarcodeResult(code, type)
-                                } else {
-                                    viewModel.onScanResult(code, type)
-                                }
-                            },
-                            onBack={finish()},
-                            onRequestPermission={permissionLauncher.launch(Manifest.permission.CAMERA)},
-                            alternativeOptionsLabel = if (barcodePickOnly) "Галерея" else "Варианты",
-                            receiptScan=receiptScan,
-                            alternativeOptionsIcon = if (barcodePickOnly) Icons.Filled.Photo else Icons.Filled.Tune,
-                            onOptionsClick = {
-                                if (barcodePickOnly) {
-                                    pickImage()
-                                } else {
-                                    showOptionsSheet = true
-                                }
-                            },
-                        )
+                            ScanCardScreen(
+                                hasCameraPermission = hasCameraPermission,
+                                scanned = scanned || showOptionsSheet || showManualInputWarning,
+                                scanSuccess = scanSuccess,
+                                onScanResult = { code, type ->
+                                    if (showOptionsSheet || showManualInputWarning || galleryPending || galleryUri != null) return@ScanCardScreen
+                                    if (barcodePickOnly) {
+                                        vibrateOnScan()
+                                        deliverBarcodeResult(code, type)
+                                    } else {
+                                        viewModel.onScanResult(code, type)
+                                    }
+                                },
+                                onBack={finish()},
+                                onRequestPermission={permissionLauncher.launch(Manifest.permission.CAMERA)},
+                                alternativeOptionsLabel = if (barcodePickOnly) "Галерея" else "Варианты",
+                                receiptScan=receiptScan,
+                                alternativeOptionsIcon = if (barcodePickOnly) Icons.Filled.Photo else Icons.Filled.Tune,
+                                onOptionsClick = {
+                                    if (barcodePickOnly) {
+                                        pickImage()
+                                    } else {
+                                        showOptionsSheet = true
+                                    }
+                                },
+                            )
                         }
                     }
                 }
 
-            if (showFrontCropDialog && frontCropImageUri != null) {
-                ImageCropDialog(
-                    imageUri = frontCropImageUri!!,
-                    aspectRatio = 1.574f,
-                    onCrop = { viewModel.onFrontCropResult(it) },
-                    onDismiss = { viewModel.dismissFrontCrop() }
-                )
-            }
-            if (showBackCropDialog && backCropImageUri != null) {
-                ImageCropDialog(
-                    imageUri = backCropImageUri!!,
-                    aspectRatio = 1.574f,
-                    onCrop = { viewModel.onBackCropResult(it) },
-                    onDismiss = { viewModel.dismissBackCrop() }
-                )
-            }
+                if (showFrontCropDialog && frontCropImageUri != null) {
+                    ImageCropDialog(
+                        imageUri = frontCropImageUri!!,
+                        aspectRatio = 1.574f,
+                        onCrop = { viewModel.onFrontCropResult(it) },
+                        onDismiss = { viewModel.dismissFrontCrop() }
+                    )
+                }
+                if (showBackCropDialog && backCropImageUri != null) {
+                    ImageCropDialog(
+                        imageUri = backCropImageUri!!,
+                        aspectRatio = 1.574f,
+                        onCrop = { viewModel.onBackCropResult(it) },
+                        onDismiss = { viewModel.dismissBackCrop() }
+                    )
+                }
 
-            // Bottom sheet выбора способа добавления карты
-            if (showOptionsSheet && !barcodePickOnly) {
-                AddCardOptionsSheet(
-                    onDismiss = { showOptionsSheet = false },
-                    onPickGallery = {
-                        showOptionsSheet = false
-                        pickImage()
-                    },
-                    onManualInput = {
-                        showOptionsSheet = false
-                        showManualInputWarning = true
-                    },
-                    onNoBarcode = {
-                        showOptionsSheet = false
-                        viewModel.enterNoCodeMode()
-                    }
-                )
-            }
+                // Bottom sheet выбора способа добавления карты
+                if (showOptionsSheet && !barcodePickOnly) {
+                    AddCardOptionsSheet(
+                        onDismiss = { showOptionsSheet = false },
+                        onPickGallery = {
+                            showOptionsSheet = false
+                            pickImage()
+                        },
+                        onManualInput = {
+                            showOptionsSheet = false
+                            showManualInputWarning = true
+                        },
+                        onNoBarcode = {
+                            showOptionsSheet = false
+                            viewModel.enterNoCodeMode()
+                        }
+                    )
+                }
 
-            if (showManualInputWarning) {
-                ManualInputWarningDialog(
-                    onContinue = {
-                        showManualInputWarning = false
-                        showManualBarcodeSelection = true
-                    },
-                    onDismiss = { showManualInputWarning = false }
-                )
-            }
+                if (showManualInputWarning) {
+                    ManualInputWarningDialog(
+                        onContinue = {
+                            showManualInputWarning = false
+                            showManualBarcodeSelection = true
+                        },
+                        onDismiss = { showManualInputWarning = false }
+                    )
+                }
             }
         }
     }
