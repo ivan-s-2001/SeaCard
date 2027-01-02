@@ -31,7 +31,7 @@ class LiveCheckoutTest {
             width, height, pixels)))).text
     }
 
-    private fun fixture(shop: LiveShop, serve: (String) -> WebResourceResponse,
+    private fun fixture(shop: LiveShop, serve: (String) -> WebResourceResponse, url:String=shop.home,
                         check: suspend (LiveReader, WebView) -> Unit) = runBlocking {
         withContext(Dispatchers.Main) {
             val browser = shop.createBrowser(context)
@@ -46,7 +46,7 @@ class LiveCheckoutTest {
                     override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) = serve(r.url.path.orEmpty())
                     override fun onPageFinished(v: WebView, url: String) { ready.complete(Unit) }
                 }
-                browser.loadUrl(shop.home)
+                browser.loadUrl(url)
                 withTimeout(15_000) { ready.await() }
                 val source = context.assets.open("live/checkout.js").bufferedReader().use { it.readText().trim() }
                 check(LiveReader(shop, source), browser)
@@ -74,7 +74,7 @@ class LiveCheckoutTest {
                 "/webgate/v3/user/balance" -> if(index == 1) json("""{"totalPointBalance":0}""") else json("{}",503)
                 else -> json("{}",404)
             }
-        }) { reader, web ->
+        },url="https://magnit.ru/profile") { reader, web ->
             val first = reader.read(web) as LiveReply.Code
             assertEquals("0",first.points)
             assertEquals("E001122334455T000001", scan(first))
@@ -93,15 +93,29 @@ class LiveCheckoutTest {
         }.toByteArray()
         fixture(LiveShop.X5, { path ->
             when (path) {
-                "/lk/home" -> page("<a href='/lk/cards/001122334455'>Карта</a>")
+                "/lk" -> page("<img alt='qr-code' src='/qrcode/001122334455'><div role='button' aria-label='Перейти к балансу'>Баланс<br>125,5<br>0 ₽</div>")
                 "/qrcode/001122334455" -> WebResourceResponse("image/png", null, image.inputStream())
-                "/lk/cards/001122334455" -> page("""streamController.enqueue("[{\"_1\":2,\"_3\":4},\"idCurrency\",1,\"balance\",125.5]")""")
                 else -> json("{}",404)
             }
         }) { reader, web ->
             val reply = reader.read(web) as LiveReply.Code
             assertEquals("125,5",reply.points)
             assertEquals("fixture-card",scan(reply))
+        }
+    }
+
+    @Test fun magnitPrimaryCabinetReturnsOnlyItsOfficialImage(){
+        fixture(LiveShop.MAGNIT,{page("<a href='/profile/mplus'>Бонусы 125,5 К сгоранию 10</a>")}){reader,web->
+            assertEquals(LiveReply.MagnitRoute("125,5"),reader.read(web))
+        }
+        val image=ByteArrayOutputStream().apply{
+            checkNotNull(generateBarcodeBitmap("fixture-magnit-primary","qr")).compress(Bitmap.CompressFormat.PNG,100,this)
+        }.toByteArray()
+        val data=android.util.Base64.encodeToString(image,android.util.Base64.NO_WRAP)
+        fixture(LiveShop.MAGNIT,{page("<p>Покажите QR-код кассиру</p><img src='data:image/png;base64,$data'>")},
+            url="https://my.magnit.ru/qr"){reader,web->
+            val result=reader.read(web) as LiveReply.Code
+            assertEquals("fixture-magnit-primary",scan(result))
         }
     }
 
@@ -113,6 +127,51 @@ class LiveCheckoutTest {
         val synthetic=org.json.JSONObject().put("state","ready")
             .put("png",android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP))
         assertEquals(LiveReply.Issue.UNKNOWN,LiveReader.decode(LiveShop.X5,synthetic))
+    }
+
+    @Test fun dixyScansExactSignedValueAndZeroBalance() {
+        val payload=org.json.JSONObject().put("id","001122334455")
+            .put("t",System.currentTimeMillis()/1000).put("h","0123456789abcdef").toString()
+        val paths=CopyOnWriteArrayList<String>()
+        fixture(LiveShop.DIXY,{path->
+            paths+=path
+            if(path=="/ajax/ajax.php")json(org.json.JSONObject().put("success",true)
+                .put("template",org.json.JSONObject().put("QR",payload).put("card","001122334455").put("balance",0)).toString())
+            else page()
+        }){reader,web->
+            val result=reader.read(web) as LiveReply.Code
+            assertEquals(payload,scan(result))
+            assertEquals("0",result.points)
+            assertTrue(result.displayMs in 1000L..45000L)
+        }
+        assertEquals(1,paths.count{it=="/ajax/ajax.php"})
+    }
+
+    @Test fun lentaUsesPdf417NotQrAndServerLifetime() {
+        val payload="P001122334455;SYNTHETIC-017"
+        val calls=CopyOnWriteArrayList<String>()
+        fixture(LiveShop.LENTA,{path->
+            calls+=path
+            when(path){
+                "/api-gateway/v1/users/bonuscards"->json("""{"timeInterval":17,"cards":[{"cardStatus":"active","cardCode":"$payload"}]}""")
+                "/api-gateway/v1/users/loyalty/profile"->json("""{"bonus":{"points":12.5}}""")
+                else->page()
+            }
+        }){reader,web->
+            val result=reader.read(web) as LiveReply.Code
+            assertEquals("12,5",result.points)
+            assertEquals(17000L,result.displayMs)
+            assertEquals(payload,scan(result))
+            val b=result.bitmap
+            assertTrue(b.width>b.height)
+            // Confirm format with quiet zone; never turn the retailer's PDF417 into QR.
+            val margin=32;val w=b.width+margin*2;val h=b.height+margin*2
+            val padded=IntArray(w*h){-1}
+            b.getPixels(padded,w*margin+margin,w,0,0,b.width,b.height)
+            val decoded=MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(w,h,padded))))
+            assertEquals(BarcodeFormat.PDF_417,decoded.barcodeFormat)
+        }
+        assertFalse(calls.any{it.contains("history")||it.contains("promotions")||it.contains("coupon")})
     }
 
     @Test fun x5DoesNotGuessBetweenTwoCards() {

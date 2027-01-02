@@ -17,7 +17,8 @@ class LivePolicyTest {
         }
         assertTrue(LiveShop.X5.allows("https://id.x5.ru/login"))
         assertFalse(LiveShop.X5.checkout("https://id.x5.ru/login"))
-        assertTrue(LiveShop.X5.checkout("https://x5club.ru/lk/cards/001122334455?cardName=card"))
+        assertFalse(LiveShop.X5.checkout("https://x5club.ru/lk/cards/001122334455?cardName=card"))
+        assertTrue(LiveShop.X5.checkout("https://x5club.ru/lk"))
         assertFalse(LiveShop.X5.checkout("https://x5club.ru/lk/history"))
         assertFalse(LiveShop.X5.checkout("https://x5club.ru/lk/cards/%2f.."))
         assertFalse(LiveShop.MAGNIT.allows(LiveShop.X5.home))
@@ -46,6 +47,18 @@ class LivePolicyTest {
         assertEquals("12,5", LivePolicy.balance(12.50))
         for (v in listOf(null, "123", Double.NaN, Double.POSITIVE_INFINITY, -2, 1e17, true))
             assertNull(LivePolicy.balance(v))
+    }
+
+    @Test fun additionalShopOriginsAndFormatsStayBounded() {
+        assertFalse(LiveShop.DIXY.checkout("https://dixy.ru/history/"))
+        assertFalse(LiveShop.LENTA.checkout("https://lenta.com/my-account/orders/"))
+        assertFalse(LiveShop.LENTA.allows("https://lenta.com.evil.test/"))
+        assertEquals("P001122334455;A",LivePolicy.lentaPayload("P001122334455;A"))
+        assertNull(LivePolicy.lentaPayload("001122334455"))
+        assertNull(LivePolicy.lentaPayload("P001122334455;"))
+        assertEquals(17000L,LivePolicy.validDisplayMs(17000))
+        assertNull(LivePolicy.validDisplayMs(100000))
+        assertNull(LivePolicy.validDisplayMs(0))
     }
 
     @Test fun connectedOnlyOnOptInAndNotALocalPayload() {

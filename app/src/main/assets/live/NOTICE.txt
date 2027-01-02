@@ -1,4 +1,4 @@
-Android adaptation of selected QR and balance reads from
+Android adaptation of selected QR/PDF417 and balance reads from
 https://github.com/SonChegg/loyalty-cards-qr-bot (71dba47).
 
 MIT License

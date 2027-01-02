@@ -30,7 +30,7 @@ class NativeTicketTest {
     @get:Rule val ui = createComposeRule()
 
     private fun displayedValue(): String {
-        val bitmap = ui.onNodeWithTag("live-qr").assertIsDisplayed().captureToImage()
+        val bitmap = ui.onNodeWithTag("live-qr").performScrollTo().assertIsDisplayed().captureToImage()
             .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
         val w = bitmap.width
         val h = bitmap.height
@@ -55,11 +55,27 @@ class NativeTicketTest {
                 }
             }
         }
-        ui.onNodeWithTag("live-balance").assertTextEquals("125,5").assertIsDisplayed()
+        ui.onNodeWithTag("live-balance").performScrollTo().assertTextEquals("125,5").assertIsDisplayed()
         assertEquals("E001122334455T000001", displayedValue())
         ui.onNodeWithText("Обновить QR").performScrollTo().performClick()
         ui.onNodeWithTag("live-balance").assertDoesNotExist()
         ui.onNodeWithTag("live-qr").performScrollTo()
         assertEquals("E001122334455T000002", displayedValue())
+    }
+    @Test fun lentaTicketPreservesTheRetailerBarcodeInsteadOfQr() {
+        val payload="P001122334455;SYNTHETIC-017"
+        val code=LiveReader.decode(LiveShop.LENTA,JSONObject().put("state","ready")
+            .put("payload",payload).put("validMs",17000).put("balance",0)) as LiveReply.Code
+        ui.setContent{
+            SeaCardTheme {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(WalletGrid.Edge),
+                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
+                    LiveTicket(LiveShop.LENTA,code,true){}
+                }
+            }
+        }
+        ui.onNodeWithTag("live-balance").performScrollTo().assertTextEquals("0").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Динамический штрихкод Лента").assertIsDisplayed()
+        assertEquals(payload,displayedValue())
     }
 }
