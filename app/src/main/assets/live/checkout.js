@@ -4,8 +4,12 @@
   'use strict';
   const {origin, pathname, href} = location;
   const x5 = shop === 'X5';
+  const dixy = shop === 'DIXY';
+  const lenta = shop === 'LENTA';
   const allowed = x5
     ? origin === 'https://x5club.ru' && /^\/lk(?:\/home|\/cards(?:\/\d{10,24})?)?\/?$/.test(pathname)
+    : dixy ? origin === 'https://dixy.ru' && pathname === '/'
+    : lenta ? origin === 'https://lenta.com' && ['/my-account/loyalty', '/my-account/loyalty/'].includes(pathname)
     : shop === 'MAGNIT' && (
       (origin === 'https://magnit.ru' && ['/', '/profile', '/profile/'].includes(pathname)) ||
       (origin === 'https://my.magnit.ru' && ['/today', '/qr'].includes(pathname)));
@@ -35,21 +39,21 @@
     if (window[key] === slot && href === location.href) slot.reply = data;
   }
 
-  async function get(path, accept, limit) {
+  async function get(path, accept, limit, form = null) {
     const headers = {Accept: accept};
     if (!x5 && origin === 'https://magnit.ru') {
       headers['x-magnit-bff'] = '1';
       headers['x-permissions-jwt'] = 'true';
     }
     const response = await fetch(path, {
-      method: 'GET', mode: 'same-origin', credentials: 'same-origin', redirect: 'manual',
+      method: form ? 'POST' : 'GET', ...(form ? {body:form} : {}), mode: 'same-origin', credentials: 'same-origin', redirect: 'manual',
       cache: 'no-store', signal: controller.signal, headers
     });
     if (response.type === 'opaqueredirect' || response.status === 401) throw 'login';
     if (response.status === 403 || response.status === 429) throw 'blocked';
     if (response.status !== 200 || Number(response.headers.get('content-length')) > limit) throw 'error';
     const mime = (response.headers.get('content-type') || '').split(';')[0].trim();
-    if (mime !== accept) throw 'format';
+    if (mime !== accept && !(dixy && form && ['text/html','text/plain'].includes(mime))) throw 'format';
     const blob = await response.blob();
     if (blob.size > limit) throw 'format';
     return blob;
@@ -123,7 +127,44 @@
     if ([identifier, totp].some(v => typeof v !== 'string' && !Number.isSafeInteger(v))) throw 'format';
     return {identifier: String(identifier), temporary: String(totp)};
   }
+  async function dixyCode() {
+    const form = new FormData();
+    form.set('action','personal_main_menu');
+    const data = JSON.parse(await (await get('/ajax/ajax.php','application/json',65536,form)).text());
+    const template = data?.template;
+    if (data?.success !== true || !template || typeof template.QR !== 'string') throw 'login';
+    const payload = template.QR;
+    let qr;
+    try { qr = JSON.parse(payload); } catch { throw 'format'; }
+    if (payload.length > 300 || !/^\d{10,24}$/.test(String(qr?.id ?? '')) ||
+        !Number.isSafeInteger(qr?.t) || !/^[\da-f]{16,128}$/i.test(String(qr?.h ?? ''))) throw 'format';
+    // Compare the card returned by the authenticated page if it offers a scalar number.
+    const menuCard=String(template.card ?? '');
+    if (/^\d{10,24}$/.test(menuCard) && String(qr.id)!==menuCard) throw 'format';
+    const age=Date.now()-qr.t*1000;
+    if (age < -10000 || age >= 45000) throw 'format';
+    return {payload, validMs: Math.min(45000,45000-Math.max(0,age)),
+      balance:Number.isFinite(template.balance)?template.balance:null};
+  }
+  async function lentaCode() {
+    // No captured headers or refresh tokens; rely on the logged-in site's own session.
+    const data=JSON.parse(await (await get('/api-gateway/v1/users/bonuscards','application/json',65536)).text());
+    if (!Array.isArray(data?.cards)) throw 'format';
+    const active=data.cards.filter(c=>c?.cardStatus==='active'&&typeof c.cardCode==='string');
+    const standard=active.filter(c=>c.cardType!=='pro');
+    const candidates=standard.length?standard:active;
+    if (candidates.length!==1) throw candidates.length?'choose':'format';
+    const payload=candidates[0].cardCode,ttl=Number(data.timeInterval);
+    if (!/^P\d{8,24};[ -~]+$/.test(payload)||payload.length>120||!Number.isFinite(ttl)||ttl<=0||ttl>3600) throw 'format';
+    const balance=await Promise.race([
+      get('/api-gateway/v1/users/loyalty/profile','application/json',65536)
+        .then(b=>b.text()).then(t=>JSON.parse(t)?.bonus?.points).catch(()=>null),
+      new Promise(resolve=>setTimeout(()=>resolve(null),1200))
+    ]);
+    return {payload,validMs:Math.min(50000,ttl*1000),balance:Number.isFinite(balance)?balance:null};
+  }
   async function read() {
+    if(dixy || lenta) return finish({state:'ready',...await (dixy?dixyCode():lentaCode())});
     const path = x5 ? x5Path() : null;
     if (x5 && !path) return finish({state: 'choose'});
     const code = await (x5 ? x5Code(path) : magnitCode());
@@ -138,6 +179,6 @@
     ]);
     finish({state: 'ready', ...code, balance: Number.isFinite(balance) ? balance : null});
   }
-  read().catch(e => finish({state: ['login','blocked','format'].includes(e) ? e : 'error'}));
+  read().catch(e => finish({state: ['login','blocked','format','choose'].includes(e) ? e : 'error'}));
   return {state: 'waiting'};
 })

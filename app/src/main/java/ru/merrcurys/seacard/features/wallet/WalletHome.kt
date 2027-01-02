@@ -211,7 +211,7 @@ fun WalletHome(
                 if (chooseLive) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { chooseLive = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
-                        Text("Динамический QR", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Динамический код", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
                     LiveShop.entries.forEach { shop ->
                         Surface(onClick = { adding = false; shop.openCard(context) }, color = Panel, shape = WalletShapes.medium) {
@@ -255,8 +255,8 @@ fun WalletHome(
                         Icon(Icons.Default.QrCode2, null, Modifier.size(28.dp), tint = Accent)
                         Spacer(Modifier.width(WalletGrid.M))
                         Column(Modifier.weight(1f)) {
-                            Text("Динамический QR", fontWeight = FontWeight.SemiBold)
-                            Text("Пятёрочка и Магнит", fontSize = 13.sp, color = Muted)
+                            Text("Динамический код", fontWeight = FontWeight.SemiBold)
+                            Text("Пятёрочка, Магнит, Дикси, Лента", fontSize = 13.sp, color = Muted)
                         }
                         Icon(Icons.Default.ChevronRight, null, tint = Muted)
                     }
@@ -294,7 +294,7 @@ fun WalletHome(
         Column(Modifier.weight(1f)) {
             Text(card.name,fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=Ink,maxLines=2,overflow=TextOverflow.Ellipsis)
             if(card.type=="none")Text("Без кода",color=Muted,fontSize=13.sp)
-            if (card.live != null) Text("Динамический QR", color = Muted, fontSize = 13.sp)
+            if (card.live != null) Text("Динамический код", color = Muted, fontSize = 13.sp)
             // The whole row opens the code; avoid redundant subtitles on every card.
         }
         if(star)Icon(Icons.Default.Star,"Избранная карта",tint=Accent,modifier=Modifier.size(18.dp))
@@ -370,7 +370,7 @@ fun WalletHome(
                                                 fontSize=titleSize,
                                                 lineHeight=(titleSize.value*1.14f).sp,fontWeight=FontWeight.SemiBold,color=foreground,
                                                 maxLines=if(front)3 else 2,overflow=TextOverflow.Ellipsis)
-                                            if (card.live != null && !front) Icon(Icons.Default.Sync, "Динамический QR", tint = foreground, modifier = Modifier.size(16.dp))
+                                            if (card.live != null && !front) Icon(Icons.Default.Sync, "Динамический код", tint = foreground, modifier = Modifier.size(16.dp))
                                             if(star){Spacer(Modifier.width(4.dp));Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(16.dp))}
                                         }
                                     }

@@ -117,7 +117,7 @@ private fun LiveCheckout(session: LiveSession, exit: (Boolean) -> Unit) {
                     Spacer(Modifier.width(WalletGrid.S))
                     Text(session.domain, Modifier.weight(1f), color = Muted,
                         style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    TextButton(onClick = session::refresh) { Text("Показать QR") }
+                    TextButton(onClick = session::refresh) { Text("Показать код") }
                 }
                 Text(session.message, Modifier.fillMaxWidth().padding(horizontal = WalletGrid.Edge)
                     .padding(bottom = WalletGrid.S), color = Muted, style = MaterialTheme.typography.bodyMedium)
@@ -139,10 +139,10 @@ private fun LiveCheckout(session: LiveSession, exit: (Boolean) -> Unit) {
                     when (session.stage) {
                         Stage.INTRO -> {
                             LiveHeader(shop, null)
-                            Text("Динамический QR", style = MaterialTheme.typography.headlineSmall, color = Ink)
+                            Text(if(shop.pdf417)"Динамический штрихкод" else "Динамический QR", style = MaterialTheme.typography.headlineSmall, color = Ink)
                             Text("Войдите на сайте магазина. Карта появится в кошельке, когда магазин выдаст код.",
                                 color = Muted, textAlign = TextAlign.Center)
-                            Text("Для обновления QR и баланса нужен интернет. Вход сохранится на этом телефоне.",
+                            Text("Для обновления кода и баланса нужен интернет. Вход сохранится на этом телефоне.",
                                 color = Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
                             WalletPrimaryButton(onClick = session::open, modifier = Modifier.fillMaxWidth()) {
                                 Text("Войти в магазин")
@@ -183,15 +183,15 @@ internal fun LiveTicket(shop: LiveShop, code: LiveReply.Code, canRefresh: Boolea
     Surface(Modifier.fillMaxWidth(), shape = WalletShapes.large, color = Color.White, shadowElevation = 2.dp) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             LiveHeader(shop, code.points)
-            Image(bitmap = code.bitmap.asImageBitmap(), contentDescription = "Динамический QR " + shop.title,
-                filterQuality = FilterQuality.None, modifier = Modifier.padding(14.dp).widthIn(max = 302.dp)
-                    .fillMaxWidth().aspectRatio(1f).testTag("live-qr"))
+            Image(bitmap = code.bitmap.asImageBitmap(), contentDescription = (if(shop.pdf417)"Динамический штрихкод " else "Динамический QR ") + shop.title,
+                filterQuality = FilterQuality.None, modifier = Modifier.padding(14.dp).widthIn(max = if(shop.pdf417)350.dp else 302.dp)
+                    .fillMaxWidth().aspectRatio(code.bitmap.width.toFloat()/code.bitmap.height).testTag("live-qr"))
         }
     }
     OutlinedButton(onClick = refresh, enabled = canRefresh, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
         Icon(Icons.Default.Refresh, null)
         Spacer(Modifier.width(8.dp))
-        Text("Обновить QR")
+        Text(if(shop.pdf417)"Обновить код" else "Обновить QR")
     }
     Text("Код обновляется автоматически", textAlign = TextAlign.Center,
         color = Muted, style = MaterialTheme.typography.bodyMedium)
@@ -205,10 +205,10 @@ private fun LiveHeader(shop: LiveShop, points: String?) {
         Box(contentAlignment = Alignment.CenterStart) {
             MatteCardBackground(colors, Modifier.matchParentSize(), compact = true)
             Column(Modifier.fillMaxWidth(0.65f).padding(start = 20.dp, top = 23.dp, bottom = 18.dp)) {
-                Text(if (shop == LiveShop.X5) "X5 Клуб" else "Магнит Плюс", color = ink,
+                Text(shop.club, color = ink,
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (points != null) {
-                    Text("Бонусы", color = ink, style = MaterialTheme.typography.bodyMedium)
+                    Text(shop.pointsLabel, color = ink, style = MaterialTheme.typography.bodyMedium)
                     Text(points, color = ink, style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold, modifier = Modifier.testTag("live-balance"))
                 }

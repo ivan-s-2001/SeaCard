@@ -22,7 +22,7 @@ import org.json.JSONObject
 import kotlin.coroutines.resume
 
 internal sealed interface LiveReply {
-    class Code(val bitmap: Bitmap, val points: String?) : LiveReply
+    class Code(val bitmap: Bitmap, val points: String?, val displayMs:Long=LivePolicy.REFRESH_MS) : LiveReply
     enum class Issue : LiveReply { LOGIN, CHOOSE, BLOCKED, UNKNOWN, CHANGED, NETWORK }
 }
 
@@ -77,22 +77,48 @@ internal class LiveReader(private val shop: LiveShop, private val script: String
                 "ready" -> Unit
                 else -> return LiveReply.Issue.UNKNOWN
             }
-            val bitmap = runCatching {
-                when (shop) {
+            val displayMs=when(shop){
+                LiveShop.DIXY,LiveShop.LENTA -> LivePolicy.validDisplayMs(reply.opt("validMs"))
+                    ?:return LiveReply.Issue.UNKNOWN
+                else -> LivePolicy.REFRESH_MS
+            }
+            val bitmap=runCatching {
+                when(shop){
                     LiveShop.X5 -> png(reply.getString("png"))
-                    LiveShop.MAGNIT -> {
-                        val value = LivePolicy.magnitPayload(reply.opt("identifier") as? String,
-                            reply.opt("temporary") as? String) ?: return LiveReply.Issue.UNKNOWN
-                        val matrix = QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, 768, 768,
-                            mapOf(EncodeHintType.MARGIN to 4, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.Q))
-                        val pixels = IntArray(matrix.width * matrix.height) { i ->
-                            if (matrix[i % matrix.width, i / matrix.width]) 0xff000000.toInt() else -1
-                        }
-                        Bitmap.createBitmap(pixels, matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
+                    LiveShop.MAGNIT -> qr(LivePolicy.magnitPayload(reply.opt("identifier") as? String,
+                        reply.opt("temporary") as? String)?:return LiveReply.Issue.UNKNOWN)
+                    LiveShop.DIXY -> {
+                        val payload=(reply.opt("payload") as? String)?:return LiveReply.Issue.UNKNOWN
+                        require(payload.length<=300)
+                        val signed=JSONObject(payload)
+                        require(signed.optString("id").matches(Regex("[0-9]{10,24}"))&&
+                            signed.optString("h").matches(Regex("[0-9a-fA-F]{16,128}")))
+                        val issued=signed.opt("t") as? Number?:return LiveReply.Issue.UNKNOWN
+                        val age=System.currentTimeMillis()-issued.toLong()*1000L
+                        require(age in -10_000L until 45_000L)
+                        qr(payload)
+                    }
+                    LiveShop.LENTA -> {
+                        val payload=LivePolicy.lentaPayload(reply.opt("payload") as? String)?:return LiveReply.Issue.UNKNOWN
+                        // PDF417, exactly the retailer-issued string, not an invented QR.
+                        val matrix=com.google.zxing.pdf417.PDF417Writer().encode(payload,BarcodeFormat.PDF_417,
+                            1000,240,mapOf(EncodeHintType.MARGIN to 8,EncodeHintType.CHARACTER_SET to "US-ASCII"))
+                        matrixBitmap(matrix)
                     }
                 }
-            }.getOrNull() ?: return LiveReply.Issue.UNKNOWN
-            return LiveReply.Code(bitmap, LivePolicy.balance(reply.opt("balance")))
+            }.getOrNull()?:return LiveReply.Issue.UNKNOWN
+            return LiveReply.Code(bitmap,LivePolicy.balance(reply.opt("balance")),displayMs)
+        }
+
+        private fun qr(value:String):Bitmap {
+            val matrix=QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,768,768,
+                mapOf(EncodeHintType.MARGIN to 4,EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.Q))
+            return matrixBitmap(matrix)
+        }
+
+        private fun matrixBitmap(matrix:com.google.zxing.common.BitMatrix):Bitmap {
+            val pixels=IntArray(matrix.width*matrix.height){i->if(matrix[i%matrix.width,i/matrix.width])0xff000000.toInt() else -1}
+            return Bitmap.createBitmap(pixels,matrix.width,matrix.height,Bitmap.Config.ARGB_8888)
         }
 
         private fun png(base64: String): Bitmap {

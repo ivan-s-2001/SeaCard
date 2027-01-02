@@ -48,6 +48,18 @@ class LivePolicyTest {
             assertNull(LivePolicy.balance(v))
     }
 
+    @Test fun additionalShopOriginsAndFormatsStayBounded() {
+        assertFalse(LiveShop.DIXY.checkout("https://dixy.ru/history/"))
+        assertFalse(LiveShop.LENTA.checkout("https://lenta.com/my-account/orders/"))
+        assertFalse(LiveShop.LENTA.allows("https://lenta.com.evil.test/"))
+        assertEquals("P001122334455;A",LivePolicy.lentaPayload("P001122334455;A"))
+        assertNull(LivePolicy.lentaPayload("001122334455"))
+        assertNull(LivePolicy.lentaPayload("P001122334455;"))
+        assertEquals(17000L,LivePolicy.validDisplayMs(17000))
+        assertNull(LivePolicy.validDisplayMs(100000))
+        assertNull(LivePolicy.validDisplayMs(0))
+    }
+
     @Test fun connectedOnlyOnOptInAndNotALocalPayload() {
         val shops = mapOf(LiveShop.X5 to true, LiveShop.MAGNIT to false)
         val x5 = liveFaces(shops, "х5 клуб", true).single()

@@ -115,6 +115,51 @@ class LiveCheckoutTest {
         assertEquals(LiveReply.Issue.UNKNOWN,LiveReader.decode(LiveShop.X5,synthetic))
     }
 
+    @Test fun dixyScansExactSignedValueAndZeroBalance() {
+        val payload=org.json.JSONObject().put("id","001122334455")
+            .put("t",System.currentTimeMillis()/1000).put("h","0123456789abcdef").toString()
+        val paths=CopyOnWriteArrayList<String>()
+        fixture(LiveShop.DIXY,{path->
+            paths+=path
+            if(path=="/ajax/ajax.php")json(org.json.JSONObject().put("success",true)
+                .put("template",org.json.JSONObject().put("QR",payload).put("card","001122334455").put("balance",0)).toString())
+            else page()
+        }){reader,web->
+            val result=reader.read(web) as LiveReply.Code
+            assertEquals(payload,scan(result))
+            assertEquals("0",result.points)
+            assertTrue(result.displayMs in 1000L..45000L)
+        }
+        assertEquals(1,paths.count{it=="/ajax/ajax.php"})
+    }
+
+    @Test fun lentaUsesPdf417NotQrAndServerLifetime() {
+        val payload="P001122334455;SYNTHETIC-017"
+        val calls=CopyOnWriteArrayList<String>()
+        fixture(LiveShop.LENTA,{path->
+            calls+=path
+            when(path){
+                "/api-gateway/v1/users/bonuscards"->json("""{"timeInterval":17,"cards":[{"cardStatus":"active","cardCode":"$payload"}]}""")
+                "/api-gateway/v1/users/loyalty/profile"->json("""{"bonus":{"points":12.5}}""")
+                else->page()
+            }
+        }){reader,web->
+            val result=reader.read(web) as LiveReply.Code
+            assertEquals("12,5",result.points)
+            assertEquals(17000L,result.displayMs)
+            assertEquals(payload,scan(result))
+            val b=result.bitmap
+            assertTrue(b.width>b.height)
+            // Confirm format with quiet zone; never turn the retailer's PDF417 into QR.
+            val margin=32;val w=b.width+margin*2;val h=b.height+margin*2
+            val padded=IntArray(w*h){-1}
+            b.getPixels(padded,w*margin+margin,w,0,0,b.width,b.height)
+            val decoded=MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(w,h,padded))))
+            assertEquals(BarcodeFormat.PDF_417,decoded.barcodeFormat)
+        }
+        assertFalse(calls.any{it.contains("history")||it.contains("promotions")||it.contains("coupon")})
+    }
+
     @Test fun x5DoesNotGuessBetweenTwoCards() {
         fixture(LiveShop.X5, { page("<a href='/lk/cards/001122334455'>A</a><a href='/lk/cards/001122334466'>B</a>") }) { reader, web ->
             assertEquals(LiveReply.Issue.CHOOSE, reader.read(web))

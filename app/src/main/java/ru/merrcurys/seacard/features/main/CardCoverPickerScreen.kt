@@ -3,7 +3,6 @@ package ru.merrcurys.seacard.features.main
 import ru.merrcurys.seacard.core.design.wallet.*
 import ru.merrcurys.seacard.features.wallet.searchKey
 import ru.merrcurys.seacard.features.live.LiveShop
-import ru.merrcurys.seacard.features.live.openCard
 import ru.merrcurys.seacard.features.wallet.storeKeys
 
 import android.graphics.drawable.BitmapDrawable
@@ -216,28 +215,19 @@ fun CardCoverPickerScreen(
                             items(filteredCovers, key = { it }) { coverName ->
                                 val assetPath = "cards/$coverName"
                                 val displayName = coverNameMap[coverName] ?: coverName.substringBeforeLast('.')
-                                val live = liveFiles[coverName]
-                                Surface(onClick = {
-                                    if (live == null) onCoverSelected(assetPath)
-                                    else { onBack(); live.openCard(context) }
-                                }, shape=WalletShapes.large,color=Color.Transparent) {
+                                Surface(onClick = { onCoverSelected(assetPath) }, shape=WalletShapes.large,color=Color.Transparent) {
                                     if(largeText){
                                         Row(Modifier.fillMaxWidth().heightIn(min=76.dp).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
                                             CatalogueCover(assetPath,displayName,illustrated,Modifier.width(88.dp).aspectRatio(1.574f),false)
                                             Spacer(Modifier.width(WalletGrid.M))
                                             Column(Modifier.weight(1f)) {
                                                 Text(displayName,style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
-                                                if (live != null) Text("Динамический QR", style=MaterialTheme.typography.labelMedium, color=Muted)
                                             }
                                         }
                                     }else{
                                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
                                             CatalogueCover(assetPath,displayName,illustrated,Modifier.fillMaxWidth().aspectRatio(1.574f),true)
-                                            if (live != null) {
-                                                Text(displayName, style=MaterialTheme.typography.bodyMedium, modifier=Modifier.padding(horizontal=4.dp))
-                                                Text("Динамический QR", style=MaterialTheme.typography.labelMedium, color=Muted, modifier=Modifier.padding(horizontal=4.dp))
-                                            }
-                                            else if(!illustrated || coverName !in localCatalog)Text(displayName,style=MaterialTheme.typography.bodyMedium,
+                                            if(!illustrated || coverName !in localCatalog)Text(displayName,style=MaterialTheme.typography.bodyMedium,
                                                 maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=4.dp,vertical=2.dp))
                                         }
                                     }

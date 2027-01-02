@@ -190,10 +190,10 @@ class WalletFlowTest {
 
     @Test fun liveCardsRequireOptInAndCancellingLeavesNoEntry() {
         ui.waitUntil(20_000){ui.onAllNodesWithText("Добавить карту").fetchSemanticsNodes().isNotEmpty()}
-        for (shop in listOf("Пятёрочка","Магнит")) {
+        for (shop in listOf("Пятёрочка","Магнит","Дикси","Лента")) {
             ui.onNodeWithText("Добавить карту").performClick()
-            ui.onNodeWithText("Динамический QR").performScrollTo().performClick()
-            ui.onNodeWithText(shop).performClick()
+            ui.onNodeWithText("Динамический код").performScrollTo().performClick()
+            ui.onNodeWithText(shop).performScrollTo().performClick()
             ui.waitUntil(15_000){ui.onAllNodesWithText("Войти в магазин").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
             ui.onNodeWithText("Войти в магазин").performScrollTo().assertIsDisplayed()
             ui.onNodeWithTag("live-qr").assertDoesNotExist()

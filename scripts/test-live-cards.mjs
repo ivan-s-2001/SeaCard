@@ -17,11 +17,14 @@ function page(url, serve, links = [], images = []) {
   const window = {};
   const location = new URL(url);
   const checkout = runInNewContext(script, {
-    window, self: window, top: window, URL, location, AbortController, setTimeout, clearTimeout, FileReader,
+    window, self: window, top: window, URL, location, AbortController, setTimeout, clearTimeout, FileReader, FormData,
     document: {images: images.map(src => ({src})), querySelectorAll: () => links.map(href => ({href}))},
     fetch: async (path, init) => {
       calls.push(path);
-      assert.equal(init.method, 'GET');
+      if (path==='/ajax/ajax.php') {
+        assert.equal(init.method,'POST');
+        assert.equal(init.body.get('action'),'personal_main_menu');
+      }else assert.equal(init.method, 'GET');
       assert.equal(init.credentials, 'same-origin');
       assert.equal(init.mode, 'same-origin');
       assert.equal(init.cache, 'no-store');
@@ -109,4 +112,62 @@ test('Sign-in, rate limits, invalid origin and cancellation never yield a code',
   portal.checkout('MAGNIT','start',42);
   portal.checkout('MAGNIT','cancel',42);
   assert.equal(portal.checkout('MAGNIT','take',42).state,'page');
+});
+
+test('Dixy uses signed QR from current session without modifying it; only menu, zero balance',async()=>{
+  const payload=JSON.stringify({id:card,t:Math.floor(Date.now()/1000),h:'0123456789abcdef'});
+  const dixy=page('https://dixy.ru/',()=>Response.json({success:true,template:{card,QR:payload,balance:0}}));
+  const result=await dixy.read('DIXY');
+  assert.equal(result.state,'ready');
+  assert.equal(result.payload,payload);
+  assert.equal(result.balance,0);
+  assert.ok(result.validMs>0&&result.validMs<=45000);
+  assert.deepEqual(dixy.calls,['/ajax/ajax.php']);
+});
+
+test('Dixy rejects expired, conflicting card, inactive session or wrong origin',async()=>{
+  const valid={id:card,t:Math.floor(Date.now()/1000),h:'0123456789abcdef'};
+  for(const [template,state] of [
+    [{card:'222222222222',QR:JSON.stringify(valid)},'format'],
+    [{card,QR:JSON.stringify({...valid,t:valid.t-61})},'format'],
+    [{card,QR:JSON.stringify({...valid,h:'fake'})},'format'],[{},'login']
+  ]) {
+    const dixy=page('https://dixy.ru/',()=>Response.json({success:true,template}));
+    assert.equal((await dixy.read('DIXY')).state,state);
+  }
+  const invalid=page('https://dixy.ru.evil.test/',null);
+  assert.equal((await invalid.read('DIXY')).state,'page');
+  assert.deepEqual(invalid.calls,[]);
+});
+
+test('Lenta uses active PDF417 payload and server TTL, points independently',async()=>{
+  const code='P'+card+';SYNTHETIC-017';
+  const site=page('https://lenta.com/my-account/loyalty/',path=>{
+    if(path.endsWith('/bonuscards')) return Response.json({timeInterval:17,cards:[
+      {cardStatus:'inactive',cardCode:'P222222222222;ignored'},
+      {cardStatus:'active',cardCode:code},
+      {cardStatus:'active',cardType:'pro',cardCode:'P333333333333;other'}]});
+    return Response.json({bonus:{points:0}});
+  });
+  const result=await site.read('LENTA');
+  assert.equal(result.state,'ready');
+  assert.equal(result.payload,code);
+  assert.equal(result.validMs,17000);
+  assert.equal(result.balance,0);
+  assert.deepEqual(site.calls,['/api-gateway/v1/users/bonuscards','/api-gateway/v1/users/loyalty/profile']);
+});
+
+test('Lenta refuses ambiguous, inactive, wrong format and verification denial',async()=>{
+  const c={cardStatus:'active',cardCode:'P'+card+';X'};
+  for(const [data,state] of [[{timeInterval:10,cards:[c,{...c,cardCode:'P222222222222;Y'}]},'choose'],
+    [{timeInterval:10,cards:[{...c,cardStatus:'inactive'}]},'format'],
+    [{timeInterval:0,cards:[c]},'format'],
+    [{timeInterval:10,cards:[{...c,cardCode:card}]},'format']]){
+    const site=page('https://lenta.com/my-account/loyalty/',()=>Response.json(data));
+    assert.equal((await site.read('LENTA')).state,state);
+    assert.equal(site.calls.length,1);
+  }
+  const denied=page('https://lenta.com/my-account/loyalty/',()=>new Response('',{status:403}));
+  assert.equal((await denied.read('LENTA')).state,'blocked');
+  assert.equal(denied.calls.length,1);
 });

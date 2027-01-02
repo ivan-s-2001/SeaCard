@@ -163,7 +163,7 @@ internal class LiveSession(
         val browser = web
         if (browser == null || rejected || !shop.allows(browser.url)) return open()
         manualSite = true
-        site("Откройте карту магазина и нажмите «Показать QR».")
+        site("Откройте карту магазина и нажмите «Показать код».")
     }
 
     fun refresh() {
@@ -196,23 +196,26 @@ internal class LiveSession(
             delay(300)
             while (isActive && foreground && document == version) {
                 val started = SystemClock.elapsedRealtime()
+                var displayMs=LivePolicy.REFRESH_MS
                 var reply = reader.read(browser)
                 // Client-side rendering can insert the X5 card after onPageFinished.
                 for (wait in listOf(400L, 900L, 1500L)) {
-                    if (reply != Issue.CHOOSE) break
+                    if (reply != Issue.CHOOSE || shop!=LiveShop.X5) break
                     delay(wait)
                     reply = reader.read(browser)
                 }
                 if (!foreground || document != version || !isActive) return@launch
                 when (reply) {
-                    Issue.CHOOSE -> return@launch site("Выберите карту X5 и нажмите «Показать QR».")
-                    Issue.LOGIN, Issue.CHANGED -> return@launch site("Войдите на сайте магазина и нажмите «Показать QR».")
+                    Issue.CHOOSE -> return@launch site("Выберите карту магазина и нажмите «Показать код».")
+                    Issue.LOGIN, Issue.CHANGED -> return@launch site("Войдите на сайте магазина и нажмите «Показать код».")
                     Issue.BLOCKED -> return@launch fail("Магазин временно ограничил запросы. Попробуйте позже.")
                     Issue.NETWORK -> return@launch fail("Не удалось обновить QR. Проверьте интернет.")
-                    Issue.UNKNOWN -> return@launch fail("Магазин не вернул QR-код. Проверьте карту на сайте.")
+                    Issue.UNKNOWN -> return@launch fail("Магазин не вернул код. Проверьте карту на сайте.")
                     is LiveReply.Code -> {
                         val now = SystemClock.elapsedRealtime()
-                        if (!LivePolicy.current(started, now)) return@launch fail("Обновите код перед показом.")
+                        displayMs=reply.displayMs
+                        if (!LivePolicy.current(started, now) || started+displayMs-now<1000)
+                            return@launch fail("Обновите код перед показом.")
                         code = reply
                         stage = Stage.CODE
                         if (!linked) {
@@ -221,9 +224,9 @@ internal class LiveSession(
                         }
                     }
                 }
-                delay(LivePolicy.MANUAL_MS)
+                delay(minOf(LivePolicy.MANUAL_MS,(started+displayMs-SystemClock.elapsedRealtime()).coerceAtLeast(0)))
                 canRefresh = true
-                delay((started + LivePolicy.REFRESH_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+                delay((started + displayMs - SystemClock.elapsedRealtime()).coerceAtLeast(0))
                 code = null
                 canRefresh = false
                 stage = Stage.LOADING
