@@ -5,11 +5,11 @@ android {
     compileSdk = 37
     compileSdkMinor = 2
     defaultConfig {
-        applicationId = "ru.merrcurys.seacard.quick"
+        applicationId = "ru.ivansmirnov.karman"
         minSdk = 28
         targetSdk = 37
-        versionCode = 30
-        versionName = "4.0.0-watch-preview"
+        versionCode = 31
+        versionName = "4.0.1-watch"
     }
     sourceSets.getByName("main").java.srcDir(rootProject.file("shared/watch/src/main/java"))
     compileOptions {

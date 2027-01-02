@@ -339,22 +339,28 @@ class QuickCardActivity : ComponentActivity() {
                 }else 0
                 val availableWidth=codeBox.width-codeBox.paddingLeft-codeBox.paddingRight
                 val availableHeight=codeBox.height-codeBox.paddingTop-codeBox.paddingBottom-numberReserve
-                val side=minOf(availableWidth,if(square)availableHeight else availableHeight*3)
                 lifecycleScope.launch {
-                    val bitmap=withContext(Dispatchers.IO) { QuickBarcode.bitmap(result.code,result.type,side) }
+                    val bitmap=withContext(Dispatchers.IO) {
+                        // Same format encoder as the original SeaCard detail and editor.
+                        ru.merrcurys.seacard.core.barcode.generateBarcodeBitmap(result.code,result.type)
+                    }
                     if(generation!=token) { bitmap?.recycle(); return@launch }
                     if(bitmap==null) showMessage(if(result.type=="none") "У карты нет кода" else "Не удалось показать код. Откройте редактирование.")
                     else {
                         codeBox.removeAllViews()
                         val image=ImageView(this@QuickCardActivity).apply {
-                            scaleType=ImageView.ScaleType.CENTER
+                            scaleType=ImageView.ScaleType.FIT_CENTER
+                            setPadding(dp(8),dp(8),dp(8),dp(8))
                             bitmap.density=resources.displayMetrics.densityDpi
                             setImageDrawable(BitmapDrawable(resources,bitmap).apply { isFilterBitmap=false })
                             setBackgroundColor(Color.WHITE)
                         }
                         val scanGroup=LinearLayout(this@QuickCardActivity).apply {
                             orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER
-                            addView(image,LinearLayout.LayoutParams(bitmap.width,bitmap.height))
+                            val boundWidth=(availableWidth-dp(16)).coerceAtLeast(1)
+                            val boundHeight=(availableHeight-dp(16)).coerceAtLeast(1)
+                            val ratio=minOf(1f,boundWidth.toFloat()/bitmap.width,boundHeight.toFloat()/bitmap.height)
+                            addView(image,LinearLayout.LayoutParams((bitmap.width*ratio).toInt().coerceAtLeast(1)+dp(16),(bitmap.height*ratio).toInt().coerceAtLeast(1)+dp(16)))
                             if(valueView.text.isNotBlank()){
                                 (valueView.parent as? android.view.ViewGroup)?.removeView(valueView)
                                 addView(valueView,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})

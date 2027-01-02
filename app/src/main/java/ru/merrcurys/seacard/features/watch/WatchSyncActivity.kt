@@ -118,7 +118,7 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
         if(!::sync.isInitialized||!::export.isInitialized)return
         val count=choices.count{it.second.isChecked}
         val can=confirm.isChecked && count in 1..WatchPayload.MAX_CARDS
-        sync.isEnabled=can&&!pendingSend && packageName=="ru.merrcurys.seacard.quick"
+        sync.isEnabled=can&&!pendingSend && packageName=="ru.ivansmirnov.karman"
         export.isEnabled=can&&!pendingSend
         if(count>WatchPayload.MAX_CARDS) status.text="Можно передать до 100 карт за один раз."
     }
@@ -126,7 +126,7 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
         choices.filter{it.second.isChecked}.map{it.first}
     private fun push(remove:Boolean) {
         if(pendingSend)return
-        if(packageName!="ru.merrcurys.seacard.quick") {
+        if(packageName!="ru.ivansmirnov.karman") {
             status.text="Wear OS требует основную сборку «Карман».";return
         }
         val selection=if(remove)emptyList() else selected()

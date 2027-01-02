@@ -41,8 +41,8 @@ android {
     defaultConfig {
         minSdk = 28
         targetSdk = 37
-        versionCode = 55
-        versionName = "4.0.0"
+        versionCode = 56
+        versionName = "4.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -81,7 +81,7 @@ android {
     productFlavors {
         create("merrcurys") {
             dimension = "brand"
-            applicationId = "ru.merrcurys.seacard.quick"
+            applicationId = "ru.ivansmirnov.karman"
             signingConfig = if (hasMerrcurysKey) {
                 signingConfigs.getByName("merrcurys")
             } else {

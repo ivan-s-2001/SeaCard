@@ -300,6 +300,7 @@ private fun CardCover(card: CardModel, dark: Boolean) {
 
 class MainActivity : ComponentActivity() {
 
+    private val githubUpdater by lazy { ru.merrcurys.seacard.core.update.GithubUpdater(this) }
     private var playUpdateController: PlayInAppUpdateController? = null
     private var ruStoreUpdateController: RuStoreInAppUpdateController? = null
     private val installSource: AppInstallSource by lazy { AppInstallSource.detect(this) }
@@ -313,7 +314,7 @@ class MainActivity : ComponentActivity() {
                 playUpdateController = PlayInAppUpdateController(this).also { it.checkOnLaunch() }
             AppInstallSource.RU_STORE ->
                 ruStoreUpdateController = RuStoreInAppUpdateController(this).also { it.checkOnLaunch() }
-            AppInstallSource.UNKNOWN -> Unit
+            AppInstallSource.UNKNOWN -> githubUpdater.check()
         }
 
         // Самовосстановление виджета при открытии приложения. Раньше вызов был в
@@ -396,7 +397,7 @@ class MainActivity : ComponentActivity() {
                             onChooseCover={viewModel.selectTab(TabSelection.All);viewModel.setShowCoverPicker(true)},
                             onManage={showManager=true},
                             onSettings={settingsLauncher.launch(Intent(context,SettingsActivity::class.java))},
-                            onPurchases={showPurchases=true}
+                            onPurchases={showPurchases=true},onUpdates={githubUpdater.check(true)}
                         ) }
                     } else {
                         MainScreen(

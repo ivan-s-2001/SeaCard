@@ -6,7 +6,7 @@ import org.json.JSONTokener
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-data class ReceiptLine(val name:String,val quantity:String,val kopecks:Long)
+data class ReceiptLine(val name:String,val quantity:String,val kopecks:Long,val unitKopecks:Long?=null)
 data class DetailedReceipt(val fiscal:FiscalReceipt,val shop:String,val lines:List<ReceiptLine>)
 
 /** Local import of recognizable fiscal receipt JSON (no login or private endpoint). */
@@ -41,8 +41,8 @@ object ReceiptImport {
             val name=o.getString("name").trim().take(250);require(name.isNotEmpty())
             val q=o.optString("quantity","1");require(q.length<=30&&q.toBigDecimalOrNull()?.signum()==1)
             val sum=o.getLong("sum");require(sum>=0)
-            ReceiptLine(name,q,sum)
+            ReceiptLine(name,q,sum,if(o.has("price")&&!o.isNull("price"))o.getLong("price").takeIf{it>=0} else null)
         }
     }
-    fun encodeLines(lines:List<ReceiptLine>):String=JSONArray().apply{lines.forEach{put(JSONObject().put("name",it.name).put("quantity",it.quantity).put("sum",it.kopecks))}}.toString()
+    fun encodeLines(lines:List<ReceiptLine>):String=JSONArray().apply{lines.forEach{line->put(JSONObject().put("name",line.name).put("quantity",line.quantity).put("sum",line.kopecks).apply{line.unitKopecks?.let{price->put("price",price)}})}}.toString()
 }

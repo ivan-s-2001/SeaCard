@@ -69,7 +69,7 @@ private fun LazyItemScope.walletMotion():Modifier = Modifier.animateItem(fadeInS
 @Composable
 fun WalletHome(
     cards:List<Card>, ready:Boolean, favorites:List<Long>,
-    onCard:(Card,CardMotionOrigin?)->Unit, onAdd:()->Unit, onChooseCover:()->Unit, onManage:()->Unit, onSettings:()->Unit, onPurchases:()->Unit={}
+    onCard:(Card,CardMotionOrigin?)->Unit, onAdd:()->Unit, onChooseCover:()->Unit, onManage:()->Unit, onSettings:()->Unit, onPurchases:()->Unit={},onUpdates:()->Unit={}
 ) {
     val context=LocalContext.current
     val prefs=remember(context){context.getSharedPreferences("online-wallet-shortcuts",Context.MODE_PRIVATE)} // retain list preference from prior versions
@@ -113,6 +113,7 @@ fun WalletHome(
                                 DropdownMenuItem(text={Text("Часы")},leadingIcon={Icon(Icons.Default.Watch,null)},onClick={
                                     menu=false;context.startActivity(Intent(context,WatchSyncActivity::class.java))
                                 })
+                                DropdownMenuItem(text={Text("Обновления")},leadingIcon={Icon(Icons.Default.Sync,null)},onClick={menu=false;onUpdates()})
                                 DropdownMenuItem(text={Text("Настройки")},leadingIcon={Icon(Icons.Default.Settings,null)},onClick={menu=false;onSettings()})
                             }
                         }
