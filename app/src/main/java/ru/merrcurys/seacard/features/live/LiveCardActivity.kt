@@ -8,13 +8,18 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,10 +28,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
@@ -53,7 +63,9 @@ class LiveCardActivity : ComponentActivity() {
         current = session
         setContent {
             SeaCardTheme {
-                val visible = session.stage == Stage.CODE && session.code != null
+                // Keep screen brightness stable across a refresh of an already linked card.
+                val visible = (session.stage == Stage.CODE && session.code != null) ||
+                    (session.linked && session.stage==Stage.LOADING)
                 DisposableEffect(visible) {
                     if (visible) {
                         val prefs=getSharedPreferences(SettingsKeys.PREFS_NAME,MODE_PRIVATE)
@@ -77,98 +89,75 @@ class LiveCardActivity : ComponentActivity() {
     override fun onDestroy() { current?.close(); current = null; super.onDestroy() }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LiveCheckout(session: LiveSession, exit: (Boolean) -> Unit) {
     val shop = session.shop
     var menu by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     BackHandler { exit(false) }
-    Scaffold(containerColor = Bg, contentWindowInsets = WindowInsets.safeDrawing, topBar = {
-        TopAppBar(
-            title = { Text(shop.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
-            navigationIcon = { IconButton(onClick = { exit(false) }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Кошелёк")
-            } },
-            actions = {
-                if (session.linked) IconButton(onClick = session::toggleFavorite) {
-                    Icon(if (session.favorite) Icons.Default.Star else Icons.Default.StarBorder,
-                        if (session.favorite) "Из избранного" else "В избранное", tint = Accent)
-                }
-                if (session.linked || session.web != null) Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Действия с картой") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Войти заново") },
-                            onClick = { menu = false; session.showSite() })
-                        DropdownMenuItem(text = { Text("Отключить карту") },
-                            onClick = { menu = false; removing = true })
-                    }
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg)
-        )
-    }) { insets ->
-        val showSite = session.stage == Stage.SITE
-        Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            if (showSite) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = WalletGrid.Edge),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Lock, null, tint = Muted, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(WalletGrid.S))
-                    Text(session.domain, Modifier.weight(1f), color = Muted,
-                        style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    TextButton(onClick = session::refresh) { Text("Готово") }
-                }
-                Text(session.message, Modifier.fillMaxWidth().padding(horizontal = WalletGrid.Edge)
-                    .padding(bottom = WalletGrid.S), color = Muted, style = MaterialTheme.typography.bodyMedium)
+    val showSite=session.stage==Stage.SITE
+    Box(Modifier.fillMaxSize().background(Bg).safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter) {
+        Column(Modifier.widthIn(max=CheckoutDesign.MAX_CONTENT.dp).fillMaxSize()
+            .padding(horizontal=CheckoutDesign.EDGE.dp).padding(top=CheckoutDesign.TOP.dp,bottom=CheckoutDesign.BOTTOM.dp),
+            horizontalAlignment=Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                CheckoutButton("←  Кошелёк",onClick={exit(false)})
+                Spacer(Modifier.weight(1f))
             }
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
-                // Attach a page only for explicit interaction with the store.
-                // The checkout has no web layer, even behind the ticket.
-                if (showSite) {
-                    session.web?.let { browser ->
-                        key(browser) {
-                            AndroidView(factory = { browser },
-                                modifier = Modifier.fillMaxSize().testTag("store-login"),
-                                onRelease = { (it.parent as? ViewGroup)?.removeView(it) })
-                        }
+            Spacer(Modifier.height(CheckoutDesign.GAP.dp))
+            if(showSite){
+                // WebView is attached only for explicit sign-in. The checkout never contains a web layer.
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Icon(Icons.Default.Lock,null,tint=Muted,modifier=Modifier.size(16.dp))
+                    Spacer(Modifier.width(WalletGrid.S))
+                    Text(session.domain,Modifier.weight(1f),color=Muted,
+                        style=MaterialTheme.typography.bodyMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    TextButton(onClick=session::refresh){Text("Готово")}
+                }
+                Text(session.message,Modifier.fillMaxWidth().padding(bottom=WalletGrid.S),color=Muted,
+                    style=MaterialTheme.typography.bodyMedium)
+                session.web?.let{browser ->
+                    key(browser){
+                        AndroidView(factory={browser},modifier=Modifier.fillMaxWidth().weight(1f).testTag("store-login"),
+                            onRelease={(it.parent as? ViewGroup)?.removeView(it)})
                     }
-                } else Column(Modifier.widthIn(max = WalletGrid.MaxContent).fillMaxSize()
-                    .background(Bg).verticalScroll(rememberScrollState()).padding(WalletGrid.Edge),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    when (session.stage) {
-                        Stage.INTRO -> {
-                            LiveHeader(shop, session.favorite)
-                            Text(if(shop.pdf417)"Динамический штрихкод" else "Динамический QR", style = MaterialTheme.typography.headlineSmall, color = Ink)
-                            Text("Войдите на сайте магазина. Карта появится в кошельке, когда магазин выдаст код.",
-                                color = Muted, textAlign = TextAlign.Center)
-                            Text("Для обновления кода и баланса нужен интернет. Вход сохранится на этом телефоне.",
-                                color = Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-                            WalletPrimaryButton(onClick = session::open, modifier = Modifier.fillMaxWidth()) {
-                                Text("Войти в магазин")
+                }
+            }else Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                horizontalAlignment=Alignment.CenterHorizontally){
+                when(session.stage){
+                    Stage.INTRO -> {
+                        LiveHeader(shop,session.favorite)
+                        Spacer(Modifier.height(CheckoutDesign.GAP.dp))
+                        Text(if(shop.pdf417)"Динамический штрихкод" else "Динамический QR",style=MaterialTheme.typography.titleLarge,color=Ink)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Войдите один раз. После этого код и баланс будут доступны прямо в кошельке.",color=Muted,textAlign=TextAlign.Center)
+                        Spacer(Modifier.height(16.dp))
+                        WalletPrimaryButton(onClick=session::open,modifier=Modifier.fillMaxWidth()){Text("Войти в магазин")}
+                    }
+                    Stage.CODE,Stage.LOADING,Stage.ERROR -> {
+                        LiveTicket(shop,session.code,session.canRefresh,session.favorite,
+                            favoriteAction=if(session.linked)session::toggleFavorite else null,
+                            error=if(session.stage==Stage.ERROR)session.message else null,
+                            close={exit(false)},
+                            refresh=if(session.stage==Stage.ERROR)session::open else session::refresh)
+                        if(session.linked||session.web!=null){
+                            Spacer(Modifier.height(CheckoutDesign.SMALL_GAP.dp))
+                            Box(Modifier.fillMaxWidth()){
+                                CheckoutButton("Настроить карту",Modifier.fillMaxWidth(),onClick={menu=true})
+                                DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                                    DropdownMenuItem(text={Text("Войти заново")},onClick={menu=false;session.showSite()})
+                                    DropdownMenuItem(text={Text("Отключить карту")},onClick={menu=false;removing=true})
+                                }
                             }
                         }
-                        Stage.CODE, Stage.LOADING -> {
-                            LiveTicket(shop, session.code, session.canRefresh, session.favorite, session::refresh)
-                        }
-                        Stage.ERROR -> {
-                            LiveHeader(shop, session.favorite)
-                            Text(session.message, textAlign = TextAlign.Center, color = Ink)
-                            WalletPrimaryButton(onClick = session::open, modifier = Modifier.fillMaxWidth()) {
-                                Text("Повторить")
-                            }
-                            if (session.web != null) TextButton(onClick = session::showSite) { Text("Войти заново") }
-                        }
-                        Stage.REMOVING -> {
-                            LiveHeader(shop, session.favorite)
-                            Spacer(Modifier.height(24.dp))
-                            CircularProgressIndicator(Modifier.size(36.dp))
-                            Text("Закрываем карту…", color = Muted)
-                        }
-                        Stage.SITE -> Unit
                     }
+                    Stage.REMOVING -> {
+                        LiveHeader(shop,session.favorite)
+                        Spacer(Modifier.height(24.dp))
+                        CircularProgressIndicator(Modifier.size(36.dp))
+                        Text("Закрываем карту…",color=Muted)
+                    }
+                    Stage.SITE -> Unit
                 }
             }
         }
@@ -181,43 +170,102 @@ private fun LiveCheckout(session: LiveSession, exit: (Boolean) -> Unit) {
     )
 }
 
+/** Same neutral action styling and dimensions as the native static checkout. */
 @Composable
-internal fun LiveTicket(shop: LiveShop, code: LiveReply.Code?, canRefresh: Boolean, star:Boolean=false, refresh: () -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = WalletShapes.large, color = Color.White, shadowElevation = 2.dp) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            LiveHeader(shop, star)
-            AndroidView(factory={TicketSeamView(it)},modifier=Modifier.fillMaxWidth().height(22.dp),
-                update={it.tone=MatteCardColors.of(shop.color).background})
-            Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically){
-                if(code?.points!=null){
-                    Text(shop.pointsLabel,color=Muted,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f))
-                    Text(code.points,color=Ink,fontWeight=FontWeight.Bold,
-                        style=MaterialTheme.typography.titleLarge,modifier=Modifier.testTag("live-balance"))
-                }
-            }
-            BoxWithConstraints(Modifier.padding(14.dp).widthIn(max=if(shop.pdf417)350.dp else 302.dp).fillMaxWidth()
-                .aspectRatio(if(shop.pdf417)4f else 1f),contentAlignment=Alignment.Center){
-                if(code==null) CircularProgressIndicator(Modifier.size(36.dp))
-                else Image(bitmap=code.bitmap.asImageBitmap(),
-                    contentDescription=(if(shop.pdf417)"Динамический штрихкод " else "Динамический QR ")+shop.title,
-                    filterQuality=FilterQuality.None,
-                    modifier=Modifier.fillMaxWidth().aspectRatio(code.bitmap.width.toFloat()/code.bitmap.height).testTag("live-qr"))
-            }
-        }
+private fun CheckoutButton(caption:String,modifier:Modifier=Modifier,enabled:Boolean=true,onClick:()->Unit){
+    val scale=LocalDensity.current.fontScale
+    OutlinedButton(onClick=onClick,modifier=modifier.height(CheckoutDesign.actionHeight(scale).dp),enabled=enabled,
+        shape=RoundedCornerShape(CheckoutDesign.ACTION_RADIUS.dp),border=BorderStroke(1.dp,Border),
+        colors=ButtonDefaults.outlinedButtonColors(containerColor=Panel,contentColor=Ink,
+            disabledContainerColor=Panel,disabledContentColor=Muted),
+        contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){
+        Text(caption,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=2,textAlign=TextAlign.Center,
+            overflow=TextOverflow.Ellipsis)
     }
-    OutlinedButton(onClick = refresh, enabled = canRefresh, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-        Icon(Icons.Default.Refresh, null)
-        Spacer(Modifier.width(8.dp))
-        Text(if(shop.pdf417)"Обновить код" else "Обновить QR")
-    }
-    Text("Код обновляется автоматически", textAlign = TextAlign.Center,
-        color = Muted, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
-private fun LiveHeader(shop:LiveShop, star:Boolean) {
+internal fun LiveTicket(shop:LiveShop,code:LiveReply.Code?,canRefresh:Boolean,star:Boolean=false,
+    favoriteAction:(()->Unit)?=null,error:String?=null,close:(()->Unit)?=null,refresh:()->Unit){
+    val config=LocalConfiguration.current
+    val compact=CheckoutDesign.compact(config.screenHeightDp,LocalDensity.current.fontScale)
+    val threshold=with(LocalDensity.current){80.dp.toPx()}
+    val closeNow by rememberUpdatedState(close)
+    var drag by remember { mutableFloatStateOf(0f) }
+    val visualDrag by animateFloatAsState(drag,animationSpec=if(drag>0f)snap() else tween(180),label="ticket-drag")
+    val dragModifier=if(close!=null&&!compact)Modifier.pointerInput(threshold){
+        detectVerticalDragGestures(onDragStart={drag=0f},onDragCancel={drag=0f},onDragEnd={
+            val dismiss=drag>=threshold
+            drag=0f
+            if(dismiss)closeNow?.invoke()
+        }){change,amount->
+            if(amount>0||drag>0){change.consume();drag=(drag+amount).coerceAtLeast(0f)}
+        }
+    }else Modifier
+    Surface(Modifier.fillMaxWidth().graphicsLayer{translationY=visualDrag*.65f}.testTag("live-ticket"),shape=WalletShapes.large,
+        color=Color(CheckoutDesign.PAPER),shadowElevation=CheckoutDesign.ELEVATION.dp){
+        BoxWithConstraints(Modifier.fillMaxWidth()){
+            val faceHeight=CheckoutDesign.faceHeight(maxWidth.value,compact)
+            val paperHeight=CheckoutDesign.paperHeight(!shop.pdf417,config.screenHeightDp,faceHeight.toInt(),compact)
+            Column(horizontalAlignment=Alignment.CenterHorizontally){
+                // Both kinds use the very same plastic and synchronised perforation.
+                LiveHeader(shop,star,dragModifier.testTag("live-face"))
+                AndroidView(factory={TicketSeamView(it)},modifier=Modifier.fillMaxWidth().height(CheckoutDesign.SEAM.dp),
+                    update={it.tone=MatteCardColors.of(shop.color).background})
+                Column(Modifier.fillMaxWidth().height(paperHeight.dp).testTag("live-paper")
+                    .padding(horizontal=CheckoutDesign.PAPER_PADDING.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally){
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top=12.dp,bottom=4.dp),
+                        contentAlignment=Alignment.Center){
+                        if(error!=null){
+                            Text(error,color=Color(CheckoutDesign.PAPER_INK),textAlign=TextAlign.Center,
+                                style=MaterialTheme.typography.bodyLarge)
+                        }else if(code==null){
+                            Column(horizontalAlignment=Alignment.CenterHorizontally){
+                                CircularProgressIndicator(Modifier.size(28.dp),color=Color(CheckoutDesign.PAPER_MUTED),strokeWidth=2.dp)
+                                Spacer(Modifier.height(12.dp))
+                                Text("Получаем код…",color=Color(CheckoutDesign.PAPER_MUTED),style=MaterialTheme.typography.bodyMedium)
+                            }
+                        }else{
+                            val ratio=code.bitmap.width.toFloat()/code.bitmap.height
+                            val w=minOf(maxWidth,maxHeight*ratio)
+                            Image(bitmap=code.bitmap.asImageBitmap(),
+                                contentDescription=(if(shop.pdf417)"Динамический штрихкод " else "Динамический QR ")+shop.title,
+                                filterQuality=FilterQuality.None,
+                                modifier=Modifier.size(w,w/ratio).testTag("live-qr"))
+                        }
+                    }
+                    // Metadata is a reserved strip, not another layout: absent balance never moves the QR.
+                    Row(Modifier.fillMaxWidth().height(CheckoutDesign.META_HEIGHT.dp).testTag("live-metadata"),
+                        verticalAlignment=Alignment.CenterVertically){
+                        if(code?.points!=null){
+                            Text(shop.pointsLabel,color=Color(CheckoutDesign.PAPER_MUTED),style=MaterialTheme.typography.bodyMedium,
+                                modifier=Modifier.weight(1f))
+                            Text(code.points,color=Color(CheckoutDesign.PAPER_INK),fontWeight=FontWeight.Bold,
+                                style=MaterialTheme.typography.titleLarge,modifier=Modifier.testTag("live-balance"))
+                        }else{
+                            Text(if(error!=null)"Код недоступен" else if(code==null)"Обновление…" else "Баланс недоступен",
+                                color=Color(CheckoutDesign.PAPER_MUTED),style=MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(CheckoutDesign.GAP.dp))
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(CheckoutDesign.SMALL_GAP.dp)){
+        if(favoriteAction!=null)CheckoutButton(if(star)"★ Избранное" else "☆ В избранное",Modifier.weight(1f),onClick=favoriteAction)
+        CheckoutButton(if(error!=null)"Повторить" else if(shop.pdf417)"Обновить код" else "Обновить QR",
+            Modifier.weight(1f),enabled=canRefresh||error!=null,onClick=refresh)
+    }
+}
+
+@Composable
+private fun LiveHeader(shop:LiveShop,star:Boolean,modifier:Modifier=Modifier){
+    val config=LocalConfiguration.current
+    val compact=CheckoutDesign.compact(config.screenHeightDp,LocalDensity.current.fontScale)
     BoxWithConstraints(Modifier.fillMaxWidth()){
-        SharedCardFace(WalletFace(shop),star,Modifier.fillMaxWidth()
-            .height((maxWidth/1.62f).coerceIn(148.dp,232.dp)))
+        SharedCardFace(WalletFace(shop),star,modifier.fillMaxWidth()
+            .height(CheckoutDesign.faceHeight(maxWidth.value,compact).dp))
     }
 }

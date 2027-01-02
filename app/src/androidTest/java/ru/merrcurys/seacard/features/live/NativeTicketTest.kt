@@ -12,6 +12,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
@@ -29,6 +30,12 @@ import ru.merrcurys.seacard.core.design.wallet.WalletGrid
 class NativeTicketTest {
     @get:Rule val ui = createComposeRule()
 
+    private fun capture(name:String){
+        val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("screencap -p /sdcard/Download/seacard-$name.png")
+        ).use{it.readBytes()}
+    }
     private fun displayedValue(): String {
         val bitmap = ui.onNodeWithTag("live-qr").performScrollTo().assertIsDisplayed().captureToImage()
             .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
@@ -57,11 +64,46 @@ class NativeTicketTest {
         }
         ui.onNodeWithTag("live-balance").performScrollTo().assertTextEquals("125,5").assertIsDisplayed()
         assertEquals("E001122334455T000001", displayedValue())
+        val firstCode=ui.onNodeWithTag("live-qr").getUnclippedBoundsInRoot()
+        val firstPaper=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
+        ui.onNodeWithTag("live-ticket").performScrollTo()
+        capture("live-ticket")
         ui.onNodeWithText("Обновить QR").performScrollTo().performClick()
         ui.onNodeWithTag("live-balance").assertDoesNotExist()
         ui.onNodeWithTag("live-qr").performScrollTo()
         assertEquals("E001122334455T000002", displayedValue())
+        val secondCode=ui.onNodeWithTag("live-qr").getUnclippedBoundsInRoot()
+        val secondPaper=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
+        assertEquals(firstCode.width,secondCode.width)
+        assertEquals(firstCode.height,secondCode.height)
+        assertEquals(firstPaper.height,secondPaper.height)
+        assertEquals(firstCode.top-firstPaper.top,secondCode.top-secondPaper.top)
     }
+    @Test fun loadingAndFailureKeepTheSameTicketGeometry(){
+        val ready=LiveReader.decode(LiveShop.MAGNIT,JSONObject().put("state","ready")
+            .put("identifier","001122334455").put("temporary","000001").put("balance",12)) as LiveReply.Code
+        val current=mutableStateOf<LiveReply.Code?>(null)
+        val error=mutableStateOf<String?>(null)
+        ui.setContent{
+            SeaCardTheme {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(WalletGrid.Edge)){
+                    LiveTicket(LiveShop.MAGNIT,current.value,true,error=error.value){}
+                }
+            }
+        }
+        val loading=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
+        ui.onNodeWithTag("live-qr").assertDoesNotExist()
+        capture("live-loading")
+        ui.runOnIdle{current.value=ready}
+        assertEquals("E001122334455T000001",displayedValue())
+        val shown=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
+        assertEquals(loading.height,shown.height)
+        ui.runOnIdle{current.value=null;error.value="Нет соединения"}
+        ui.onNodeWithText("Нет соединения").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("live-qr").assertDoesNotExist()
+        assertEquals(shown.height,ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot().height)
+    }
+
     @Test fun lentaTicketPreservesTheRetailerBarcodeInsteadOfQr() {
         val payload="P001122334455;SYNTHETIC-017"
         val code=LiveReader.decode(LiveShop.LENTA,JSONObject().put("state","ready")

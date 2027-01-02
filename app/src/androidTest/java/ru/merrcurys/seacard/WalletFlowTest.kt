@@ -71,6 +71,10 @@ class WalletFlowTest {
                 check(seam.bottom==paper.top&&plastic.bottom==seam.top)
                 check(plastic.width==paper.width&&seam.width==paper.width)
             }
+            onView(withText("☆ В избранное")).check{view,_->
+                val row=view.parent as android.view.ViewGroup
+                check(row.childCount==2&&row.getChildAt(0).height==row.getChildAt(1).height)
+            }
             capture(c,"checkout")
             onView(withText("☆ В избранное")).perform(click())
             onView(withText("★ Избранное")).check(matches(isDisplayed()))

@@ -35,6 +35,7 @@ import ru.merrcurys.seacard.core.design.applySeaCardSystemBarColors
 import android.content.res.ColorStateList
 import android.graphics.drawable.RippleDrawable
 import ru.merrcurys.seacard.core.design.wallet.WalletPalette
+import ru.merrcurys.seacard.core.design.wallet.CheckoutDesign
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
@@ -111,7 +112,8 @@ class QuickCardActivity : ComponentActivity() {
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, wi ->
             val i = wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(i.left+dp(18),i.top+dp(8),i.right+dp(18),i.bottom+dp(10)); wi
+            val edge=dp(CheckoutDesign.edge(resources.configuration.screenWidthDp))
+            view.setPadding(i.left+edge,i.top+dp(CheckoutDesign.TOP),i.right+edge,i.bottom+dp(CheckoutDesign.BOTTOM)); wi
         }
         val close = action("←  Кошелёк").apply { gravity=Gravity.CENTER_VERTICAL or Gravity.START; setOnClickListener {closeToWallet()} }
         root.addView(close, LinearLayout.LayoutParams(-2,-2).apply {gravity=Gravity.START})
@@ -133,23 +135,24 @@ class QuickCardActivity : ComponentActivity() {
                 }
             },FrameLayout.LayoutParams(-1,-1))
         }
-        val compact=resources.configuration.screenHeightDp<520||resources.configuration.fontScale>1.3f
-        val coverHeight=if(compact)124 else ((resources.configuration.screenWidthDp-36)/1.62f).toInt().coerceIn(148,232)
+        val config=resources.configuration
+        val compact=CheckoutDesign.compact(config.screenHeightDp,config.fontScale)
+        val coverHeight=CheckoutDesign.faceHeight(CheckoutDesign.contentWidth(config.screenWidthDp).toFloat(),compact).toInt()
         compactTicket=compact;faceHeightDp=coverHeight
         ticket=LinearLayout(this).apply{
             orientation=LinearLayout.VERTICAL;clipChildren=false;clipToPadding=false
-            background=rounded(Color.WHITE,24);elevation=dp(4).toFloat()
+            background=rounded(CheckoutDesign.PAPER,CheckoutDesign.CARD_RADIUS);elevation=dp(CheckoutDesign.ELEVATION).toFloat()
         }
-        root.addView(ticket,LinearLayout.LayoutParams(if(!compact)origin?.width?:-1 else -1,-2).apply{topMargin=dp(12);gravity=android.view.Gravity.CENTER_HORIZONTAL})
+        root.addView(ticket,LinearLayout.LayoutParams(if(!compact)origin?.width?:-1 else -1,-2).apply{topMargin=dp(CheckoutDesign.GAP);gravity=android.view.Gravity.CENTER_HORIZONTAL})
         ticket.addView(brandHeader,LinearLayout.LayoutParams(-1,if(!compact)origin?.height?:dp(coverHeight) else dp(coverHeight)))
         seam=TicketSeamView(this)
-        ticket.addView(seam,LinearLayout.LayoutParams(-1,dp(22)))
+        ticket.addView(seam,LinearLayout.LayoutParams(-1,dp(CheckoutDesign.SEAM)))
         codeBox = FrameLayout(this).apply {
-            background=roundedEdge(Color.WHITE,false)
-            setPadding(dp(16),dp(14),dp(16),dp(16))
+            background=roundedEdge(CheckoutDesign.PAPER,false)
+            setPadding(dp(CheckoutDesign.PAPER_PADDING),dp(CheckoutDesign.PAPER_PADDING),dp(CheckoutDesign.PAPER_PADDING),dp(CheckoutDesign.PAPER_PADDING))
         }
         ticket.addView(codeBox,LinearLayout.LayoutParams(-1,dp(paperHeightDp(false))))
-        valueView = label("",16f,false).apply {setTextColor(0xFF17171B.toInt());maxLines=2}
+        valueView = label("",16f,false).apply {setTextColor(CheckoutDesign.PAPER_INK);maxLines=2}
         // One continuous card-and-ticket. Dragging only its artwork down returns to the wallet.
         var downY=0f
         var downX=0f
@@ -193,14 +196,13 @@ class QuickCardActivity : ComponentActivity() {
             } else toggleFavorite(it.id)
         }}}
         shortcut = action("Ярлык").apply { setOnClickListener { card?.let { pin(it) } } }
-        quickTools.addView(favorite,LinearLayout.LayoutParams(0,-2,1f).apply{rightMargin=dp(4)})
-        quickTools.addView(shortcut,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(4)})
-        root.addView(quickTools,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(12) })
-        if(!compact)root.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
+        quickTools.addView(favorite,LinearLayout.LayoutParams(0,-1,1f).apply{rightMargin=dp(CheckoutDesign.SMALL_GAP/2)})
+        quickTools.addView(shortcut,LinearLayout.LayoutParams(0,-1,1f).apply{leftMargin=dp(CheckoutDesign.SMALL_GAP/2)})
+        root.addView(quickTools,LinearLayout.LayoutParams(-1,dp(CheckoutDesign.actionHeight(config.fontScale))).apply { topMargin=dp(CheckoutDesign.GAP) })
         edit = action("Редактировать").apply { setOnClickListener { card?.let {
             startActivity(Intent(this@QuickCardActivity, CardDetailActivity::class.java).putExtra("card_id",it.id))
         }}}
-        root.addView(edit,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
+        root.addView(edit,LinearLayout.LayoutParams(-1,dp(CheckoutDesign.actionHeight(config.fontScale))).apply{topMargin=dp(CheckoutDesign.SMALL_GAP)})
         controls=listOf(close,quickTools,edit)
         if(compact)setContentView(ScrollView(this).apply{isFillViewport=true;addView(root,FrameLayout.LayoutParams(-1,-2))}) else setContentView(root)
         if(savedInstanceState==null&&ValueAnimator.areAnimatorsEnabled()){
@@ -225,7 +227,7 @@ class QuickCardActivity : ComponentActivity() {
         stopMotion();progress=1f;opened=true
         ticket.alpha=1f;ticket.translationX=0f;ticket.translationY=0f
         ticket.scaleX=1f;ticket.scaleY=1f;ticket.rotation=0f;ticket.clipBounds=null
-        ticket.elevation=dp(4).toFloat();backdrop.alpha=255
+        ticket.elevation=dp(CheckoutDesign.ELEVATION).toFloat();backdrop.alpha=255
         controls.forEach{it.alpha=1f;it.translationY=0f}
     }
     private fun measureMotion(useOrigin:Boolean){
@@ -248,7 +250,7 @@ class QuickCardActivity : ComponentActivity() {
         ticket.translationX=frame.x;ticket.translationY=frame.y+dragY
         ticket.scaleX=frame.scaleX;ticket.scaleY=frame.scaleY;ticket.rotation=dragRotation
         clip.set(0,0,ticket.width,frame.clipHeight);ticket.clipBounds=clip
-        ticket.alpha=frame.alpha;ticket.elevation=dp(4)*frame.elevation
+        ticket.alpha=frame.alpha;ticket.elevation=dp(CheckoutDesign.ELEVATION)*frame.elevation
         backdrop.alpha=((if(origin!=null&&!motionAnchored)frame.alpha else frame.backdrop)*255).toInt()
         controls.forEach{it.alpha=frame.tools;it.translationY=dp(10)*(1f-frame.tools)}
     }
@@ -300,12 +302,8 @@ class QuickCardActivity : ComponentActivity() {
         artWait?.cancel();stopMotion()
         super.onDestroy()
     }
-    private fun paperHeightDp(square:Boolean):Int{
-        val ideal=if(square)310 else 208
-        if(compactTicket)return ideal
-        val remaining=resources.configuration.screenHeightDp-faceHeightDp-244
-        return minOf(ideal,remaining.coerceAtLeast(if(square)218 else 170))
-    }
+    private fun paperHeightDp(square:Boolean)=CheckoutDesign.paperHeight(
+        square,resources.configuration.screenHeightDp,faceHeightDp,compactTicket)
     private fun prepareLoading(){
         card=null;scanReady=false;artWait?.cancel();faceState.value=null;valueView.text=""
         seam.tone=WalletPalette.PANEL;brandHeader.tag=null
@@ -415,7 +413,7 @@ class QuickCardActivity : ComponentActivity() {
     }
     private fun showMessage(message: String) {
         codeBox.removeAllViews()
-        val text=label(message,18f,false).apply {setTextColor(0xFF17171B.toInt());gravity=Gravity.CENTER;setPadding(dp(18),0,dp(18),0)}
+        val text=label(message,18f,false).apply {setTextColor(CheckoutDesign.PAPER_INK);gravity=Gravity.CENTER;setPadding(dp(18),0,dp(18),0)}
         val group=LinearLayout(this).apply{
             orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER
             addView(text,LinearLayout.LayoutParams(-1,-2))
@@ -440,13 +438,19 @@ class QuickCardActivity : ComponentActivity() {
         this.text=text; textSize=size; setTextColor(Color.WHITE); gravity=Gravity.CENTER
         typeface=ResourcesCompat.getFont(this@QuickCardActivity,if(bold)R.font.manrope_700 else R.font.inter_400)?:if(bold)Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
-    private fun roundedEdge(color:Int,top:Boolean)=GradientDrawable().apply{setColor(color);val r=dp(24).toFloat();cornerRadii=if(top)floatArrayOf(r,r,r,r,0f,0f,0f,0f) else floatArrayOf(0f,0f,0f,0f,r,r,r,r)}
+    private fun roundedEdge(color:Int,top:Boolean)=GradientDrawable().apply{setColor(color);val r=dp(CheckoutDesign.CARD_RADIUS).toFloat();cornerRadii=if(top)floatArrayOf(r,r,r,r,0f,0f,0f,0f) else floatArrayOf(0f,0f,0f,0f,r,r,r,r)}
     private fun rounded(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
     private fun action(caption:String)=Button(this).apply{
-        text=caption;isAllCaps=false;textSize=14f;minHeight=dp(48);minimumHeight=dp(48);maxLines=2
+        text=caption;isAllCaps=false;textSize=14f;minHeight=dp(CheckoutDesign.actionHeight(resources.configuration.fontScale));minimumHeight=minHeight;maxLines=2
+        includeFontPadding=false;stateListAnimator=null;elevation=0f
         setPadding(dp(10),dp(10),dp(10),dp(10));setTextColor(WalletPalette.INK)
         typeface=ResourcesCompat.getFont(this@QuickCardActivity,R.font.inter_700)?:Typeface.DEFAULT_BOLD
-        background=RippleDrawable(ColorStateList.valueOf(0x224D65FF),rounded(WalletPalette.PANEL,20),rounded(Color.WHITE,20))
+        val radius=CheckoutDesign.ACTION_RADIUS
+        val layer=GradientDrawable().apply{
+            setColor(WalletPalette.PANEL);cornerRadius=dp(radius).toFloat()
+            setStroke(dp(1),WalletPalette.BORDER)
+        }
+        background=RippleDrawable(ColorStateList.valueOf(if(WalletPalette.isDark)0x22FFFFFF else 0x18000000),layer,rounded(Color.WHITE,radius))
     }
     private fun dp(value:Int)=(value*resources.displayMetrics.density+0.5f).toInt()
     companion object {
