@@ -26,7 +26,7 @@ internal object CheckoutDesign {
     fun edge(width:Int)=maxOf(EDGE,(width-MAX_CONTENT)/2+EDGE)
     fun contentWidth(width:Int)=(width-2*edge(width)).coerceAtLeast(1)
     fun faceHeight(width:Float,compact:Boolean=false)=if(compact)124f else (width/1.62f).coerceIn(148f,232f)
-    fun actionHeight(scale:Float)=when{scale>2f->96;scale>1.5f->76;scale>1.15f->64;else->52}
+    fun actionHeight(scale:Float)=when{scale>2f->96;scale>1.5f->76;scale>1.15f->56;else->52}
     fun paperHeight(square:Boolean,screenHeight:Int,faceHeight:Int,compact:Boolean):Int{
         val ideal=if(square)310 else 208
         if(compact)return ideal

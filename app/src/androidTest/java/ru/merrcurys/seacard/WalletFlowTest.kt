@@ -252,7 +252,8 @@ class WalletFlowTest {
         val names=context.assets.list("cards").orEmpty().filter{it.endsWith(".webp")}
         check(names.size>=230)
         val approved=context.assets.list("cards-mascot").orEmpty().toSet()
-        check(approved.size==30 && names.containsAll(approved))
+        check(approved.size==32 && names.containsAll(approved))
+        check(approved.containsAll(listOf("magnit.webp","pyaterochka.webp","diksi.webp","lenta.webp")))
         check(context.assets.list("mascots").orEmpty().toSet()==approved)
         approved.forEach { n->
             val original="cards/"+n

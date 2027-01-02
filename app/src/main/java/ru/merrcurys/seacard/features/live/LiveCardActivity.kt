@@ -31,6 +31,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
@@ -101,7 +104,7 @@ private fun LiveCheckout(session: LiveSession, exit: (Boolean) -> Unit) {
             .padding(horizontal=CheckoutDesign.EDGE.dp).padding(top=CheckoutDesign.TOP.dp,bottom=CheckoutDesign.BOTTOM.dp),
             horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                CheckoutButton("←  Кошелёк",onClick={exit(false)})
+                CheckoutButton("←  Кошелёк",Modifier.semantics{contentDescription="Кошелёк"},onClick={exit(false)})
                 Spacer(Modifier.weight(1f))
             }
             Spacer(Modifier.height(CheckoutDesign.GAP.dp))
@@ -188,6 +191,8 @@ private fun CheckoutButton(caption:String,modifier:Modifier=Modifier,enabled:Boo
 internal fun LiveTicket(shop:LiveShop,code:LiveReply.Code?,canRefresh:Boolean,star:Boolean=false,
     favoriteAction:(()->Unit)?=null,error:String?=null,close:(()->Unit)?=null,refresh:()->Unit){
     val config=LocalConfiguration.current
+    val context=LocalContext.current
+    val seamTone=remember(shop){MascotCatalog.art(context,shop.cover)?.background?:MatteCardColors.of(shop.color).background}
     val compact=CheckoutDesign.compact(config.screenHeightDp,LocalDensity.current.fontScale)
     val threshold=with(LocalDensity.current){80.dp.toPx()}
     val closeNow by rememberUpdatedState(close)
@@ -211,7 +216,7 @@ internal fun LiveTicket(shop:LiveShop,code:LiveReply.Code?,canRefresh:Boolean,st
                 // Both kinds use the very same plastic and synchronised perforation.
                 LiveHeader(shop,star,dragModifier.testTag("live-face"))
                 AndroidView(factory={TicketSeamView(it)},modifier=Modifier.fillMaxWidth().height(CheckoutDesign.SEAM.dp),
-                    update={it.tone=MatteCardColors.of(shop.color).background})
+                    update={it.tone=seamTone})
                 Column(Modifier.fillMaxWidth().height(paperHeight.dp).testTag("live-paper")
                     .padding(horizontal=CheckoutDesign.PAPER_PADDING.dp),
                     horizontalAlignment=Alignment.CenterHorizontally){

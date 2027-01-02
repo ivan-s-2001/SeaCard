@@ -1,7 +1,7 @@
 """Render the approved card material from the transparent, user-approved brand art.
 Requires Inkscape and ImageMagick; no network or private data. Run from repository root.
 """
-import base64, html, json, subprocess, tempfile
+import base64, html, json, subprocess, tempfile, sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 A=ROOT/'app/src/main/assets'
@@ -20,7 +20,9 @@ def text(x,y,s,size,c):
 with tempfile.TemporaryDirectory() as temp:
     temp=Path(temp)
     manifest=json.loads(MAN.read_text())
+    only=set(sys.argv[1:])
     for r in manifest['items']:
+        if only and r['file'] not in only:continue
         brand=r['brandAccent']; name=r['displayName']; filename=r['file']
         pale=mix(brand,'#F7F9F5',.89); tone=mix(brand,'#F7F9F5',.66); ink=mix(brand,'#091910',.68);rim=mix(brand,pale,.82)
         if contrast(pale,ink)<4.5:ink='#000000' if lum(pale)>.179 else '#FFFFFF'
