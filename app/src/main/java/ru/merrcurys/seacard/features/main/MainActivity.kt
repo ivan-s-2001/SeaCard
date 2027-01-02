@@ -390,6 +390,7 @@ class MainActivity : ComponentActivity() {
                             onCard={card,origin ->
                                 val launch=Intent(context,QuickCardActivity::class.java).putExtra("card_id",card.id)
                                 origin?.writeTo(launch)
+                                launch.putExtra("wallet_unstable_sort",currentSortType==SortType.USAGE_FREQ)
                                 cardDetailLauncher.launch(launch)
                                 if(origin!=null)overridePendingTransition(0,0)
                             },

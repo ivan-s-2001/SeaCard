@@ -62,7 +62,7 @@
         <activity android:name=".features.watch.WatchSyncActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"/>
         <activity android:name=".features.quick.QuickCardActivity"
             android:exported="false" android:launchMode="singleTop"
-            android:screenOrientation="portrait" android:theme="@android:style/Theme.Material.NoActionBar"/>
+            android:screenOrientation="portrait" android:theme="@style/Theme.SeaCard.Quick"/>
         <receiver android:name=".features.quick.QuickWidgetProvider" android:exported="true"
             android:label="@string/quick_widget_title">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>

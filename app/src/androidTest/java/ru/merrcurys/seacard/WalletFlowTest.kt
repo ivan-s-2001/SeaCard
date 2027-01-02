@@ -99,6 +99,45 @@ class WalletFlowTest {
             ui.onNodeWithText("Аккаунт магазина").assertDoesNotExist()
         } finally { if(id in QuickFavorites.ids(c))QuickFavorites.toggle(c,id);runBlocking { dao.deleteById(id) } }
     }
+    @Test fun enabledMotionSettlesAndReopensWithoutStaleTransforms(){
+        val c=ui.activity
+        val dao=DatabaseProvider.get(c).cardDao()
+        val name="Проверка плавного билета"
+        val id=runBlocking{dao.insert(CardEntity(name=name,code="MOTION-CHECK",type="qr",addTime=System.currentTimeMillis(),usageCount=0,color=Color.RED,frontCoverPath="cards/lenta.webp",backCoverPath=null,note=null))}
+        val automation=InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun animator(value:Int){
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("settings put global animator_duration_scale $value")).use{it.readBytes()}
+        }
+        try {
+            animator(1)
+            ui.waitUntil(20_000){ui.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()}
+            repeat(3){
+                ui.onNodeWithText(name).performClick()
+                val until=System.currentTimeMillis()+15_000
+                while(true){
+                    try{
+                        onView(withContentDescription("Код карты "+name)).check(matches(isDisplayed()))
+                        onView(withText(name)).check{view,_->
+                            val ticket=(view.parent as android.view.View).parent as android.view.View
+                            check(ticket.alpha==1f && ticket.clipBounds==null)
+                            check(kotlin.math.abs(ticket.translationX)<.01f&&kotlin.math.abs(ticket.translationY)<.01f)
+                            check(ticket.scaleX==1f&&ticket.scaleY==1f)
+                        }
+                        break
+                    }catch(e:Throwable){if(System.currentTimeMillis()>=until)throw e;Thread.sleep(100)}
+                }
+                androidx.test.espresso.Espresso.pressBack()
+                val closedBy=System.currentTimeMillis()+15_000
+                while(true){
+                    try{
+                        onView(withContentDescription("Код карты "+name)).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist())
+                        break
+                    }catch(e:Throwable){if(System.currentTimeMillis()>=closedBy)throw e;Thread.sleep(100)}
+                }
+                ui.waitUntil(15_000){ui.onAllNodesWithText(name).fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            }
+        }finally{animator(0);runBlocking{dao.deleteById(id)}}
+    }
     @Test fun noCoverLongNameUsesWholeHeaderAndCodeRemainsVisible(){
         val c=ui.activity
         val dao=DatabaseProvider.get(c).cardDao()

@@ -24,8 +24,8 @@ import kotlin.math.roundToInt
  */
 data class MatteCardColors(val accent:Int,val background:Int,val foreground:Int,val arc:Int,val rim:Int) {
     companion object {
-        private val PAPER=0xFFF7F9F5.toInt()
-        private val DARK_INK=0xFF091910.toInt()
+        private val PAPER=0xFFF7F7F8.toInt()
+        private val DARK_INK=0xFF17171B.toInt()
         fun mix(a:Int,b:Int,amount:Double):Int {
             fun shift(n:Int)=(((a ushr n and 255)*(1-amount)+(b ushr n and 255)*amount).roundToInt()).coerceIn(0,255)
             return 0xFF000000.toInt() or (shift(16) shl 16) or (shift(8) shl 8) or shift(0)

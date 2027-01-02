@@ -6,7 +6,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
@@ -41,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.graphics.Brush
 import ru.merrcurys.seacard.features.quick.CardMotionOrigin
 import androidx.compose.ui.platform.LocalDensity
@@ -281,13 +281,17 @@ fun WalletHome(
                     val interaction=remember{MutableInteractionSource()}
                     val pressed by interaction.collectIsPressedAsState()
                     val origin=remember(card.key){arrayOfNulls<CardMotionOrigin>(1)}
-                    val pressScale by animateFloatAsState(if(pressed)0.985f else 1f,spring(dampingRatio=0.85f,stiffness=550f),label="card-press")
+                    val pressAlpha by animateFloatAsState(if(pressed)0.97f else 1f,tween(90),label="card-press")
                     // The click target is exactly the exposed header, not the obscured full face.
                     // Otherwise Compose/accessibility taps the center of the hidden card and opens its neighbour.
                     Surface(modifier=Modifier.fillMaxWidth().height(faceHeight).zIndex(index.toFloat()).onGloballyPositioned{coords->
                         val point=coords.positionInWindow()
-                        origin[0]=CardMotionOrigin.of(point.x,point.y,coords.size.width,coords.size.height,with(density){(if(front)faceHeight else exposed).toPx()})
-                    }.graphicsLayer{scaleX=pressScale;scaleY=pressScale},
+                        val visible=coords.boundsInWindow()
+                        val header=with(density){(if(front)faceHeight else exposed).toPx()}
+                        // A partly scrolled or clipped face has no trustworthy full origin.
+                        origin[0]=if(kotlin.math.abs(visible.top-point.y)<2f&&visible.height>=header-2f)
+                            CardMotionOrigin.of(point.x,point.y,coords.size.width,coords.size.height,header) else null
+                    }.graphicsLayer{alpha=pressAlpha},
                         shape=WalletShapes.large,color=tone,border=BorderStroke(0.7.dp,art?.let{Color(it.material.rim)}?:lerp(tone,Color.White,0.22f)),
                         shadowElevation=if(front)5.dp else 2.dp) {
                         Box(Modifier.fillMaxSize()){
