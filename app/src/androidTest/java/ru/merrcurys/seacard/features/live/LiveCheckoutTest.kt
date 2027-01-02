@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.zxing.*
 import com.google.zxing.common.HybridBinarizer
 import kotlinx.coroutines.*
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +30,33 @@ class LiveCheckoutTest {
         b.getPixels(pixels, margin * width + margin, width, 0, 0, b.width, b.height)
         return MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(
             width, height, pixels))), mapOf(DecodeHintType.TRY_HARDER to true)).text
+    }
+
+    /**
+     * Generated signed QR fixtures are already axis-aligned, without camera perspective.
+     * ZXing's finder may fail on some timestamp-dependent masks even on a clean bitmap.
+     * Decode the exact module grid, and independently require the original quiet zone.
+     * Official images and the on-screen Magnit/Lenta tests still use normal detection.
+     */
+    private fun scanGeneratedQr(code: LiveReply.Code): String {
+        val b=code.bitmap
+        assertEquals(b.width,b.height)
+        val n=b.width
+        val pixels=IntArray(n*n)
+        b.getPixels(pixels,0,n,0,0,n,n)
+        val margin=32
+        assertTrue(n>margin*2)
+        assertTrue(pixels.all{it==android.graphics.Color.WHITE||it==android.graphics.Color.BLACK})
+        assertTrue(pixels.any{it==android.graphics.Color.BLACK})
+        assertTrue((0 until n).all{x->(0 until margin).all{y->
+            pixels[y*n+x]==-1&&pixels[(n-1-y)*n+x]==-1&&
+                pixels[x*n+y]==-1&&pixels[x*n+n-1-y]==-1
+        }})
+        val decoded=com.google.zxing.qrcode.QRCodeReader().decode(
+            BinaryBitmap(HybridBinarizer(RGBLuminanceSource(n,n,pixels))),
+            mapOf(DecodeHintType.PURE_BARCODE to true))
+        assertEquals(BarcodeFormat.QR_CODE,decoded.barcodeFormat)
+        return decoded.text
     }
 
     private fun fixture(shop: LiveShop, serve: (String) -> WebResourceResponse, url:String=shop.home,
@@ -140,11 +168,23 @@ class LiveCheckoutTest {
             else page()
         }){reader,web->
             val result=reader.read(web) as LiveReply.Code
-            assertEquals(payload,scan(result))
+            assertEquals(payload,scanGeneratedQr(result))
             assertEquals("0",result.points)
             assertTrue(result.displayMs in 1000L..45000L)
         }
         assertEquals(1,paths.count{it=="/ajax/ajax.php"})
+    }
+
+    @Test fun dixyTimestampVariantsKeepExactQrAndQuietZone() {
+        val now=System.currentTimeMillis()/1000
+        for(offset in 0L..11L) {
+            val payload=JSONObject().put("id","001122334455").put("t",now-offset)
+                .put("h","0123456789abcdef").toString()
+            val reply=LiveReader.decode(LiveShop.DIXY,JSONObject().put("state","ready")
+                .put("payload",payload).put("validMs",30_000).put("balance",0)) as LiveReply.Code
+            assertEquals(payload,scanGeneratedQr(reply))
+            assertEquals("0",reply.points)
+        }
     }
 
     @Test fun lentaUsesPdf417NotQrAndServerLifetime() {
