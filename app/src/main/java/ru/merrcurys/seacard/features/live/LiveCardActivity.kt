@@ -181,7 +181,7 @@ private fun CheckoutButton(caption:String,modifier:Modifier=Modifier,enabled:Boo
         shape=RoundedCornerShape(CheckoutDesign.ACTION_RADIUS.dp),border=BorderStroke(1.dp,Border),
         colors=ButtonDefaults.outlinedButtonColors(containerColor=Panel,contentColor=Ink,
             disabledContainerColor=Panel,disabledContentColor=Muted),
-        contentPadding=PaddingValues(horizontal=10.dp,vertical=6.dp)){
+        contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)){
         Text(caption,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=2,textAlign=TextAlign.Center,
             overflow=TextOverflow.Ellipsis)
     }
@@ -259,7 +259,7 @@ internal fun LiveTicket(shop:LiveShop,code:LiveReply.Code?,canRefresh:Boolean,st
     }
     Spacer(Modifier.height(CheckoutDesign.GAP.dp))
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(CheckoutDesign.SMALL_GAP.dp)){
-        if(favoriteAction!=null)CheckoutButton(if(star)"★ Избранное" else "☆ В избранное",Modifier.weight(1f),onClick=favoriteAction)
+        if(favoriteAction!=null)CheckoutButton(if(star)"★ Избранное" else "☆ Избранное",Modifier.weight(1f),onClick=favoriteAction)
         CheckoutButton(if(error!=null)"Повторить" else if(shop.pdf417)"Обновить код" else "Обновить QR",
             Modifier.weight(1f),enabled=canRefresh||error!=null,onClick=refresh)
     }

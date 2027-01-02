@@ -71,12 +71,20 @@ class WalletFlowTest {
                 check(seam.bottom==paper.top&&plastic.bottom==seam.top)
                 check(plastic.width==paper.width&&seam.width==paper.width)
             }
-            onView(withText("☆ В избранное")).check{view,_->
+            onView(withText("☆ Избранное")).check{view,_->
                 val row=view.parent as android.view.ViewGroup
                 check(row.childCount==2&&row.getChildAt(0).height==row.getChildAt(1).height)
+                // Measure the actual laid-out labels, not just their button bounds.
+                for (i in 0 until row.childCount) {
+                    val button=row.getChildAt(i) as android.widget.TextView
+                    val layout=checkNotNull(button.layout)
+                    check(layout.lineCount>0)
+                    check(layout.getLineEnd(layout.lineCount-1)==button.text.length)
+                    check(layout.getLineBottom(layout.lineCount-1)<=button.height-button.compoundPaddingTop-button.compoundPaddingBottom)
+                }
             }
             capture(c,"checkout")
-            onView(withText("☆ В избранное")).perform(click())
+            onView(withText("☆ Избранное")).perform(click())
             onView(withText("★ Избранное")).check(matches(isDisplayed()))
             onView(withId(ru.merrcurys.seacard.R.id.quick_card_face)).perform(swipeLeft())
             onView(withContentDescription("Код карты "+name)).check(matches(isDisplayed()))

@@ -9,6 +9,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -55,10 +57,11 @@ class NativeTicketTest {
         ui.setContent {
             SeaCardTheme {
                 var current by remember { mutableStateOf(first) }
+                var starred by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
                     .padding(WalletGrid.Edge), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    LiveTicket(LiveShop.MAGNIT, current, true) { current = second }
+                    LiveTicket(LiveShop.MAGNIT, current, true, starred, favoriteAction={starred=!starred}) { current = second }
                 }
             }
         }
@@ -68,6 +71,14 @@ class NativeTicketTest {
         val firstPaper=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
         ui.onNodeWithTag("live-ticket").performScrollTo()
         capture("live-ticket")
+        for (caption in listOf("☆ Избранное", "Обновить QR")) {
+            val layouts=mutableListOf<TextLayoutResult>()
+            ui.onNodeWithText(caption,useUnmergedTree=true).performScrollTo()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            check(layouts.isNotEmpty()&&layouts.none{it.hasVisualOverflow})
+        }
+        ui.onNodeWithText("☆ Избранное").performClick()
+        ui.onNodeWithText("★ Избранное").assertIsDisplayed()
         ui.onNodeWithText("Обновить QR").performScrollTo().performClick()
         ui.onNodeWithTag("live-balance").assertDoesNotExist()
         ui.onNodeWithTag("live-qr").performScrollTo()

@@ -187,7 +187,7 @@ class QuickCardActivity : ComponentActivity() {
         }
         // Number and scan glyph share one centered group; actions remain at the bottom.
         val quickTools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        favorite = action("В избранное").apply { setOnClickListener { card?.let {
+        favorite = action("☆ Избранное").apply { setOnClickListener { card?.let {
             val selected=QuickFavorites.ids(this@QuickCardActivity)
             if(it.id !in selected && selected.size==QuickFavorites.MAX_SLOTS) {
                 android.app.AlertDialog.Builder(this@QuickCardActivity).setTitle("Быстрые карты")
@@ -333,7 +333,7 @@ class QuickCardActivity : ComponentActivity() {
             if(reuse&&previous!=null&&previous.copy(usageCount=result.usageCount)==result&&renderedStyle==style&&renderedDark==WalletPalette.isDark){
                 card=result
                 faceStar.value=result.id in QuickFavorites.ids(this@QuickCardActivity)
-                favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ Избранное" else "☆ В избранное"
+                favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ Избранное" else "☆ Избранное"
                 return@launch
             }
             if(reuse)prepareLoading()
@@ -355,7 +355,7 @@ class QuickCardActivity : ComponentActivity() {
             }
             valueView.text=if(result.code.length <= 45) result.code else ""
             favorite.isEnabled=true; shortcut.isEnabled=true; edit.isEnabled=true
-            favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ Избранное" else "☆ В избранное"
+            favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ Избранное" else "☆ Избранное"
             codeBox.doOnLayout {
                 if(generation!=token) return@doOnLayout
                 val numberReserve=if(valueView.text.isNotBlank()){
@@ -409,7 +409,7 @@ class QuickCardActivity : ComponentActivity() {
         anchorValid=false // moving between sections invalidates the old source position
         val enabled=QuickFavorites.toggle(this,id)
         faceStar.value=enabled
-        favorite.text=if(enabled) "★ Избранное" else "☆ В избранное"
+        favorite.text=if(enabled) "★ Избранное" else "☆ Избранное"
     }
     private fun showMessage(message: String) {
         codeBox.removeAllViews()
@@ -443,7 +443,8 @@ class QuickCardActivity : ComponentActivity() {
     private fun action(caption:String)=Button(this).apply{
         text=caption;isAllCaps=false;textSize=14f;minHeight=dp(CheckoutDesign.actionHeight(resources.configuration.fontScale));minimumHeight=minHeight;maxLines=2
         includeFontPadding=false;stateListAnimator=null;elevation=0f
-        setPadding(dp(10),dp(10),dp(10),dp(10));setTextColor(WalletPalette.INK)
+        minWidth=0; minimumWidth=0; gravity=Gravity.CENTER
+        setPadding(dp(8),dp(6),dp(8),dp(6));setTextColor(WalletPalette.INK)
         typeface=ResourcesCompat.getFont(this@QuickCardActivity,R.font.inter_700)?:Typeface.DEFAULT_BOLD
         val radius=CheckoutDesign.ACTION_RADIUS
         val layer=GradientDrawable().apply{
