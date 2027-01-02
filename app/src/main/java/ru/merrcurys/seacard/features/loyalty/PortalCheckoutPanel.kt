@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import ru.merrcurys.seacard.core.design.wallet.WalletTitle
+import ru.merrcurys.seacard.core.design.wallet.fitCardTitle
 
 internal enum class PortalCheckoutState { READY, PARTIAL, NO_DATA }
 internal class PortalCheckoutData(val balanceResult:PortalRead<String>,val qrResult:PortalRead<VisibleQr>) {
@@ -103,8 +104,10 @@ internal fun OnlineCheckoutTicket(provider:OfficialLoyalty,storefront:X5Storefro
         Column(Modifier.fillMaxWidth()){
             BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1.62f).background(Color(tone))){
                 val width=maxWidth
+                val titleSize=fitCardTitle(title,width*(if(art!=null)0.57f else 1f)-width*0.064f,
+                    (width.value*0.08f).coerceIn(23f,30f).sp,MaterialTheme.typography.bodyLarge)
                 Text(title,Modifier.align(Alignment.TopStart).fillMaxWidth(if(art!=null)0.57f else 1f).padding(start=width*0.064f,top=width*0.057f),
-                    fontSize=(width.value*0.08f).coerceIn(23f,30f).sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis,color=foreground)
+                    fontSize=titleSize,lineHeight=(titleSize.value*1.14f).sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis,color=foreground)
                 art?.let{
                     AsyncImage(model="file:///android_asset/"+it.mascotPath,contentDescription=null,contentScale=ContentScale.Fit,
                         modifier=Modifier.align(Alignment.CenterEnd).padding(end=width*0.027f).size(width*0.49f))

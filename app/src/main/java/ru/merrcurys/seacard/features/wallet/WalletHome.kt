@@ -383,10 +383,12 @@ fun WalletHome(
                                     Column(Modifier.align(Alignment.TopStart).fillMaxWidth(if(front)0.57f else 0.64f)
                                         .heightIn(min=exposed).padding(start=18.dp,end=8.dp,top=if(front)16.dp else 6.dp,bottom=if(front)8.dp else 4.dp),
                                         verticalArrangement=if(front)Arrangement.Top else Arrangement.Center){
+                                        val preferred=(if(front)(faceWidth.value*(if(card.name.length>18)0.067f else 0.085f)).coerceIn(23f,31f) else (faceWidth.value*0.063f).coerceIn(18f,23f)).sp
+                                        val titleSize=fitCardTitle(card.name,faceWidth*(if(front)0.57f else 0.64f)-26.dp-(if(star)20.dp else 0.dp),preferred,MaterialTheme.typography.titleLarge)
                                         Row(verticalAlignment=Alignment.CenterVertically){
                                             Text(card.name,modifier=Modifier.weight(1f,fill=false),style=MaterialTheme.typography.titleLarge,
-                                                fontSize=(if(front)(faceWidth.value*(if(card.name.length>18)0.067f else 0.085f)).coerceIn(23f,31f) else (faceWidth.value*0.063f).coerceIn(18f,23f)).sp,
-                                                lineHeight=if(front)29.sp else 23.sp,fontWeight=FontWeight.Bold,color=foreground,
+                                                fontSize=titleSize,
+                                                lineHeight=(titleSize.value*1.14f).sp,fontWeight=FontWeight.Bold,color=foreground,
                                                 maxLines=if(front)3 else 2,overflow=TextOverflow.Ellipsis)
                                             if(star){Spacer(Modifier.width(4.dp));Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(16.dp))}
                                         }

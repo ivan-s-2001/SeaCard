@@ -177,6 +177,10 @@ class WalletFlowTest {
             ui.onNodeWithContentDescription("К кошельку").performClick()
             ui.waitUntil(20_000){ui.onAllNodesWithText("Пятёрочка").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
             ui.onNodeWithText("Перекрёсток").assertIsDisplayed()
+            ui.onNodeWithText("Перекрёсток",useUnmergedTree=true).performSemanticsAction(SemanticsActions.GetTextLayoutResult){get->
+                val results=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                check(get(results)&&results.single().lineCount==1){"Название магазина не должно разбиваться посреди слова"}
+            }
             ui.onNodeWithText("Онлайн-карты").assertDoesNotExist()
             ui.onNodeWithText("Все карты").assertIsDisplayed()
             capture(ui.activity,"linked-common-deck")
