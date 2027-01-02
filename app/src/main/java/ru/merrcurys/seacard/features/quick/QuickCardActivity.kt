@@ -16,6 +16,8 @@ import android.animation.ValueAnimator
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
+import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.res.ResourcesCompat
@@ -60,6 +62,17 @@ class QuickCardActivity : ComponentActivity() {
     private var origin:CardMotionOrigin?=null
     private var openMotion:ValueAnimator?=null
     private var opened=false
+    private var progress=0f
+    private var anchorValid=true
+    private lateinit var backdrop:ColorDrawable
+    private lateinit var controls:List<View>
+    private var motionX=0f
+    private var motionY=0f
+    private var motionScaleX=1f
+    private var motionScaleY=1f
+    private var motionHeight=1
+    private var motionAnchored=false
+    private val clip=Rect()
     private var closing=false
     private var compactTicket=false
     private var faceHeightDp=164
@@ -87,7 +100,7 @@ class QuickCardActivity : ComponentActivity() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
             clipChildren=false;clipToPadding=false
-            setBackgroundColor(WalletPalette.BG)
+            backdrop=ColorDrawable(WalletPalette.BG);background=backdrop
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, wi ->
             val i = wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -136,22 +149,26 @@ class QuickCardActivity : ComponentActivity() {
         var distance=0f
         var dragging=false
         var horizontal=false
+        var canDrag=false
+        var dragBase=0f
+        var rotationBase=0f
         val slop=ViewConfiguration.get(this).scaledTouchSlop
         if(!compact)brandHeader.setOnTouchListener { _,event->
             when(event.actionMasked){
-                MotionEvent.ACTION_DOWN->{downY=event.rawY;downX=event.rawX;distance=0f;dragging=false;horizontal=false;completeOpening();ticket.animate().cancel();ticket.translationY=0f;true}
+                MotionEvent.ACTION_DOWN->{downY=event.rawY;downX=event.rawX;distance=0f;dragging=false;horizontal=false;canDrag=opened&&!closing;if(canDrag){ticket.animate().cancel();dragBase=ticket.translationY;rotationBase=ticket.rotation};true}
                 MotionEvent.ACTION_MOVE->{
                     val dx=kotlin.math.abs(event.rawX-downX);val dy=event.rawY-downY
                     if(!dragging&&!horizontal&&(dx>slop||kotlin.math.abs(dy)>slop)){
                         if(dy>slop&&dy>dx)dragging=true else horizontal=true
                     }
-                    if(dragging){distance=dy.coerceAtLeast(0f);ticket.translationY=distance*0.78f;ticket.rotation=((event.rawX-downX)*0.018f).coerceIn(-3f,3f)}
+                    if(dragging&&canDrag&&!closing){distance=dy.coerceAtLeast(0f);ticket.translationY=(dragBase+(distance-slop).coerceAtLeast(0f)*0.78f);ticket.rotation=(rotationBase+(event.rawX-downX)*0.018f).coerceIn(-3f,3f)}
                     true
                 }
                 MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{
+                    if(!canDrag||closing)return@setOnTouchListener true
                     if(event.actionMasked==MotionEvent.ACTION_UP&&dragging&&distance>=dp(80)){
                         closeToWallet()
-                    }else if(ValueAnimator.areAnimatorsEnabled())ticket.animate().translationY(0f).rotation(0f).setInterpolator(PathInterpolator(0.15f,1.3f,0.4f,1f)).setDuration(300).start()
+                    }else if(ValueAnimator.areAnimatorsEnabled())ticket.animate().translationY(0f).rotation(0f).setInterpolator(PathInterpolator(0.2f,0.8f,0.3f,1f)).setDuration(300).start()
                     else {ticket.translationY=0f;ticket.rotation=0f}
                     true
                 }
@@ -177,90 +194,104 @@ class QuickCardActivity : ComponentActivity() {
             startActivity(Intent(this@QuickCardActivity, CardDetailActivity::class.java).putExtra("card_id",it.id))
         }}}
         root.addView(edit,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
-        if(compact)setContentView(ScrollView(this).apply{isFillViewport=true;setBackgroundColor(WalletPalette.BG);addView(root,FrameLayout.LayoutParams(-1,-2))}) else setContentView(root)
+        controls=listOf(close,quickTools,edit)
+        if(compact)setContentView(ScrollView(this).apply{isFillViewport=true;addView(root,FrameLayout.LayoutParams(-1,-2))}) else setContentView(root)
         if(savedInstanceState==null&&ValueAnimator.areAnimatorsEnabled()){
-            ticket.background=null;ticket.elevation=0f;brandHeader.alpha=0f;seam.alpha=0f;codeBox.alpha=0f
-        }else opened=true
+            ticket.alpha=0f;ticket.elevation=0f
+            controls.forEach{it.alpha=0f}
+            if(origin!=null)backdrop.alpha=0
+        }else {opened=true;progress=1f}
         onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true){override fun handleOnBackPressed(){closeToWallet()}})
         load(intent.getLongExtra("card_id",-1),countUsage=savedInstanceState==null)
     }
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent); completeOpening();origin=CardMotionOrigin.from(intent);setIntent(intent); load(intent.getLongExtra("card_id",-1))
+        super.onNewIntent(intent); completeOpening();origin=CardMotionOrigin.from(intent);anchorValid=true;setIntent(intent); load(intent.getLongExtra("card_id",-1))
     }
     override fun onRestart() { super.onRestart(); load(intent.getLongExtra("card_id",-1),false) }
 
+    private fun stopMotion() {
+        openMotion?.let{it.removeAllListeners();it.removeAllUpdateListeners();it.cancel()}
+        openMotion=null
+    }
     private fun completeOpening(){
-        val motion=openMotion;openMotion=null
-        opened=true;motion?.removeAllListeners();motion?.cancel()
-        brandHeader.alpha=1f;brandHeader.translationX=0f;brandHeader.translationY=0f
-        brandHeader.scaleX=1f;brandHeader.scaleY=1f;brandHeader.clipBounds=null;brandHeader.rotation=0f;brandHeader.translationZ=0f
-        codeBox.animate().cancel();codeBox.alpha=1f;codeBox.translationY=0f;codeBox.scaleY=1f
-        seam.animate().cancel();seam.alpha=1f
-        ticket.background=rounded(Color.WHITE,24);ticket.elevation=dp(4).toFloat()
+        stopMotion();progress=1f;opened=true
+        ticket.alpha=1f;ticket.translationX=0f;ticket.translationY=0f
+        ticket.scaleX=1f;ticket.scaleY=1f;ticket.rotation=0f;ticket.clipBounds=null
+        ticket.elevation=dp(4).toFloat();backdrop.alpha=255
+        controls.forEach{it.alpha=1f;it.translationY=0f}
+    }
+    private fun measureMotion(useOrigin:Boolean){
+        val from=origin?.takeIf{useOrigin&&anchorValid&&it.valid()&& !compactTicket}
+        motionAnchored=from!=null
+        val p=IntArray(2);ticket.getLocationInWindow(p)
+        // Ticket is normally untransformed here; drag offset is folded into the animation below.
+        val w=ticket.width.coerceAtLeast(1);val h=brandHeader.height.coerceAtLeast(1)
+        motionX=from?.let{it.x-p[0]}?.toFloat()?:0f
+        motionY=from?.let{(it.y-p[1]).toFloat()+ticket.translationY}?:dp(18).toFloat()
+        motionScaleX=from?.let{it.width.toFloat()/w}?:1f
+        motionScaleY=from?.let{it.height.toFloat()/h}?:1f
+        motionHeight=from?.let{(h*it.visibleHeight.toFloat()/it.height).toInt().coerceIn(1,h)}?:h
+    }
+    private fun renderMotion(p:Float,dragY:Float=0f,dragRotation:Float=0f){
+        progress=p
+        val frame=TicketMotion.frame(p,ticket.width.coerceAtLeast(1),brandHeader.height.coerceAtLeast(1),
+            ticket.height.coerceAtLeast(1),motionX,motionY,motionScaleX,motionScaleY,motionHeight,motionAnchored)
+        ticket.pivotX=0f;ticket.pivotY=0f
+        ticket.translationX=frame.x;ticket.translationY=frame.y+dragY
+        ticket.scaleX=frame.scaleX;ticket.scaleY=frame.scaleY;ticket.rotation=dragRotation
+        clip.set(0,0,ticket.width,frame.clipHeight);ticket.clipBounds=clip
+        ticket.alpha=frame.alpha;ticket.elevation=dp(4)*frame.elevation
+        backdrop.alpha=(frame.backdrop*255).toInt()
+        controls.forEach{it.alpha=frame.tools;it.translationY=dp(10)*(1f-frame.tools)}
     }
     private fun beginOpening(){
-        if(opened||openMotion!=null)return
-        brandHeader.doOnLayout{
+        if(opened||openMotion!=null||closing)return
+        ticket.doOnLayout{
             if(opened||closing||openMotion!=null)return@doOnLayout
             if(!ValueAnimator.areAnimatorsEnabled()){completeOpening();return@doOnLayout}
-            val p=IntArray(2);brandHeader.getLocationInWindow(p)
-            val from=origin?.takeIf{it.valid()}
-            val w=brandHeader.width.coerceAtLeast(1);val h=brandHeader.height.coerceAtLeast(1)
-            val dx=from?.let{it.x-p[0]}?.toFloat()?:0f
-            val dy=from?.let{it.y-p[1]}?.toFloat()?:dp(18).toFloat()
-            val sx=from?.let{it.width.toFloat()/w}?:1f
-            val sy=from?.let{it.height.toFloat()/h}?:1f
-            val fraction=from?.let{it.visibleHeight.toFloat()/it.height}?:1f
-            brandHeader.pivotX=0f;brandHeader.pivotY=0f;brandHeader.alpha=1f;brandHeader.translationZ=dp(6).toFloat()
-            codeBox.scaleY=1f;codeBox.translationY=0f
-            seam.alpha=0f;codeBox.alpha=0f
-            val anim=ValueAnimator.ofFloat(0f,1f).apply{
-                duration=if(from!=null)285L else 180L;interpolator=PathInterpolator(0.2f,0.75f,0.26f,1f)
-                addUpdateListener{
-                    val t=it.animatedValue as Float
-                    val reveal=((t-.30f)/.70f).coerceIn(0f,1f)
-                    seam.alpha=reveal;codeBox.alpha=reveal
-                    brandHeader.translationX=dx*(1-t);brandHeader.translationY=dy*(1-t)
-                    brandHeader.scaleX=sx+(1-sx)*t;brandHeader.scaleY=sy+(1-sy)*t
-                    brandHeader.clipBounds=Rect(0,0,w,(h*(fraction+(1-fraction)*t)).toInt().coerceIn(1,h))
-                }
-                addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(animation:Animator){openMotion=null;completeOpening()}})
+            measureMotion(true);renderMotion(0f)
+            openMotion=ValueAnimator.ofFloat(0f,1f).apply {
+                duration=if(motionAnchored)370L else 240L
+                interpolator=LinearInterpolator()
+                addUpdateListener{renderMotion(it.animatedValue as Float)}
+                addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(animation:Animator){completeOpening()}})
+                start()
             }
-            openMotion=anim;anim.start()
         }
     }
     private fun closeToWallet(){
         if(closing)return
         closing=true
-        completeOpening()
         fun finishNow(){
             if(isTaskRoot)startActivity(Intent(this,MainActivity::class.java))
             finish()
             if(origin!=null)overridePendingTransition(0,0)
         }
-        if(!ValueAnimator.areAnimatorsEnabled()){finishNow();return}
-        if(origin==null){ticket.animate().alpha(0f).translationY(dp(40).toFloat()).setDuration(200).withEndAction{finishNow()}.start();return}
-        ticket.background=null;ticket.elevation=0f
-        codeBox.animate().alpha(0f).setStartDelay(0).setDuration(110).start()
-        seam.animate().alpha(0f).setStartDelay(0).setDuration(140).start()
-        val p=IntArray(2);brandHeader.getLocationInWindow(p)
-        val target=origin!!;val w=brandHeader.width.coerceAtLeast(1);val h=brandHeader.height.coerceAtLeast(1)
-        val dx=(target.x-p[0]).toFloat();val dy=(target.y-p[1]).toFloat()
-        val sx=target.width.toFloat()/w;val sy=target.height.toFloat()/h
-        val f=target.visibleHeight.toFloat()/target.height
-        brandHeader.pivotX=0f;brandHeader.pivotY=0f;brandHeader.translationZ=dp(6).toFloat()
-        ValueAnimator.ofFloat(0f,1f).apply{
-            duration=300;interpolator=PathInterpolator(0.22f,0.85f,0.23f,1f)
-            addUpdateListener{a->
-                val t=a.animatedValue as Float
-                brandHeader.translationX=dx*t;brandHeader.translationY=dy*t
-                brandHeader.scaleX=1+(sx-1)*t;brandHeader.scaleY=1+(sy-1)*t
-                brandHeader.clipBounds=Rect(0,0,w,(h*(1+(f-1)*t)).toInt().coerceIn(1,h))
+        if(!ValueAnimator.areAnimatorsEnabled()||ticket.width==0||progress<=0f){stopMotion();finishNow();return}
+        ticket.animate().cancel()
+        val initial=progress
+        val wasOpened=opened
+        val drag=if(wasOpened)ticket.translationY else 0f
+        val rotation=if(wasOpened)ticket.rotation else 0f
+        stopMotion()
+        if(wasOpened)measureMotion(!intent.getBooleanExtra("wallet_unstable_sort",false))
+        // Reverse the exact same timeline from the current frame. No snap to the fully opened ticket.
+        openMotion=ValueAnimator.ofFloat(initial,0f).apply{
+            duration=(if(motionAnchored)310L else 220L).times(initial).toLong().coerceAtLeast(100L)
+            interpolator=LinearInterpolator()
+            addUpdateListener{
+                val p=it.animatedValue as Float
+                val remaining=if(initial>0f)p/initial else 0f
+                renderMotion(p,drag*remaining,rotation*remaining)
             }
-            addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(animation:Animator){finishNow()}})
+            addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(animation:Animator){openMotion=null;finishNow()}})
             start()
         }
+    }
+    override fun onDestroy(){
+        stopMotion()
+        super.onDestroy()
     }
     private fun paperHeightDp(square:Boolean):Int{
         val ideal=if(square)310 else 208
@@ -325,7 +356,10 @@ class QuickCardActivity : ComponentActivity() {
             lifecycleScope.launch {
                 val cover=withContext(Dispatchers.IO){loadCover(result.frontCoverPath,art?.mascotPath)}
                 if(generation!=token){cover?.recycle();return@launch}
-                if(cover!=null){brandLogo.setImageBitmap(cover);brandLogo.visibility=View.VISIBLE}
+                if(cover!=null){
+                    brandLogo.setImageBitmap(cover);brandLogo.alpha=if(opened)1f else 0f;brandLogo.visibility=View.VISIBLE
+                    if(!opened&&ValueAnimator.areAnimatorsEnabled())brandLogo.animate().alpha(1f).setDuration(150).start() else brandLogo.alpha=1f
+                }
                 else {headerHasArt=false;updateHeaderWidth()}
             }
             valueView.text=if(result.code.length <= 45) result.code else ""
@@ -394,6 +428,7 @@ class QuickCardActivity : ComponentActivity() {
         }.getOrNull()
     }
     private fun toggleFavorite(id: Long) {
+        anchorValid=false // moving between sections invalidates the old source position
         val enabled=QuickFavorites.toggle(this,id)
         favorite.text=if(enabled) "★ Избранное" else "☆ В избранное"
     }

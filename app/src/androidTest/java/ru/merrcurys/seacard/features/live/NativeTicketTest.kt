@@ -1,0 +1,65 @@
+package ru.merrcurys.seacard.features.live
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import ru.merrcurys.seacard.core.design.SeaCardTheme
+import ru.merrcurys.seacard.core.design.wallet.WalletGrid
+
+/** Only synthetic codes in the test activity. Real card activities keep FLAG_SECURE. */
+@RunWith(AndroidJUnit4::class)
+class NativeTicketTest {
+    @get:Rule val ui = createComposeRule()
+
+    private fun displayedValue(): String {
+        val bitmap = ui.onNodeWithTag("live-qr").assertIsDisplayed().captureToImage()
+            .asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        val w = bitmap.width
+        val h = bitmap.height
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        return MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(w, h, pixels)))).text
+    }
+
+    @Test fun renderedCodeChangesOnRefreshAndMissingBalanceDisappears() {
+        fun sample(temporary: String, balance: Double?) = LiveReader.decode(LiveShop.MAGNIT,
+            JSONObject().put("state", "ready").put("identifier", "001122334455")
+                .put("temporary", temporary).put("balance", balance)) as LiveReply.Code
+        val first = sample("000001", 125.5)
+        val second = sample("000002", null)
+        ui.setContent {
+            SeaCardTheme {
+                var current by remember { mutableStateOf(first) }
+                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
+                    .padding(WalletGrid.Edge), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    LiveTicket(LiveShop.MAGNIT, current, true) { current = second }
+                }
+            }
+        }
+        ui.onNodeWithTag("live-balance").assertTextEquals("125,5").assertIsDisplayed()
+        assertEquals("E001122334455T000001", displayedValue())
+        ui.onNodeWithText("Обновить QR").performScrollTo().performClick()
+        ui.onNodeWithTag("live-balance").assertDoesNotExist()
+        ui.onNodeWithTag("live-qr").performScrollTo()
+        assertEquals("E001122334455T000002", displayedValue())
+    }
+}

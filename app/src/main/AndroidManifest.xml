@@ -6,10 +6,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <application
         android:name=".SeaCardApplication"
@@ -64,7 +62,7 @@
         <activity android:name=".features.watch.WatchSyncActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"/>
         <activity android:name=".features.quick.QuickCardActivity"
             android:exported="false" android:launchMode="singleTop"
-            android:screenOrientation="portrait" android:theme="@android:style/Theme.Material.NoActionBar"/>
+            android:screenOrientation="portrait" android:theme="@style/Theme.SeaCard.Quick"/>
         <receiver android:name=".features.quick.QuickWidgetProvider" android:exported="true"
             android:label="@string/quick_widget_title">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>

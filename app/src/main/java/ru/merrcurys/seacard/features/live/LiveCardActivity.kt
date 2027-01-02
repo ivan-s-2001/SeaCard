@@ -3,7 +3,7 @@ package ru.merrcurys.seacard.features.live
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import coil.compose.AsyncImage
+import ru.merrcurys.seacard.core.design.SeaCardTheme
 import ru.merrcurys.seacard.core.design.wallet.*
 
 internal fun LiveShop.openCard(context: Context) {
@@ -48,8 +49,7 @@ class LiveCardActivity : ComponentActivity() {
         val session = LiveSession(this, shop, lifecycleScope)
         current = session
         setContent {
-            MaterialTheme(colorScheme = WalletColorScheme, shapes = WalletShapes,
-                typography = ru.merrcurys.seacard.core.design.Typography) {
+            SeaCardTheme {
                 val visible = session.stage == Stage.CODE && session.code != null
                 DisposableEffect(visible) {
                     if (visible) {
@@ -119,13 +119,17 @@ private fun LiveCheckout(session: LiveSession, exit: (Boolean) -> Unit) {
                     .padding(bottom = WalletGrid.S), color = Muted, style = MaterialTheme.typography.bodyMedium)
             }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
-                session.web?.let { browser ->
-                    key(browser) {
-                        AndroidView(factory = { browser }, modifier = Modifier.fillMaxSize(),
-                            update = { it.visibility = if (showSite) View.VISIBLE else View.INVISIBLE })
+                // Attach a page only for explicit interaction with the store.
+                // The checkout has no web layer, even behind the ticket.
+                if (showSite) {
+                    session.web?.let { browser ->
+                        key(browser) {
+                            AndroidView(factory = { browser },
+                                modifier = Modifier.fillMaxSize().testTag("store-login"),
+                                onRelease = { (it.parent as? ViewGroup)?.removeView(it) })
+                        }
                     }
-                }
-                if (!showSite) Column(Modifier.widthIn(max = 410.dp).fillMaxSize()
+                } else Column(Modifier.widthIn(max = 410.dp).fillMaxSize()
                     .background(Bg).verticalScroll(rememberScrollState()).padding(WalletGrid.Edge),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     when (session.stage) {
@@ -185,7 +189,8 @@ internal fun LiveTicket(shop: LiveShop, code: LiveReply.Code, canRefresh: Boolea
         Spacer(Modifier.width(8.dp))
         Text("Обновить QR")
     }
-    Text("Код обновляется автоматически", color = Muted, style = MaterialTheme.typography.bodyMedium)
+    Text("Код обновляется автоматически", textAlign = TextAlign.Center,
+        color = Muted, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable

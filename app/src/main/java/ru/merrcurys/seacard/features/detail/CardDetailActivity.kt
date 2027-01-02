@@ -284,7 +284,7 @@ class CardDetailActivity : ComponentActivity() {
 
     private fun isKeepScreenOnEnabled(): Boolean =
         getSharedPreferences(SettingsKeys.PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(SettingsKeys.KEY_KEEP_SCREEN_ON, false)
+            .getBoolean(SettingsKeys.KEY_KEEP_SCREEN_ON, true)
 
     private fun isMaxBrightnessEnabled(): Boolean =
         getSharedPreferences(SettingsKeys.PREFS_NAME, Context.MODE_PRIVATE)

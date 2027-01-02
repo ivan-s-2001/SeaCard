@@ -1,197 +1,95 @@
 package ru.merrcurys.seacard.features.settings
 
-import ru.merrcurys.seacard.core.design.wallet.*
-
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.Chat
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.BrightnessHigh
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.Nfc
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.ViewModule
-import androidx.compose.material.icons.filled.Widgets
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ru.merrcurys.seacard.core.design.applySeaCardSystemBarColors
-import ru.merrcurys.seacard.core.design.SeaCardTheme
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
-import androidx.compose.material3.Switch
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.tooling.preview.Preview
-import android.content.Intent
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
-import androidx.compose.foundation.border
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.runtime.collectAsState
-import ru.merrcurys.seacard.core.design.GradientBackground
-import android.widget.Toast
-import android.net.Uri
-import androidx.activity.result.contract.ActivityResultContracts
-import java.nio.charset.StandardCharsets
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.ui.unit.Dp
-import ru.merrcurys.seacard.BuildConfig
-import ru.merrcurys.seacard.R
-import ru.merrcurys.seacard.core.design.BerlinAzure
-import ru.merrcurys.seacard.core.design.GradientColorOption
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import ru.merrcurys.seacard.BuildConfig
 import ru.merrcurys.seacard.core.backup.BackupManager
-import ru.merrcurys.seacard.core.nfc.NfcPauseManager
 import ru.merrcurys.seacard.core.db.CardEntity
 import ru.merrcurys.seacard.core.db.DatabaseProvider
+import ru.merrcurys.seacard.core.design.SeaCardTheme
+import ru.merrcurys.seacard.core.design.applySeaCardSystemBarColors
+import ru.merrcurys.seacard.core.design.wallet.*
+import ru.merrcurys.seacard.core.update.GithubUpdater
 import ru.merrcurys.seacard.core.utils.CoverNames
-import ru.merrcurys.seacard.widget.SeaCardAppWidgetProvider
-
-private const val PRIVACY_POLICY_URL = "https://seacard.merrcurys.ru/privacy.html"
-private const val SOURCE_CODE_URL = "https://github.com/Merrcurys/SeaCard"
+import java.nio.charset.StandardCharsets
 
 class SettingsActivity : ComponentActivity() {
+    private val updater by lazy { GithubUpdater(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applySeaCardSystemBarColors()
-        var exportCards: (() -> Unit)? = null
-        var importCards: (() -> Unit)? = null
-        val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
-            if (uri != null) {
-                try {
-                    runBlocking(Dispatchers.IO) {
-                        val db = DatabaseProvider.get(this@SettingsActivity)
-                        val cards = db.cardDao().getAll()
-                        val folders = db.cardFolderDao().getAll()
-                        val refs = db.cardFolderRefDao().getAll()
-                        contentResolver.openOutputStream(uri)?.use { out ->
-                            BackupManager.exportToZip(this@SettingsActivity, cards, folders, refs, out)
-                        }
+        val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri:Uri? ->
+            if(uri!=null) lifecycleScope.launch {
+                val result=runCatching { withContext(Dispatchers.IO) {
+                    val db=DatabaseProvider.get(this@SettingsActivity)
+                    val cards=db.cardDao().getAll()
+                    val folders=db.cardFolderDao().getAll()
+                    val refs=db.cardFolderRefDao().getAll()
+                    (contentResolver.openOutputStream(uri)?:error("Не удалось открыть файл")).use{
+                        BackupManager.exportToZip(this@SettingsActivity,cards,folders,refs,it)
                     }
-                    Toast.makeText(this, "Резервная копия карт и покупок сохранена", Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) {
-                    Toast.makeText(this, "Ошибка экспорта: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
-                }
+                }}
+                Toast.makeText(this@SettingsActivity,if(result.isSuccess)"Резервная копия сохранена" else "Не удалось сохранить копию",Toast.LENGTH_LONG).show()
             }
         }
-        val importLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-            if (uri != null) {
-                try {
-                    val result = runBlocking(Dispatchers.IO) {
-                        contentResolver.openInputStream(uri)?.use { input ->
-                            val bytes = input.readBytes()
-                            if (bytes.size >= 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()) {
-                                BackupManager.importFromZip(this@SettingsActivity, bytes.inputStream())
-                            } else {
-                                importLegacyTxt(this@SettingsActivity, String(bytes, StandardCharsets.UTF_8))
-                            }
-                        } ?: Pair(0, listOf("Не удалось открыть файл"))
-                    }
-                    val (imported, errors) = result
-                    if (errors.isEmpty()) {
-                        Toast.makeText(this, "Восстановление завершено. Карт: $imported", Toast.LENGTH_LONG).show()
-                    } else {
-                        Toast.makeText(this, "Импортировано: $imported. Ошибки: ${errors.take(3).joinToString()}", Toast.LENGTH_LONG).show()
-                    }
-                } catch (e: Exception) {
-                    Toast.makeText(this, "Ошибка импорта: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
-                }
+        val importLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri:Uri? ->
+            if(uri!=null) lifecycleScope.launch {
+                val result=runCatching{withContext(Dispatchers.IO){
+                    val bytes=(contentResolver.openInputStream(uri)?:error("Не удалось открыть файл")).use{it.readBytes()}
+                    if(bytes.size>=4&&bytes[0]==0x50.toByte()&&bytes[1]==0x4B.toByte())
+                        BackupManager.importFromZip(this@SettingsActivity,bytes.inputStream())
+                    else importLegacyTxt(this@SettingsActivity,String(bytes,StandardCharsets.UTF_8))
+                }}
+                val message=result.fold(onSuccess={ (count,errors) ->
+                    if(errors.isEmpty())"Восстановление завершено. Карт: $count"
+                    else "Импортировано: $count. Ошибки: ${errors.take(3).joinToString()}"
+                },onFailure={"Не удалось восстановить копию"})
+                Toast.makeText(this@SettingsActivity,message,Toast.LENGTH_LONG).show()
             }
         }
-        exportCards = { exportLauncher.launch("karman_backup.zip") }
-        importCards = {
-            importLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "text/plain"))
-        }
-        setContent {
-            val viewModel: SettingsViewModel = viewModel()
-            val gradientColor by viewModel.gradientColor.collectAsState(initial = BerlinAzure)
-            val gridColumns by viewModel.gridColumns.collectAsState(initial = 2)
-            val widgetColumns by viewModel.widgetColumns.collectAsState(initial = 2)
-            val pauseNfc by viewModel.pauseNfc.collectAsState(initial = false)
-            val keepScreenOn by viewModel.keepScreenOn.collectAsState(initial = false)
-            val maxBrightness by viewModel.maxBrightness.collectAsState(initial = true)
-            val foldersEnabled by viewModel.foldersEnabled.collectAsState(initial = false)
-            val nfcSupported = remember { NfcPauseManager.isSupported(this@SettingsActivity) }
+        setContent{
+            val vm:SettingsViewModel=viewModel()
+            val awake by vm.keepScreenOn.collectAsState()
+            val bright by vm.maxBrightness.collectAsState()
             SeaCardTheme {
-                GradientBackground(gradientColor = gradientColor) {
-                    SettingsScreen(
-                        gradientColor = gradientColor,
-                        onGradientColorChange = { viewModel.setGradientColor(it) },
-                        gridColumns = gridColumns,
-                        onGridColumnsChange = { viewModel.setGridColumns(it) },
-                        foldersEnabled = foldersEnabled,
-                        onFoldersEnabledChange = { viewModel.setFoldersEnabled(it) },
-                        widgetColumns = widgetColumns,
-                        onWidgetColumnsChange = { viewModel.setWidgetColumns(it) },
-                        pauseNfc = pauseNfc,
-                        nfcSupported = nfcSupported,
-                        onPauseNfcChange = { enabled ->
-                            viewModel.setPauseNfc(enabled)
-                            NfcPauseManager.apply(this@SettingsActivity, enabled)
-                        },
-                        keepScreenOn = keepScreenOn,
-                        onKeepScreenOnChange = { viewModel.setKeepScreenOn(it) },
-                        maxBrightness = maxBrightness,
-                        onMaxBrightnessChange = { viewModel.setMaxBrightness(it) },
-                        onBack = { finish() },
-                        topBarContainerColor = Color.Transparent,
-                        onExport = { exportCards() },
-                        onImport = { importCards() }
-                    )
-                }
+                SettingsScreen(
+                    keepScreenOn=awake,onKeepScreenOnChange=vm::setKeepScreenOn,
+                    maxBrightness=bright,onMaxBrightnessChange=vm::setMaxBrightness,
+                    onBack={finish()},onExport={exportLauncher.launch("karman_backup.zip")},
+                    onImport={importLauncher.launch(arrayOf("application/zip","application/x-zip-compressed","text/plain"))},
+                    onUpdates={updater.check(true)}
+                )
             }
         }
     }
@@ -245,981 +143,81 @@ private suspend fun importLegacyTxt(context: Context, content: String): Pair<Int
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(
-    gradientColor: Color,
-    onGradientColorChange: (Color) -> Unit,
-    gridColumns: Int,
-    onGridColumnsChange: (Int) -> Unit,
-    foldersEnabled: Boolean = false,
-    onFoldersEnabledChange: (Boolean) -> Unit = {},
-    widgetColumns: Int,
-    onWidgetColumnsChange: (Int) -> Unit,
-    pauseNfc: Boolean = false,
-    nfcSupported: Boolean = true,
-    onPauseNfcChange: (Boolean) -> Unit = {},
-    keepScreenOn: Boolean = false,
-    onKeepScreenOnChange: (Boolean) -> Unit = {},
-    maxBrightness: Boolean = true,
-    onMaxBrightnessChange: (Boolean) -> Unit = {},
-    onBack: () -> Unit,
-    topBarContainerColor: Color = Color.Transparent,
-    onExport: () -> Unit = {},
-    onImport: () -> Unit = {}
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val illustrated=ru.merrcurys.seacard.core.design.wallet.rememberMascotStyle()
-    var showAppearance by remember { mutableStateOf(false) }
-    val appearance=ru.merrcurys.seacard.core.design.wallet.WalletPalette.appearance
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    var showAboutSheet by remember { mutableStateOf(false) }
-    var showGridColumnsDialog by remember { mutableStateOf(false) }
-    var showWidgetColumnsDialog by remember { mutableStateOf(false) }
-    var showGradientDialog by remember { mutableStateOf(false) }
-    val appVersion = BuildConfig.VERSION_NAME
-    val sectionCardColor = Panel
-    val sectionShape = WalletShapes.large
-    val sectionBorderColor = Border
-    val listItemColors = ListItemDefaults.colors(containerColor = Color.Transparent)
-
-    val listState = rememberLazyListState()
-
+private fun SettingsScreen(
+    keepScreenOn:Boolean,onKeepScreenOnChange:(Boolean)->Unit,
+    maxBrightness:Boolean,onMaxBrightnessChange:(Boolean)->Unit,
+    onBack:()->Unit,onExport:()->Unit,onImport:()->Unit,onUpdates:()->Unit
+){
+    val context=LocalContext.current
+    val appearance=WalletPalette.appearance
+    var themePicker by remember{mutableStateOf(false)}
+    var about by remember{mutableStateOf(false)}
     Scaffold(
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            TopAppBar(
-                title = { WalletTitle("Настройки") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding())
-                .consumeWindowInsets(innerPadding),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                top = 12.dp,
-                end = 16.dp,
-                bottom = innerPadding.calculateBottomPadding() + 16.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Text(
-                    text = "Персонализация",
-                    color = colorScheme.onSurface.copy(alpha = 0.9f),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                )
+        containerColor=Bg,contentWindowInsets=WindowInsets.safeDrawing,
+        topBar={TopAppBar(title={WalletTitle("Настройки")},navigationIcon={
+            IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Назад")}
+        },colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg))}
+    ){insets->
+        LazyColumn(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets),
+            contentPadding=PaddingValues(horizontal=WalletGrid.Edge,vertical=WalletGrid.M),
+            verticalArrangement=Arrangement.spacedBy(WalletGrid.S)){
+            item{SettingsSection("Внешний вид")}
+            item{
+                SettingRow(Icons.Default.Palette,"Тема приложения",appearance.label,onClick={themePicker=true})
             }
-
-            item {
-                Surface(
-                    shape = sectionShape,
-                    color = sectionCardColor,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp
-                    ,
-                    modifier = Modifier.border(1.dp, sectionBorderColor, sectionShape)
-                ) {
-                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    text = "Меняет оттенок фона",
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurface.copy(alpha = 0.62f)
-                                )
-                            },
-                            colors = listItemColors,
-                            leadingContent = {
-                                Icon(
-                                    imageVector = Icons.Default.Palette,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary
-                                )
-                            },
-                            trailingContent = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .background(gradientColor, CircleShape)
-                                            .border(
-                                                width = 1.dp,
-                                                color = Color.White.copy(alpha = 0.18f),
-                                                shape = CircleShape
-                                            )
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = colorScheme.onSurface.copy(alpha = 0.6f)
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable { showGradientDialog = true }
-                        ) { Text("Цвет оформления") }
-                        HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
-                        ListItem(
-                            supportingContent={Text(appearance.label,fontSize=13.sp)},
-                            colors=listItemColors,
-                            leadingContent={Icon(Icons.Default.Check,contentDescription=null,tint=colorScheme.primary)},
-                            trailingContent={Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,contentDescription=null)},
-                            modifier=Modifier.fillMaxWidth().noRippleClickable{showAppearance=true}
-                        ){Text("Тема приложения")}
-                        HorizontalDivider(color=colorScheme.onSurface.copy(alpha=0.08f))
-
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    text = "Колонок: ${gridColumns.coerceIn(1, 4)}",
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurface.copy(alpha = 0.62f)
-                                )
-                            },
-                            colors = listItemColors,
-                            leadingContent = {
-                                Icon(
-                                    imageVector = Icons.Default.ViewModule,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary
-                                )
-                            },
-                            trailingContent = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable { showGridColumnsDialog = true }
-                        ) { Text("Отображение карт") }
-                        HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
-                        ListItem(
-                            supportingContent={Text(if(illustrated)"Маскоты" else "Исходные обложки",fontSize=13.sp)},
-                            colors=listItemColors,
-                            leadingContent={Icon(Icons.Default.Check,contentDescription=null,tint=colorScheme.primary)},
-                            trailingContent={Switch(checked=illustrated,onCheckedChange={ru.merrcurys.seacard.core.design.wallet.MascotCatalog.setEnabled(context,it)})},
-                            modifier=Modifier.fillMaxWidth()
-                        ){Text("Иллюстрации карт")}
-                        HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    text = "Группировать карты по вкладкам",
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurface.copy(alpha = 0.62f)
-                                )
-                            },
-                            colors = listItemColors,
-                            leadingContent = {
-                                Icon(
-                                    imageVector = Icons.Default.Folder,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary
-                                )
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = foldersEnabled,
-                                    onCheckedChange = onFoldersEnabledChange,
-                                    colors = SwitchDefaults.colors()
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable { onFoldersEnabledChange(!foldersEnabled) }
-                        ) { Text("Вкладки") }
-                        HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    text = "Колонок: ${widgetColumns.coerceIn(1, 4)}",
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurface.copy(alpha = 0.62f)
-                                )
-                            },
-                            colors = listItemColors,
-                            leadingContent = {
-                                Icon(
-                                    imageVector = Icons.Default.Widgets,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary
-                                )
-                            },
-                            trailingContent = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable { showWidgetColumnsDialog = true }
-                        ) { Text("Виджет") }
-                    }
-                }
+            item{SettingsSection("На кассе")}
+            item{
+                SettingsSwitch(Icons.Default.BrightnessHigh,"Максимальная яркость","Только при открытом коде",maxBrightness,onMaxBrightnessChange)
+                HorizontalDivider(color=Border)
+                SettingsSwitch(Icons.Default.Lightbulb,"Не гасить экран","Пока открыта карта",keepScreenOn,onKeepScreenOnChange)
             }
-
-            item {
-                Text(
-                    text = "Экран и NFC",
-                    color = colorScheme.onSurface.copy(alpha = 0.9f),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                )
+            item{SettingsSection("Данные")}
+            item{
+                SettingRow(Icons.Default.CloudUpload,"Создать резервную копию","Карты и чеки в ZIP",onClick=onExport)
+                HorizontalDivider(color=Border)
+                SettingRow(Icons.Default.CloudDownload,"Восстановить из копии","ZIP или старый TXT",onClick=onImport)
             }
-
-            item {
-                Surface(
-                    shape = sectionShape,
-                    color = sectionCardColor,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp
-                    ,
-                    modifier = Modifier.border(1.dp, sectionBorderColor, sectionShape)
-                ) {
-                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    text = if (nfcSupported) {
-                                        "Пауза NFC-платежей, пока приложение открыто"
-                                    } else {
-                                        "NFC недоступен на этом устройстве"
-                                    },
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurface.copy(alpha = 0.62f)
-                                )
-                            },
-                            colors = listItemColors,
-                            leadingContent = {
-                                Icon(
-                                    imageVector = Icons.Default.Nfc,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary
-                                )
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = pauseNfc,
-                                    onCheckedChange = { if (nfcSupported) onPauseNfcChange(it) },
-                                    enabled = nfcSupported,
-                                    colors = SwitchDefaults.colors()
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable {
-                                    if (nfcSupported) onPauseNfcChange(!pauseNfc)
-                                }
-                        ) { Text("Отключать NFC") }
-                        HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    text = "Экран не гаснет, пока открыта карта",
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurface.copy(alpha = 0.62f)
-                                )
-                            },
-                            colors = listItemColors,
-                            leadingContent = {
-                                Icon(
-                                    imageVector = Icons.Default.Lightbulb,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary
-                                )
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = keepScreenOn,
-                                    onCheckedChange = onKeepScreenOnChange,
-                                    colors = SwitchDefaults.colors()
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable { onKeepScreenOnChange(!keepScreenOn) }
-                        ) { Text("Не давать блокировать экран") }
-                        HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    text = "Ставит яркость на максимум при открытии карты — нужно некоторым сканерам",
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurface.copy(alpha = 0.62f)
-                                )
-                            },
-                            colors = listItemColors,
-                            leadingContent = {
-                                Icon(
-                                    imageVector = Icons.Default.BrightnessHigh,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary
-                                )
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = maxBrightness,
-                                    onCheckedChange = onMaxBrightnessChange,
-                                    colors = SwitchDefaults.colors()
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable { onMaxBrightnessChange(!maxBrightness) }
-                        ) { Text("Максимальная яркость экрана") }
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    text = "Данные",
-                    color = colorScheme.onSurface.copy(alpha = 0.9f),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                )
-            }
-
-            item {
-                Surface(
-                    shape = sectionShape,
-                    color = sectionCardColor,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp
-                    ,
-                    modifier = Modifier.border(1.dp, sectionBorderColor, sectionShape)
-                ) {
-                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    text = "Сохранить все карточки в архив",
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurface.copy(alpha = 0.62f)
-                                )
-                            },
-                            colors = listItemColors,
-                            leadingContent = { Icon(Icons.Default.CloudUpload, contentDescription = null, tint = colorScheme.primary) },
-                            trailingContent = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable { onExport() }
-                        ) { Text("Экспорт") }
-                        HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    text = "Восстановить все карточки из архива",
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurface.copy(alpha = 0.62f)
-                                )
-                            },
-                            colors = listItemColors,
-                            leadingContent = { Icon(Icons.Default.CloudDownload, contentDescription = null, tint = colorScheme.primary) },
-                            trailingContent = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable { onImport() }
-                        ) { Text("Импорт") }
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    text = "Поддержка",
-                    color = colorScheme.onSurface.copy(alpha = 0.9f),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                )
-            }
-
-            item {
-                Surface(
-                    shape = sectionShape,
-                    color = sectionCardColor,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp
-                    ,
-                    modifier = Modifier.border(1.dp, sectionBorderColor, sectionShape)
-                ) {
-                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    text = "Telegram-бот поддержки",
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurface.copy(alpha = 0.62f)
-                                )
-                            },
-                            colors = listItemColors,
-                            leadingContent = { Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = null, tint = colorScheme.primary) },
-                            trailingContent = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable {
-                                    val intent = Intent(Intent.ACTION_VIEW, "https://t.me/SeacardSupportBot".toUri())
-                                    context.startActivity(intent)
-                                }
-                        ) { Text("Связаться с разработчиком") }
-                        HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    text = "Telegram-канал разработчика",
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurface.copy(alpha = 0.62f)
-                                )
-                            },
-                            colors = listItemColors,
-                            leadingContent = { Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = null, tint = colorScheme.primary) },
-                            trailingContent = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable {
-                                    val intent = Intent(Intent.ACTION_VIEW, "https://t.me/merrcurys_software".toUri())
-                                    context.startActivity(intent)
-                                }
-                        ) { Text("Следить за приложением") }
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    text = "Опасная зона",
-                    color = colorScheme.onSurface.copy(alpha = 0.9f),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                )
-            }
-
-            item {
-                Surface(
-                    shape = sectionShape,
-                    color = sectionCardColor,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp
-                    ,
-                    modifier = Modifier.border(1.dp, sectionBorderColor, sectionShape)
-                ) {
-                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    text = "Действие нельзя отменить",
-                                    fontSize = 13.sp,
-                                    color = colorScheme.onSurface.copy(alpha = 0.62f)
-                                )
-                            },
-                            colors = listItemColors,
-                            leadingContent = { Icon(Icons.Default.WarningAmber, contentDescription = null, tint = Color(0xFFFFB4AB)) },
-                            trailingContent = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable { showDeleteDialog = true }
-                        ) { Text("Удалить все карточки") }
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    text = "Дополнительно",
-                    color = colorScheme.onSurface.copy(alpha = 0.9f),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                )
-            }
-
-            item {
-                Surface(
-                    shape = sectionShape,
-                    color = sectionCardColor,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp
-                    ,
-                    modifier = Modifier.border(1.dp, sectionBorderColor, sectionShape)
-                ) {
-                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable { showAboutSheet = true }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Info,
-                                contentDescription = null,
-                                tint = colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Text(
-                                text = "О приложении",
-                                modifier = Modifier.weight(1f),
-                                color = colorScheme.onSurface
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = colorScheme.onSurface.copy(alpha = 0.6f)
-                            )
-                        }
-                    }
-                }
+            item{SettingsSection("Приложение")}
+            item{
+                SettingRow(Icons.Default.Sync,"Обновления","Версия ${BuildConfig.VERSION_NAME}",onClick=onUpdates)
+                HorizontalDivider(color=Border)
+                SettingRow(Icons.Default.Info,"О приложении",null,onClick={about=true})
             }
         }
     }
-
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Удалить все карточки?") },
-            text = { Text("Вы уверены, что хотите удалить все карточки?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        runBlocking(Dispatchers.IO) {
-                            val db = DatabaseProvider.get(context)
-                            db.cardFolderRefDao().deleteAll()
-                            db.cardDao().deleteAll()
-                        }
-                        SeaCardAppWidgetProvider.notifyDataChanged(context)
-                        showDeleteDialog = false
-                        onBack()
-                    }
-                ) {
-                    Text("Удалить", color = Color(0xFFFFB4AB))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Отмена")
-                }
-            },
-            containerColor = sectionCardColor,
-            titleContentColor = colorScheme.onSurface,
-            textContentColor = colorScheme.onSurface
-        )
-    }
-
-    if (showAboutSheet) {
-        val sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-        )
-        val sheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.65f
-        val aboutSheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-
-        ModalBottomSheet(
-            onDismissRequest = { showAboutSheet = false },
-            sheetState = sheetState,
-            containerColor = sectionCardColor,
-            shape = aboutSheetShape,
-            dragHandle = { BottomSheetDefaults.DragHandle() },
-            properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)
-        ) {
-            BackHandler(onBack = { showAboutSheet = false })
-            AboutBottomSheetContent(
-                appVersion = appVersion,
-                sheetHeight = sheetHeight,
-                onPrivacyPolicyClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, PRIVACY_POLICY_URL.toUri())
-                    context.startActivity(intent)
-                },
-                onSourceCodeClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, SOURCE_CODE_URL.toUri())
-                    context.startActivity(intent)
-                }
-            )
-        }
-    }
-
-    if(showAppearance){
-        AlertDialog(onDismissRequest={showAppearance=false},title={Text("Тема приложения")},
-            text={Column{
-                ru.merrcurys.seacard.core.design.wallet.WalletAppearance.entries.forEach{option->
-                    Row(Modifier.fillMaxWidth().noRippleClickable{
-                        ru.merrcurys.seacard.core.design.wallet.WalletPalette.setAppearance(context,option)
-                        showAppearance=false
-                    }.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
-                        Text(option.label,modifier=Modifier.weight(1f))
-                        RadioButton(selected=option==appearance,onClick=null)
-                    }
-                }
-            }},confirmButton={TextButton(onClick={showAppearance=false}){Text("Закрыть")}})
-    }
-    if (showGridColumnsDialog) {
-        val current = gridColumns.coerceIn(1, 4)
-        AlertDialog(
-            onDismissRequest = { showGridColumnsDialog = false },
-            title = { Text("Отображение карт") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (1..4).forEach { cols ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable {
-                                    onGridColumnsChange(cols)
-                                    showGridColumnsDialog = false
-                                }
-                                .padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "$cols",
-                                modifier = Modifier.weight(1f),
-                                color = colorScheme.onSurface
-                            )
-                            if (cols == current) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showGridColumnsDialog = false }) {
-                    Text("Закрыть")
-                }
-            },
-            containerColor = sectionCardColor,
-            titleContentColor = colorScheme.onSurface,
-            textContentColor = colorScheme.onSurface
-        )
-    }
-
-    if (showWidgetColumnsDialog) {
-        val current = widgetColumns.coerceIn(1, 4)
-        AlertDialog(
-            onDismissRequest = { showWidgetColumnsDialog = false },
-            title = { Text("Колонок в виджете") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (1..4).forEach { cols ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .noRippleClickable {
-                                    onWidgetColumnsChange(cols)
-                                    showWidgetColumnsDialog = false
-                                }
-                                .padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "$cols",
-                                modifier = Modifier.weight(1f),
-                                color = colorScheme.onSurface
-                            )
-                            if (cols == current) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showWidgetColumnsDialog = false }) {
-                    Text("Закрыть")
-                }
-            },
-            containerColor = sectionCardColor,
-            titleContentColor = colorScheme.onSurface,
-            textContentColor = colorScheme.onSurface
-        )
-    }
-
-    if (showGradientDialog) {
-        AlertDialog(
-            onDismissRequest = { showGradientDialog = false },
-            title = { Text("Цвет оформления") },
-            text = {
-                val names=mapOf(GradientColorOption.BLUE to "Синий",GradientColorOption.GREEN to "Зелёный",GradientColorOption.PURPLE to "Фиолетовый",GradientColorOption.RED to "Красный",GradientColorOption.ORANGE to "Янтарный")
-                Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    GradientColorOption.entries.chunked(2).forEach{options->
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            options.forEach{option->
-                                val selected=gradientColor==option.color
-                                Surface(onClick={onGradientColorChange(option.color);showGradientDialog=false},modifier=Modifier.weight(1f),shape=WalletShapes.medium,
-                                    color=androidx.compose.ui.graphics.lerp(colorScheme.background,option.color,0.12f),
-                                    border=androidx.compose.foundation.BorderStroke(if(selected)2.dp else 1.dp,if(selected)colorScheme.primary else colorScheme.outlineVariant)){
-                                    Column(Modifier.padding(10.dp).heightIn(min=54.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                                        Box(Modifier.size(26.dp).background(option.color,CircleShape))
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(names.getValue(option),style=MaterialTheme.typography.labelLarge)
-                                    }
-                                }
-                            }
-                            if(options.size==1)Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showGradientDialog = false }) {
-                    Text("Закрыть")
-                }
-            },
-            containerColor = sectionCardColor,
-            titleContentColor = colorScheme.onSurface,
-            textContentColor = colorScheme.onSurface
-        )
-    }
+    if(themePicker)AlertDialog(onDismissRequest={themePicker=false},title={Text("Тема приложения")},text={
+        Column{WalletAppearance.entries.forEach{option->
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).selectable(selected=option==appearance,role=Role.RadioButton,onClick={
+                WalletPalette.setAppearance(context,option);themePicker=false
+            }),verticalAlignment=Alignment.CenterVertically){
+                RadioButton(selected=option==appearance,onClick=null)
+                Spacer(Modifier.width(WalletGrid.M));Text(option.label)
+            }
+        }}
+    },confirmButton={TextButton(onClick={themePicker=false}){Text("Закрыть")}})
+    if(about)AlertDialog(onDismissRequest={about=false},title={Text("Карман ${BuildConfig.VERSION_NAME}")},
+        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text("Локальный кошелёк на основе SeaCard. Исходный проект: Merrcurys (Александр Себежко). GNU GPL-3.0.")
+            Text("Карты и чеки хранятся на устройстве. Проверка чеков в стороннем сервисе включается отдельно.")
+            TextButton(onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ivan-s-2001/SeaCard")))}}){Text("Исходный код и лицензия")}
+            TextButton(onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ivan-s-2001/SeaCard/blob/main/PRIVACY.md")))}}){Text("Конфиденциальность")}
+        }},confirmButton={TextButton(onClick={about=false}){Text("Закрыть")}})
 }
-
-@Composable
-private fun AboutBottomSheetContent(
-    appVersion: String,
-    sheetHeight: Dp,
-    onPrivacyPolicyClick: () -> Unit,
-    onSourceCodeClick: () -> Unit,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val mutedColor = colorScheme.onSurface.copy(alpha = 0.55f)
-    val bodyColor = colorScheme.onSurface.copy(alpha = 0.88f)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = sheetHeight)
-            .wrapContentHeight()
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp)
-            .padding(bottom = 20.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Text(
-                text = "Карман",
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface,
-                letterSpacing = (-0.5).sp,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = "Ваш надёжный цифровой кошелёк для хранения скидок, бонусов и карт лояльности.",
-                fontSize = 14.sp,
-                lineHeight = 21.sp,
-                color = mutedColor,
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                AboutMetaLine(
-                    icon = Icons.Outlined.Person,
-                    text = "Себежко Александр Андреевич",
-                    iconTint = colorScheme.primary,
-                    textColor = bodyColor,
-                )
-                AboutMetaLine(
-                    icon = Icons.Outlined.Description,
-                    text = "Лицензия GNU GPL-3.0",
-                    iconTint = colorScheme.primary.copy(alpha = 0.75f),
-                    textColor = bodyColor.copy(alpha = 0.82f),
-                )
-                AboutMetaLine(
-                    icon = Icons.Outlined.Info,
-                    text = "Версия $appVersion",
-                    iconTint = colorScheme.primary.copy(alpha = 0.75f),
-                    textColor = bodyColor.copy(alpha = 0.82f),
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(20.dp))
-        val sectionCardColor = Panel
-        val sectionShape = WalletShapes.large
-        val sectionBorderColor = Border
-        Surface(
-            shape = sectionShape,
-            color = sectionCardColor,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, sectionBorderColor, sectionShape)
-                .noRippleClickable(onPrivacyPolicyClick)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.PrivacyTip,
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Text(
-                    text = "Политика конфиденциальности",
-                    modifier = Modifier.weight(1f),
-                    color = colorScheme.onSurface,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = colorScheme.onSurface.copy(alpha = 0.6f),
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        Surface(
-            shape = sectionShape,
-            color = sectionCardColor,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, sectionBorderColor, sectionShape)
-                .noRippleClickable(onSourceCodeClick)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_github),
-                    contentDescription = null,
-                    tint = colorScheme.primary,
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Text(
-                    text = "Исходный код проекта",
-                    modifier = Modifier.weight(1f),
-                    color = colorScheme.onSurface,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = colorScheme.onSurface.copy(alpha = 0.6f),
-                )
-            }
-        }
-    }
+@Composable private fun SettingsSection(title:String){
+    Text(title,color=Muted,fontSize=13.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(top=WalletGrid.S,start=WalletGrid.XS))
 }
-
-@Composable
-private fun AboutMetaLine(
-    icon: ImageVector,
-    text: String,
-    iconTint: Color,
-    textColor: Color,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(20.dp),
-        )
-        Text(
-            text = text,
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            color = textColor,
-        )
-    }
+@Composable private fun SettingRow(icon:ImageVector,title:String,detail:String?,onClick:()->Unit){
+    val supporting:(@Composable ()->Unit)?=if(detail==null)null else { { Text(detail,color=Muted) } }
+    ListItem(headlineContent={Text(title,fontWeight=FontWeight.Medium)},
+        supportingContent=supporting,
+        leadingContent={Icon(icon,null,tint=Ink)},
+        trailingContent={Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,null,tint=Muted)},
+        colors=ListItemDefaults.colors(containerColor=Color.Transparent),
+        modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).clickable(onClick=onClick))
 }
-
-fun Modifier.noRippleClickable(onClick: () -> Unit): Modifier = composed {
-    this.clickable(onClick = onClick)
-}
-
-@Preview(showBackground = true)
-@Composable
-fun SettingsScreenPreview() {
-    SeaCardTheme {
-        SettingsScreen(
-            gradientColor = BerlinAzure,
-            onGradientColorChange = {},
-            gridColumns = 2,
-            onGridColumnsChange = {},
-            widgetColumns = 2,
-            onWidgetColumnsChange = {},
-            onBack = {},
-            topBarContainerColor = Color.Transparent
-        )
-    }
+@Composable private fun SettingsSwitch(icon:ImageVector,title:String,detail:String,value:Boolean,change:(Boolean)->Unit){
+    ListItem(headlineContent={Text(title,fontWeight=FontWeight.Medium)},supportingContent={Text(detail,color=Muted)},
+        leadingContent={Icon(icon,null,tint=Ink)},trailingContent={Switch(checked=value,onCheckedChange=null)},
+        colors=ListItemDefaults.colors(containerColor=Color.Transparent),
+        modifier=Modifier.fillMaxWidth().heightIn(min=56.dp).toggleable(value=value,role=Role.Switch,onValueChange=change))
 }

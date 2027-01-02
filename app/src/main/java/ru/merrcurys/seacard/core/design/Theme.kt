@@ -52,8 +52,8 @@ fun GradientBackground(
     content: @Composable () -> Unit
 ) {
     val base=MaterialTheme.colorScheme.background
-    val tint=if(gradientColor==BerlinAzure)base else lerp(base,gradientColor,0.12f)
-    Box(Modifier.fillMaxSize().background(tint)){content()}
+    // Older per-user gradient preferences must not recolour new neutral chrome.
+    Box(Modifier.fillMaxSize().background(base)){content()}
 }
 
 @Composable
