@@ -175,14 +175,15 @@ private fun LiveCheckout(session: LiveSession, exit: (Boolean) -> Unit) {
 
 /** Same neutral action styling and dimensions as the native static checkout. */
 @Composable
-private fun CheckoutButton(caption:String,modifier:Modifier=Modifier,enabled:Boolean=true,onClick:()->Unit){
+private fun CheckoutButton(caption:String,modifier:Modifier=Modifier,enabled:Boolean=true,wideLabel:Boolean=false,onClick:()->Unit){
     val scale=LocalDensity.current.fontScale
     OutlinedButton(onClick=onClick,modifier=modifier.height(CheckoutDesign.actionHeight(scale).dp),enabled=enabled,
         shape=RoundedCornerShape(CheckoutDesign.ACTION_RADIUS.dp),border=BorderStroke(1.dp,Border),
         colors=ButtonDefaults.outlinedButtonColors(containerColor=Panel,contentColor=Ink,
             disabledContainerColor=Panel,disabledContentColor=Muted),
         contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)){
-        Text(caption,fontSize=CheckoutDesign.actionTextSize(LocalConfiguration.current.screenWidthDp,scale).sp,
+        Text(caption,modifier=if(wideLabel)Modifier.fillMaxWidth() else Modifier,
+            fontSize=CheckoutDesign.actionTextSize(LocalConfiguration.current.screenWidthDp,scale).sp,
             fontWeight=FontWeight.Bold,maxLines=2,textAlign=TextAlign.Center,
             overflow=TextOverflow.Ellipsis)
     }
@@ -260,9 +261,9 @@ internal fun LiveTicket(shop:LiveShop,code:LiveReply.Code?,canRefresh:Boolean,st
     }
     Spacer(Modifier.height(CheckoutDesign.GAP.dp))
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(CheckoutDesign.SMALL_GAP.dp)){
-        if(favoriteAction!=null)CheckoutButton(if(star)"★ Избранное" else "☆ Избранное",Modifier.weight(1f),onClick=favoriteAction)
+        if(favoriteAction!=null)CheckoutButton(if(star)"★ Избранное" else "☆ Избранное",Modifier.weight(1f),wideLabel=true,onClick=favoriteAction)
         CheckoutButton(if(error!=null)"Повторить" else if(shop.pdf417)"Обновить код" else "Обновить QR",
-            Modifier.weight(1f),enabled=canRefresh||error!=null,onClick=refresh)
+            Modifier.weight(1f),enabled=canRefresh||error!=null,wideLabel=true,onClick=refresh)
     }
 }
 

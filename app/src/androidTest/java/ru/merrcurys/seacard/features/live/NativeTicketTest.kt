@@ -82,7 +82,7 @@ class NativeTicketTest {
                 check(layout.getLineEnd(layout.lineCount-1)==caption.length) { "Text truncated: $caption" }
                 check(layout.getLineBottom(layout.lineCount-1)<=layout.size.height+1f) { "Vertical text overflow: $caption ${layout.size}" }
                 check((0 until layout.lineCount).all{layout.getLineLeft(it)>=-1f&&layout.getLineRight(it)<=layout.size.width+1f}) {
-                    "Horizontal text overflow: $caption ${layout.size}"
+                    "Horizontal text overflow: $caption ${layout.size}, lines=" + (0 until layout.lineCount).map { layout.getLineLeft(it) to layout.getLineRight(it) }
                 }
             }
         }
