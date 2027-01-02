@@ -1,7 +1,7 @@
 package ru.merrcurys.seacard
 
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.matcher.ViewMatchers.*
@@ -14,6 +14,7 @@ import org.junit.runner.RunWith
 import ru.merrcurys.seacard.features.main.MainActivity
 
 /** Real destinations, not standalone decorative preview compositions. */
+@OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class DesignNavigationTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
@@ -35,10 +36,29 @@ class DesignNavigationTest {
         ui.onNodeWithContentDescription("Инструменты").performClick()
         ui.onNodeWithText(item).performClick()
     }
+    @Test fun walletStartsWithoutSignInAndShowsItsOwnIdentity() {
+        waitText("Картёнок")
+        waitText("Пока нет карт")
+        ui.onNodeWithText("Войти").assertDoesNotExist()
+        ui.onNodeWithText("Открыть каталог").assertIsDisplayed()
+        capture("wallet-empty")
+        openMenu("Настройки")
+        waitText("Цвет оформления")
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("О приложении"))
+        ui.onNodeWithText("О приложении").performClick()
+        waitText("Картёнок")
+        ui.onNodeWithText("Лицензия GNU GPL-3.0").assertExists()
+        capture("about")
+        ui.onNodeWithText("Как хранятся данные").performClick()
+        waitText("Данные на устройстве")
+        ui.onNodeWithText("Закрыть").performClick()
+    }
+
     @Test fun purchasesTabManualReceiptDeduplicatesAndDeletes(){
-        waitText("Мои карты")
+        waitText("Картёнок")
         ui.onNodeWithTag("tab-purchases").performClick()
         waitText("Мои покупки")
+        waitText("Пока нет чеков")
         capture("purchases-empty")
         ui.onNodeWithText("Ввести QR вручную").performClick()
         waitText("QR чека")
@@ -51,6 +71,12 @@ class DesignNavigationTest {
         ui.onNodeWithText("Сохранить").performClick()
         waitText("Тестовый магазин")
         capture("purchases-list")
+        ui.onNode(hasSetTextAction()).performTextInput("несуществующий товар")
+        waitText("Чеки не найдены")
+        ui.onNodeWithText("Тестовый магазин").assertDoesNotExist()
+        capture("purchases-search-empty")
+        ui.onNodeWithText("Сбросить фильтры").performScrollTo().performClick()
+        waitText("Тестовый магазин")
         // A second insert with identical fiscal identifiers must not change the stored check.
         val synthetic=ru.merrcurys.seacard.features.purchases.FiscalReceipt.parse("t=20270101T2045&s=125.50&fn=1234567890123456&i=12&fp=1234567890&n=1")!!
         ru.merrcurys.seacard.features.purchases.ReceiptStore(ui.activity).use{store->
@@ -64,12 +90,26 @@ class DesignNavigationTest {
         ui.onNodeWithText("Удалить чек",substring=false).performClick()
         waitText("Пока нет чеков")
         ui.onNodeWithTag("tab-cards").performClick()
-        waitText("Мои карты")
+        waitText("Картёнок")
+    }
+    @Test fun manualEntryIsReachableWithoutOpeningTheCamera() {
+        waitText("Картёнок")
+        ui.onNodeWithText("Добавить карту").performClick()
+        ui.onNodeWithText("Ввести номер").performClick()
+        waitText("Сначала введите номер")
+        ui.onNodeWithText("Варианты").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Назад").performClick()
+        waitText("Картёнок")
+        ui.onNodeWithText("Добавить карту").performClick()
+        ui.onNodeWithText("Без штрихкода").performScrollTo().performClick()
+        waitText("Сохранить карту")
+        ui.onNodeWithText("Нет штрих-кода").assertExists()
+        ui.onNodeWithText("Сохранить карту").assertIsNotEnabled()
     }
     @Test fun settingsCatalogueManagementAndScanner() {
         val runtime=InstrumentationRegistry.getInstrumentation()
         android.os.ParcelFileDescriptor.AutoCloseInputStream(runtime.uiAutomation.executeShellCommand("pm grant "+runtime.targetContext.packageName+" android.permission.CAMERA")).use{it.readBytes()}
-        waitText("Мои карты")
+        waitText("Картёнок")
         openMenu("Настройки")
         waitText("Цвет оформления")
         ui.onNodeWithText("Цвет оформления").assertIsDisplayed()
@@ -88,7 +128,7 @@ class DesignNavigationTest {
         val folderRow=ui.onNodeWithText("Вкладки")
         folderRow.performScrollTo().performClick()
         Espresso.pressBack()
-        waitText("Мои карты")
+        waitText("Картёнок")
         openMenu("Управление картами")
         waitText("Карты")
         capture("manage")
@@ -96,19 +136,32 @@ class DesignNavigationTest {
         capture("folder")
         Espresso.pressBack()
         ui.onNodeWithContentDescription("Кошелёк").performClick()
-        waitText("Мои карты")
+        waitText("Картёнок")
         openMenu("Часы")
         onView(withText("Карты на часах")).check(matches(isDisplayed()))
         capture("watch")
         Espresso.pressBack()
-        waitText("Мои карты")
+        waitText("Картёнок")
         ui.onNodeWithText("Добавить карту").performClick()
         ui.onNodeWithText("Выбрать магазин").performClick()
         waitText("Выберите магазин")
-        ui.waitUntil(20_000){ui.onAllNodesWithTag("catalogue-cover-ready",useUnmergedTree=true).fetchSemanticsNodes(atLeastOneRootRequired=false).size>=2}
+        ui.waitUntil(20_000) {
+            ui.onAllNodesWithTag("catalogue-cover-ready", useUnmergedTree = true)
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).size >= 2
+        }
+        ui.onAllNodesWithTag("catalogue-cover-ready", useUnmergedTree = true)[0].assertIsDisplayed()
         capture("catalogue")
+        ui.onNode(hasSetTextAction()).performTextInput("5ка")
+        ui.waitUntil(20_000) {
+            ui.onAllNodesWithTag("catalogue-cover-ready", useUnmergedTree = true)
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1
+        }
+        capture("catalogue-search")
+        ui.onNodeWithContentDescription("Очистить поиск").performClick()
+        Espresso.closeSoftKeyboard()
+        waitText("Сканировать без обложки")
         // The catalogue can launch scanner without supplying a cover.
-        ui.onNodeWithText("Добавить вручную").performClick()
+        ui.onNodeWithText("Сканировать без обложки").performClick()
         waitText("Варианты")
         capture("scanner")
         ui.onNodeWithText("Варианты").performClick()

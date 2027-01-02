@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
 
 /** Offline checkout: list of selected cards, then unscaled high contrast code. */
 public class MainActivity extends Activity implements SharedPreferences.OnSharedPreferenceChangeListener {
-    private static final int BG=0xFF11171B, PANEL=0xFF20292E, INK=0xFFF4F7F6, MUTED=0xFFB4C0C4;
+    private static final int BG=0xFF121319, PANEL=0xFF202129, INK=0xFFF7F7FA, MUTED=0xFFB3B4C1;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private WatchCard shown;
     private long revision=0;
@@ -70,15 +70,23 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);
         int safe=getResources().getConfiguration().isScreenRound()?dp(24):dp(10);
         list.setPadding(safe,dp(22),safe,dp(24));list.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView title=label("Карты",22,INK);title.setTypeface(Typeface.DEFAULT_BOLD);
-        list.addView(title,new LinearLayout.LayoutParams(-1,dp(42)));
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER);
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(R.drawable.kartenok);
+        header.addView(mark, new LinearLayout.LayoutParams(dp(26), dp(26)));
+        TextView title = label(getString(R.string.app_name), 18, INK);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(dp(6), 0, 0, 0);
+        header.addView(title, new LinearLayout.LayoutParams(-2, -2));
+        list.addView(header, new LinearLayout.LayoutParams(-1, -2));
         if(snapshot==null||snapshot.cards.isEmpty()) {
-            TextView empty=label("Выберите карты в «Море карт» на телефоне",15,MUTED);
+            TextView empty=label("Выберите карты на телефоне и отправьте их на часы",15,MUTED);
             empty.setPadding(dp(6),dp(10),dp(6),dp(10));list.addView(empty,new LinearLayout.LayoutParams(-1,-2));
         }else for(WatchCard c:snapshot.cards) {
             Button button=new Button(this);button.setAllCaps(false);button.setText(c.name);button.setTextSize(15);button.setTextColor(INK);button.setMinHeight(dp(52));
             GradientDrawable tile=new GradientDrawable();tile.setColor(PANEL);tile.setCornerRadius(dp(14));
-            button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x2291E0C8),tile,null));
+            button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22A8BBFF),tile,null));
             button.setMaxLines(2);button.setEllipsize(TextUtils.TruncateAt.END);
             button.setOnClickListener(v->showCard(c));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(6);list.addView(button,p);

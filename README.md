@@ -1,65 +1,40 @@
-# SeaCard Quick — экспериментальный форк
+<p align="center"><img src="shared/brand/Kartenok.svg" alt="Картёнок" width="136" /></p>
 
-> Независимая модификация [Merrcurys/SeaCard](https://github.com/Merrcurys/SeaCard), GPL-3.0. [История сборок](https://github.com/ivan-s-2001/SeaCard/actions) · [Предварительные APK](https://github.com/ivan-s-2001/SeaCard/releases)
+# Картёнок
 
-Быстрый доступ к официальным онлайн-кабинетам X5 Клуб и Магнит Онлайн, ярлыки на рабочем столе, обычное офлайн-хранение карт. Прямое получение QR и баланса через API пока не реализовано. [Подробности и ограничения](docs/official-loyalty.md). [Быстрый режим Android и совместимость часов](docs/mobile-quick.md). [Установка и синхронизация Wear OS / Catima](docs/wear-setup.md).
+Кошелёк для дисконтных карт и кассовых чеков на Android. Добавьте постоянный штрихкод или QR, найдите карту по магазину или последним четырём цифрам и покажите её на кассе. Для этого не нужны интернет и регистрация.
 
----
-# Море карт
+[Сборки Android и Wear OS](https://github.com/ivan-s-2001/SeaCard/actions/workflows/quick-android.yml) · [Быстрый доступ](docs/mobile-quick.md) · [Часы и Catima](docs/wear-setup.md)
 
-**Море карт** — современное Android-приложение для хранения и генерации виртуальных карт лояльности с поддержкой штрихкодов. Всё хранится локально, без сервера. Интерфейс полностью на русском языке и ориентирован на простоту и стиль.
+## Как пользоваться
 
-<p align="center">
-      <img src="https://github.com/user-attachments/assets/64aa5d3f-65f2-4cb4-a6bd-16c03ef6a4b5" alt="Project Logo" width="726">
-</p>
+- Коснитесь «Добавить карту». Можно сканировать камерой, выбрать фото, ввести номер, выбрать магазин из каталога или сохранить карту без кода.
+- В каталоге есть 230 обложек. Обложка помогает узнать магазин. Для показа на кассе нужен ваш собственный постоянный код.
+- Удерживайте карту, чтобы добавить её в избранное или изменить. В виджете избранного четыре места.
+- В «Покупках» отсканируйте QR чека или импортируйте электронный чек из JSON. Поиск по товару учитывает полную сумму найденного чека. Возвраты вычитаются из расходов.
+- В настройках можно экспортировать карты, папки и обложки в ZIP. История покупок в этот архив не входит.
 
-## Возможности
+## Обновление до 4.0
 
-- Локальное хранение — все данные сохраняются только на вашем устройстве
-- Сканирование карт — быстрый импорт через камеру
-- Библиотека карт — в приложении уже есть 200+ карт
-- Ручное добавление — добавление карт без штрих-кода
-- Красивый интерфейс — современный тёмный интерфейс с градиентом
-- Навигация — фильтрация и поиск по названию карт
-- Импорт/экспорт — резервное копирование коллекции
+Приложение «Море карт» переименовано в «Картёнок». Для основной сборки сохранён идентификатор `ru.merrcurys.seacard.quick`. При установке поверх прежней версии с совместимой подписью данные карт и чеков остаются на устройстве. Старые ярлыки кабинетов отключаются, локальные данные входа удаляются. Сами аккаунты торговых сетей не меняются.
 
-## Поддержка кодеков
-* **Двумерные:** QR, AZTEC, DATA_MATRIX, PDF417
-* **Линейные:**  CODE128/39/93, CODABAR, EAN13/8, UPCA/E, ITF
+Снимки одноразовых кодов не обновляются. Если магазин требует динамический QR, предъявляйте его в приложении магазина.
 
-## Демонстрация интерфейса
+Предварительные APK подписаны тестовым ключом. Не удаляйте старую версию ради обновления без копии карт. При удалении приложения Android удалит его локальные данные, включая чеки.
 
-<p align="center">
-      <img src="https://github.com/user-attachments/assets/3e78fd55-8a77-40be-98cb-fc16e8ac1598" alt="Демонстрация интерфейса" width="1000">      
-</p>
+В проверках pull request также собирается `Kartenok-parallel-arm64.apk`. Этот вариант можно установить рядом с основной версией. У него отдельное хранилище, карты переносятся через ZIP. Связь с Wear OS доступна только в основной сборке.
 
-## Установка приложения
+## Сборка
 
-Приложение доступно в Google Play -[<img align="center" height="60" alt="Google Play" src="https://github.com/user-attachments/assets/50a231f2-d34d-4a88-a257-925a37bcbd07" />](https://play.google.com/store/apps/details?id=ru.merrcurys.seacard)
+Для телефона нужен Android 9 или новее. Используются Kotlin, Jetpack Compose, Room, CameraX, ML Kit и ZXing. Для сборки нужна платформа Android SDK 37.2.
 
-Приложение доступно в RuStore	- [<img align="center" height="45" alt="RuStore" src="https://github.com/user-attachments/assets/bd6014bd-a5c7-4130-bd31-80c8b57e13a2" />](https://www.rustore.ru/catalog/app/com.example.seacard)
+```sh
+./gradlew :app:testMerrcurysDebugUnitTest :wear:testDebugUnitTest
+./gradlew :app:assembleMerrcurysDebug :wear:assembleDebug
+```
 
-APK-релизы можно скачать с GitHub -[<img align="center" height="60" alt="GitHub" src="https://github.com/user-attachments/assets/1a481370-4323-40e8-94b8-0106b9fc5363" />](https://github.com/Merrcurys/SeaCard/releases)
+[Дизайн-система](design-system/seacard/MASTER.md) · [Обложки и персонажи](design-system/morekart/README.md)
 
-## Поддержка и обсуждение
+## Происхождение и лицензия
 
-Обсуждение приложения доступно на [4PDA](https://4pda.to/forum/index.php?showtopic=1108694).
-
-Техническая поддержка приложения в Telegram - [обратиться](https://t.me/SeacardSupportBot).
-
-Политика конфиденциальности - [посмотреть](https://seacard.merrcurys.ru/privacy.html).
-
-## Стек технологий
-
-- Язык программирования: Kotlin
-- UI-фреймворк: Jetpack Compose
-- Библиотеки: ZXing, Google ML Kit Barcode Scanning
-
-## Участники проекта
-
-<a href="https://github.com/Merrcurys/SeaCard/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Merrcurys/SeaCard&max=300&columns=15" />
-</a>
-
-## Лицензия
-Море карт распространяется под лицензией GNU GPL-3.0.
+Независимая модификация [Merrcurys/SeaCard](https://github.com/Merrcurys/SeaCard). Автор исходного приложения — Себежко Александр Андреевич. Код распространяется по [GNU GPL-3.0](LICENSE). Названия торговых сетей и их товарные знаки принадлежат правообладателям.

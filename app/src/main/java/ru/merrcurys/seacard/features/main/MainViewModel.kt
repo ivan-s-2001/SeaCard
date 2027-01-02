@@ -121,6 +121,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val walletCards: StateFlow<List<CardModel>> =
         combine(cardsFromDb, sortType) { list, sort -> CardSortUtil.sorted(list, sort.name) }
+            .onEach { ru.merrcurys.seacard.features.quick.QuickFavorites.retainExisting(getApplication(), it) }
             .stateIn(scope=viewModelScope, started=SharingStarted.WhileSubscribed(5000), initialValue=emptyList())
 
     private fun loadSortTypePref(): SortType =

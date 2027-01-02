@@ -71,6 +71,8 @@ import android.content.Intent
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.Image
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -100,8 +102,7 @@ import ru.merrcurys.seacard.core.db.DatabaseProvider
 import ru.merrcurys.seacard.core.utils.CoverNames
 import ru.merrcurys.seacard.widget.SeaCardAppWidgetProvider
 
-private const val PRIVACY_POLICY_URL = "https://seacard.merrcurys.ru/privacy.html"
-private const val SOURCE_CODE_URL = "https://github.com/Merrcurys/SeaCard"
+private const val SOURCE_CODE_URL = "https://github.com/ivan-s-2001/SeaCard"
 
 class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -151,7 +152,7 @@ class SettingsActivity : ComponentActivity() {
                 }
             }
         }
-        exportCards = { exportLauncher.launch("seacard_backup.zip") }
+        exportCards = { exportLauncher.launch("Kartenok-backup.zip") }
         importCards = {
             importLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "text/plain"))
         }
@@ -273,6 +274,7 @@ fun SettingsScreen(
     val appearance=ru.merrcurys.seacard.core.design.wallet.WalletPalette.appearance
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
+    var showDataNotice by remember { mutableStateOf(false) }
     var showGridColumnsDialog by remember { mutableStateOf(false) }
     var showWidgetColumnsDialog by remember { mutableStateOf(false) }
     var showGradientDialog by remember { mutableStateOf(false) }
@@ -682,7 +684,7 @@ fun SettingsScreen(
                         ListItem(
                             supportingContent = {
                                 Text(
-                                    text = "Telegram-бот поддержки",
+                                    text = "Обсуждения и ошибки на GitHub",
                                     fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
@@ -699,15 +701,15 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .noRippleClickable {
-                                    val intent = Intent(Intent.ACTION_VIEW, "https://t.me/SeacardSupportBot".toUri())
+                                    val intent = Intent(Intent.ACTION_VIEW, "$SOURCE_CODE_URL/issues".toUri())
                                     context.startActivity(intent)
                                 }
-                        ) { Text("Связаться с разработчиком") }
+                        ) { Text("Сообщить о проблеме") }
                         HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.08f))
                         ListItem(
                             supportingContent = {
                                 Text(
-                                    text = "Telegram-канал разработчика",
+                                    text = "Сборки приложения на GitHub",
                                     fontSize = 13.sp,
                                     color = colorScheme.onSurface.copy(alpha = 0.62f)
                                 )
@@ -724,10 +726,10 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .noRippleClickable {
-                                    val intent = Intent(Intent.ACTION_VIEW, "https://t.me/merrcurys_software".toUri())
+                                    val intent = Intent(Intent.ACTION_VIEW, "$SOURCE_CODE_URL/releases".toUri())
                                     context.startActivity(intent)
                                 }
-                        ) { Text("Следить за приложением") }
+                        ) { Text("Версии приложения") }
                     }
                 }
             }
@@ -859,6 +861,21 @@ fun SettingsScreen(
         )
     }
 
+    if (showDataNotice) {
+        AlertDialog(
+            onDismissRequest = { showDataNotice = false },
+            title = { Text("Данные на устройстве") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(WalletGrid.M)) {
+                    Text("Карты и чеки сохраняются на телефоне. Камера нужна для сканирования кодов и съёмки обложек.")
+                    Text("В ZIP-копию входят карты, обложки и папки. В ней нет истории покупок. Храните архив в безопасном месте.")
+                    Text("При отправке на часы выбранные карты передаются через Google Play Services. Ссылки на GitHub открываются во внешнем приложении.")
+                }
+            },
+            confirmButton = { TextButton(onClick = { showDataNotice = false }) { Text("Закрыть") } }
+        )
+    }
+
     if (showAboutSheet) {
         val sheetState = rememberBottomSheetState(
             initialValue = SheetValue.Hidden,
@@ -879,10 +896,7 @@ fun SettingsScreen(
             AboutBottomSheetContent(
                 appVersion = appVersion,
                 sheetHeight = sheetHeight,
-                onPrivacyPolicyClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, PRIVACY_POLICY_URL.toUri())
-                    context.startActivity(intent)
-                },
+                onPrivacyPolicyClick = { showDataNotice = true },
                 onSourceCodeClick = {
                     val intent = Intent(Intent.ACTION_VIEW, SOURCE_CODE_URL.toUri())
                     context.startActivity(intent)
@@ -1058,16 +1072,17 @@ private fun AboutBottomSheetContent(
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
         ) {
-            Text(
-                text = "Море Карт",
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface,
-                letterSpacing = (-0.5).sp,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painterResource(R.drawable.kartenok), null, Modifier.size(52.dp))
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colorScheme.onSurface
+                )
+            }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Ваш надёжный цифровой кошелёк для хранения скидок, бонусов и карт лояльности.",
+                text = "Дисконтные карты и история покупок на телефоне. Чтобы показать код на кассе, интернет не нужен.",
                 fontSize = 14.sp,
                 lineHeight = 21.sp,
                 color = mutedColor,
@@ -1076,7 +1091,7 @@ private fun AboutBottomSheetContent(
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 AboutMetaLine(
                     icon = Icons.Outlined.Person,
-                    text = "Себежко Александр Андреевич",
+                    text = "Автор исходного SeaCard — Себежко Александр Андреевич",
                     iconTint = colorScheme.primary,
                     textColor = bodyColor,
                 )
@@ -1121,7 +1136,7 @@ private fun AboutBottomSheetContent(
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Text(
-                    text = "Политика конфиденциальности",
+                    text = "Как хранятся данные",
                     modifier = Modifier.weight(1f),
                     color = colorScheme.onSurface,
                     fontSize = 13.sp,

@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import ru.merrcurys.seacard.core.db.PrefsToRoomMigration
 import ru.merrcurys.seacard.core.nfc.NfcPauseManager
+import ru.merrcurys.seacard.core.prefs.WalletUpgrade
 import ru.merrcurys.seacard.core.design.applySeaCardSystemBarColors
 
 class SeaCardApplication : Application() {
@@ -22,6 +23,8 @@ class SeaCardApplication : Application() {
 
         // Cover-color repair is cosmetic; do not make a checkout tap wait for images/Room scans.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { WalletUpgrade.retireMerchantData(applicationContext) }
+                .onFailure { android.util.Log.w("WalletUpgrade", "Cleanup will retry on next start") }
             runCatching { PrefsToRoomMigration.repairCoverAccentColors(applicationContext) }
         }
 

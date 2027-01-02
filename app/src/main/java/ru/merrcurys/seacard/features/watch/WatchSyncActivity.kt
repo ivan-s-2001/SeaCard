@@ -29,7 +29,7 @@ import ru.merrcurys.seacard.watchcommon.*
 
 /**
  * User chooses only static cards. No automatic transfer of the entire wallet,
- * no copying official sessions, short-lived loyalty/payment QR, or notes.
+ * only permanent codes without notes.
  */
 class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener {
     private lateinit var list: LinearLayout
@@ -75,7 +75,7 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
         header.addView(label("Карты на часах",24f).apply{typeface=ResourcesCompat.getFont(this@WatchSyncActivity,R.font.manrope_700)?:Typeface.DEFAULT_BOLD;setTextColor(WalletPalette.INK)},
             LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(12)})
         body.addView(header)
-        body.addView(label("Выберите только постоянные коды. Одноразовые QR, платёжные данные и официальные онлайн-карты не переносите.",15f))
+        body.addView(label("Выберите только постоянные коды. Не переносите одноразовые QR и платёжные данные.",15f))
         list=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         body.addView(list)
         confirm=CheckBox(this).apply {
@@ -85,7 +85,7 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
         body.addView(confirm)
         sync=walletButton("Передать на Wear OS",true).apply {isEnabled=false;setOnClickListener { push(false) } }
         export=walletButton("Экспорт в Catima").apply {isEnabled=false;setOnClickListener {
-            if(confirm.isChecked){pendingExport=selected();if(pendingExport.isNotEmpty()) createDocument.launch("SeaCard-static-cards.zip")}
+            if(confirm.isChecked){pendingExport=selected();if(pendingExport.isNotEmpty()) createDocument.launch("Kartenok-Catima.zip")}
         }}
         clear=walletButton("Очистить карты Wear OS").apply {setOnClickListener {
             android.app.AlertDialog.Builder(this@WatchSyncActivity).setTitle("Удалить копии с часов?")
@@ -127,7 +127,7 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
     private fun push(remove:Boolean) {
         if(pendingSend)return
         if(packageName!="ru.merrcurys.seacard.quick") {
-            status.text="Wear OS требует основную сборку SeaCard Quick.";return
+            status.text="Для Wear OS нужна основная сборка приложения «Картёнок».";return
         }
         val selection=if(remove)emptyList() else selected()
         if(!remove&&(!confirm.isChecked||selection.isEmpty()||selection.size>WatchPayload.MAX_CARDS))return
@@ -147,7 +147,7 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
                 prefs.edit{putStringSet("selected",selection.map{it.id.toString()}.toSet())}
                 pendingSend=false;updateButtons();clear.isEnabled=true
                 if(remove) choices.forEach{it.second.isChecked=false}
-                if(prefs.getLong("ack",0)!=revision) status.text="Отправлено в очередь. Откройте «Море карт» на подключённых часах."
+                if(prefs.getLong("ack",0)!=revision) status.text="Отправлено в очередь. Откройте «Картёнок» на подключённых часах."
                 readAcks()
             }.addOnFailureListener(this){
                 pendingSend=false;updateButtons();clear.isEnabled=true

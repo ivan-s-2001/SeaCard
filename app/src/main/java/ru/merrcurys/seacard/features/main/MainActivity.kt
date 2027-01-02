@@ -148,7 +148,6 @@ import ru.merrcurys.seacard.core.utils.FolderCreationResult
 import ru.merrcurys.seacard.core.utils.SortType
 import ru.merrcurys.seacard.domain.entity.Folder
 import ru.merrcurys.seacard.features.detail.CardDetailActivity
-import ru.merrcurys.seacard.features.loyalty.OfficialLoyaltyRow
 import ru.merrcurys.seacard.features.quick.QuickCardActivity
 import ru.merrcurys.seacard.features.quick.QuickFavorites
 import ru.merrcurys.seacard.features.wallet.WalletHome
@@ -342,8 +341,16 @@ class MainActivity : ComponentActivity() {
             val totalCardCount by viewModel.totalCardCount.collectAsStateWithLifecycle()
             val foldersEnabled by viewModel.foldersEnabled.collectAsStateWithLifecycle()
 
-            val scanCardLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
-            val cardDetailLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { walletFavorites=QuickFavorites.ids(this@MainActivity) }
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                val unsubscribe = QuickFavorites.observe(this@MainActivity) { walletFavorites = it }
+                onDispose { unsubscribe() }
+            }
+            var walletRevision by rememberSaveable { mutableStateOf(0) }
+            val scanCardLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+                // A cancelled scan must leave the previous query, filter and scroll position intact.
+                if (it.resultCode == RESULT_OK && !showManager) walletRevision++
+            }
+            val cardDetailLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
             val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
             val context = this@MainActivity
             BackHandler(enabled=showManager && !showCoverPicker) { showManager=false }
@@ -384,7 +391,9 @@ class MainActivity : ComponentActivity() {
                             onBack = { viewModel.setShowCoverPicker(false) }
                         )
                     } else if (!showManager && showPurchases) {
-                        ru.merrcurys.seacard.features.purchases.PurchasesScreen(onCards={showPurchases=false})
+                        homeState.SaveableStateProvider("purchases") {
+                            ru.merrcurys.seacard.features.purchases.PurchasesScreen(onCards={showPurchases=false})
+                        }
                     } else if (!showManager) {
                         homeState.SaveableStateProvider("wallet"){ WalletHome(walletCards,cardsFromDbReady,walletFavorites,
                             onCard={card,origin ->
@@ -393,7 +402,14 @@ class MainActivity : ComponentActivity() {
                                 cardDetailLauncher.launch(launch)
                                 if(origin!=null)overridePendingTransition(0,0)
                             },
-                            onAdd={viewModel.selectTab(TabSelection.All);scanCardLauncher.launch(Intent(context,ScanCardActivity::class.java))},
+                            revision = walletRevision,
+                            onAdd = { entry ->
+                                scanCardLauncher.launch(Intent(context, ScanCardActivity::class.java)
+                                    .putExtra(ScanCardActivity.EXTRA_ENTRY, entry.name))
+                            },
+                            onDetails = { card ->
+                                cardDetailLauncher.launch(Intent(context, CardDetailActivity::class.java).putExtra("card_id", card.id))
+                            },
                             onChooseCover={viewModel.selectTab(TabSelection.All);viewModel.setShowCoverPicker(true)},
                             onManage={showManager=true},
                             onSettings={settingsLauncher.launch(Intent(context,SettingsActivity::class.java))},

@@ -16,9 +16,30 @@ object QuickFavorites {
     fun toggle(context: Context, id: Long): Boolean {
         require(id > 0)
         val changed = next(ids(context), id)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(IDS, changed.joinToString(",")) }
-        QuickWidgetProvider.refresh(context)
+        save(context, changed)
         return id in changed
+    }
+
+    private fun save(context: Context, ids: List<Long>) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(IDS, ids.joinToString(",")) }
+        QuickWidgetProvider.refresh(context)
+    }
+
+    /** Called with an actual unfiltered Room emission, never the initial empty UI value. */
+    fun retainExisting(context: Context, cards: List<Card>) {
+        val current = ids(context)
+        val valid = current.filter { id -> cards.any { it.id == id } }
+        if (valid != current) save(context, valid)
+    }
+
+    fun observe(context: Context, onChange: (List<Long>) -> Unit): () -> Unit {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == IDS || key == null) onChange(ids(context))
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onChange(ids(context))
+        return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     fun ordered(cards: List<Card>, ids: List<Long>): List<Card> {
         val byId = cards.associateBy { it.id }; return ids.mapNotNull(byId::get)

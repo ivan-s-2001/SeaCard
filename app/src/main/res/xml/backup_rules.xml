@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Keep provider browser sessions local. -->
+    <!-- Exclude any legacy profile pending cleanup. -->
     <exclude domain="root" path="app_webview"/>
+    <exclude domain="sharedpref" path="portal-display.xml"/>
+    <exclude domain="sharedpref" path="online-wallet-shortcuts.xml"/>
         <exclude domain="database" path="purchases.db"/>
         <exclude domain="database" path="purchases.db-wal"/>
         <exclude domain="database" path="purchases.db-shm"/>

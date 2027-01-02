@@ -20,5 +20,14 @@ class ExampleInstrumentedTest {
         // Context of the app under test.
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue(appContext.packageName.endsWith(".seacard.quick"))
+        val pm = appContext.packageManager
+        @Suppress("DEPRECATION")
+        val info = pm.getPackageInfo(appContext.packageName,
+            android.content.pm.PackageManager.GET_ACTIVITIES or android.content.pm.PackageManager.GET_PERMISSIONS)
+        assertEquals("Картёнок", pm.getApplicationLabel(appContext.applicationInfo).toString())
+        assertTrue(pm.getApplicationIcon(appContext.applicationInfo) is android.graphics.drawable.AdaptiveIconDrawable)
+        assertFalse(info.requestedPermissions.orEmpty().contains(android.Manifest.permission.INTERNET))
+        assertTrue(info.activities.orEmpty().none { it.name.contains(".loyalty.") })
+        assertTrue(info.activities.orEmpty().any { it.name.endsWith(".QuickCardActivity") })
     }
 }

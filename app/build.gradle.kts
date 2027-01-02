@@ -41,8 +41,8 @@ android {
     defaultConfig {
         minSdk = 28
         targetSdk = 37
-        versionCode = 54
-        versionName = "3.9.5"
+        versionCode = 55
+        versionName = "4.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -120,6 +120,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets.getByName("main").res.srcDir(rootProject.file("shared/brand/res"))
     sourceSets.getByName("main").java.srcDir(rootProject.file("shared/watch/src/main/java"))
     buildFeatures {
         compose = true
@@ -127,7 +128,7 @@ android {
     }
 }
 
-// Имена APK-файлов: universal -> seacard-<версия>.apk, сплиты -> seacard-<abi>-<версия>.apk.
+// Имена APK-файлов: universal -> Kartenok-<версия>.apk, сплиты -> Kartenok-<abi>-<версия>.apk.
 // Применяем только в фазе ABI-сплитов (abiSplits=true), потому что outputFileName
 // влияет и на имя App Bundle, а AAB должен остаться app-<flavor>-release.aab.
 androidComponents {
@@ -139,7 +140,7 @@ androidComponents {
                 it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI
             }?.identifier
             output.outputFileName.set(
-                if (abi != null) "seacard-$abi-$version.apk" else "seacard-$version.apk"
+                if (abi != null) "Kartenok-$abi-$version.apk" else "Kartenok-$version.apk"
             )
         }
     }
@@ -153,7 +154,6 @@ kotlin {
 
 dependencies {
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
-    implementation("androidx.browser:browser:1.9.0")
     implementation(libs.play.app.update)
     implementation(libs.play.app.update.ktx)
     implementation(libs.play.review)
