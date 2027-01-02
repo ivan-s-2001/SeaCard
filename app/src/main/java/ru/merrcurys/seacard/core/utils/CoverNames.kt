@@ -2,6 +2,17 @@ package ru.merrcurys.seacard.core.utils
 
 object CoverNames {
     val coverNameMap = mapOf(
+        "maksavit.webp" to "Максавит",
+        "budzdorov.webp" to "Будь здоров",
+        "poryadok.webp" to "Порядок",
+        "aprel.webp" to "Апрель",
+        "eldorado.webp" to "Эльдорадо",
+        "aloe.webp" to "Алоэ",
+        "start.webp" to "Старт",
+        "bigam.webp" to "Бигам",
+        "druzhba.webp" to "Дружба",
+        "maxi.webp" to "Макси",
+        "highleague.webp" to "Высшая лига",
         "4lapy.webp" to "Четыре Лапы",
         "366.webp" to "36,6",
         "5zvezd.webp" to "Пять звезд",

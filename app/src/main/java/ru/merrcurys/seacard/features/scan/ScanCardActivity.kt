@@ -114,7 +114,8 @@ class ScanCardActivity : ComponentActivity() {
             val codeTypeState by viewModel.codeTypeState.collectAsState()
             val frontCoverUri by viewModel.frontCoverUri.collectAsState()
             val activeCoverAsset by viewModel.activeCoverAsset.collectAsState()
-            var saving by remember{mutableStateOf(false)}
+            val submission by viewModel.submission.collectAsState()
+            val saving=submission==CardSubmission.SAVING
             val backCoverUri by viewModel.backCoverUri.collectAsState()
             val showFrontCropDialog by viewModel.showFrontCropDialog.collectAsState()
             val showBackCropDialog by viewModel.showBackCropDialog.collectAsState()
@@ -215,17 +216,7 @@ class ScanCardActivity : ComponentActivity() {
                             onCardNameChange = { viewModel.setCardName(it) },
                             onCardCodeChange = { viewModel.setCardCode(it) },
                             onColorChange = { viewModel.setSelectedColor(it) },
-                            onSaveCard = {
-                                if(!saving){
-                                    saving=true
-                                    coroutineScope.launch{
-                                        val type=codeTypeState.ifBlank{if(cardCode.isBlank())"none" else "code128"}
-                                        val ok=runCatching{viewModel.saveCardWithCoverUris(cardName,cardCode,type,selectedColor)}.getOrDefault(false)
-                                        saving=false
-                                        if(ok){setResult(RESULT_OK);finish()}else android.widget.Toast.makeText(context,"Не удалось сохранить карту. Проверьте обложку и повторите.",android.widget.Toast.LENGTH_LONG).show()
-                                    }
-                                }
-                            },
+                            onSaveCard = { viewModel.submit() },
                             coverAsset = activeCoverAsset,
                             saving = saving,
                             onBack = { finish() },
@@ -282,6 +273,19 @@ class ScanCardActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(submission) {
+                when(submission){
+                    CardSubmission.SAVED->{setResult(RESULT_OK);finish()}
+                    CardSubmission.FAILED->{android.widget.Toast.makeText(context,"Не удалось сохранить карту. Проверьте обложку и повторите.",android.widget.Toast.LENGTH_LONG).show();viewModel.resumeEditing()}
+                    else->Unit
+                }
+            }
+            if(submission==CardSubmission.DUPLICATE)AlertDialog(
+                onDismissRequest={viewModel.resumeEditing()},title={Text("Такая карта уже есть")},
+                text={Text("Карточка с этим именем и кодом уже сохранена.")},
+                confirmButton={TextButton(onClick={viewModel.submit(true)}){Text("Сохранить копию")}},
+                dismissButton={TextButton(onClick={viewModel.resumeEditing()}){Text("Отмена")}}
+            )
             if (showFrontCropDialog && frontCropImageUri != null) {
                 ImageCropDialog(
                     imageUri = frontCropImageUri!!,

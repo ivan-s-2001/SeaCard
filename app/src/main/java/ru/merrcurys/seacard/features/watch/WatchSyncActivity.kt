@@ -127,7 +127,7 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
     private fun push(remove:Boolean) {
         if(pendingSend)return
         if(packageName!="ru.merrcurys.seacard.quick") {
-            status.text="Wear OS требует основную сборку SeaCard Quick.";return
+            status.text="Wear OS требует основную сборку «Карман».";return
         }
         val selection=if(remove)emptyList() else selected()
         if(!remove&&(!confirm.isChecked||selection.isEmpty()||selection.size>WatchPayload.MAX_CARDS))return
@@ -147,7 +147,7 @@ class WatchSyncActivity : ComponentActivity(), DataClient.OnDataChangedListener 
                 prefs.edit{putStringSet("selected",selection.map{it.id.toString()}.toSet())}
                 pendingSend=false;updateButtons();clear.isEnabled=true
                 if(remove) choices.forEach{it.second.isChecked=false}
-                if(prefs.getLong("ack",0)!=revision) status.text="Отправлено в очередь. Откройте «Море карт» на подключённых часах."
+                if(prefs.getLong("ack",0)!=revision) status.text="Отправлено в очередь. Откройте «Карман» на подключённых часах."
                 readAcks()
             }.addOnFailureListener(this){
                 pendingSend=false;updateButtons();clear.isEnabled=true

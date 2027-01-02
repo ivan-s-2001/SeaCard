@@ -1,6 +1,8 @@
 package ru.merrcurys.seacard.features.main
 
 import ru.merrcurys.seacard.core.design.wallet.*
+import ru.merrcurys.seacard.features.wallet.searchKey
+import ru.merrcurys.seacard.features.wallet.storeKeys
 
 import coil.compose.AsyncImage
 import androidx.compose.material.icons.filled.SearchOff
@@ -66,6 +68,8 @@ fun CardCoverPickerScreen(
     var loading by remember { mutableStateOf(true) }
     var coverList by remember { mutableStateOf(listOf<String>()) }
     var searchQuery by remember { mutableStateOf("") }
+    var localOnly by remember { mutableStateOf(true) }
+    val localCatalog=remember(context){MascotCatalog.localCatalog(context)}
     var currentSortType by remember { mutableStateOf(SortType.NAME_ASC) }
     var showFilterMenu by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
@@ -82,28 +86,20 @@ fun CardCoverPickerScreen(
         BackHandler(onBack = onBack)
         LaunchedEffect(Unit) {
             try {
-                coverList = withContext(Dispatchers.IO){assetManager.list("cards")?.filter { it.endsWith(".webp") } ?: emptyList()}
+                coverList = withContext(Dispatchers.IO){assetManager.list("cards")?.filter { it.endsWith(".webp") && it !in setOf("pyaterochka.webp","perekrestok.webp","magnit.webp","x5.webp","bristol.webp","chizhik.webp","krasnoebeloe.webp") } ?: emptyList()}
             } catch (e: IOException) {
                 coverList = emptyList()
             } finally { loading=false }
         }
         val ruCollator = Collator.getInstance(Locale.forLanguageTag("ru")).apply { strength = Collator.PRIMARY }
         val enCollator = Collator.getInstance(Locale.ENGLISH).apply { strength = Collator.PRIMARY }
-        val filteredCovers = remember(coverList, searchQuery, currentSortType) {
-            fun normalize(text: String): String {
-                return text
-                    .replace("'", "")
-                    .replace("’", "")
-                    .replace("`", "")
-                    .replace("ё", "е", ignoreCase = true)
-                    .replace("Ё", "Е", ignoreCase = true)
-                    .lowercase()
-            }
-            val normQuery = normalize(searchQuery)
+        val filteredCovers = remember(coverList, searchQuery, currentSortType, localOnly,localCatalog) {
+            val normQuery = searchKey(searchQuery)
             coverList
+                .filter { !localOnly || it in localCatalog }
                 .filter { file ->
                     val name = coverNameMap[file] ?: file.substringBeforeLast('.')
-                    normalize(name).contains(normQuery)
+                    storeKeys(name,file).any{normQuery in it}
                 }
                 .sortedWith { a, b ->
                     val left = coverNameMap[a] ?: a.substringBeforeLast('.')
@@ -119,7 +115,7 @@ fun CardCoverPickerScreen(
         }
         // Смена сортировки сбрасывает позицию через requestScrollToItem (до пересортировки),
         // а при поиске просто возвращаемся к началу списка.
-        LaunchedEffect(searchQuery) {
+        LaunchedEffect(searchQuery,localOnly) {
             if (filteredCovers.isNotEmpty()) {
                 gridState.scrollToItem(0, 0)
             }
@@ -163,6 +159,10 @@ fun CardCoverPickerScreen(
                 ) {
                     WalletSearchField(searchQuery,{searchQuery=it},"Найти магазин",
                         Modifier.padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S))
+                    Row(Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        FilterChip(selected=localOnly,onClick={localOnly=true},label={Text("Рыбинск")})
+                        FilterChip(selected=!localOnly,onClick={localOnly=false},label={Text("Все обложки")})
+                    }
                     if(loading){
                         Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
                     } else if (filteredCovers.isEmpty()) {
@@ -220,7 +220,7 @@ fun CardCoverPickerScreen(
                                     }else{
                                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
                                             CatalogueCover(assetPath,displayName,illustrated,Modifier.fillMaxWidth().aspectRatio(1.574f),true)
-                                            if(!illustrated)Text(displayName,style=MaterialTheme.typography.bodyMedium,
+                                            if(!illustrated || coverName !in localCatalog)Text(displayName,style=MaterialTheme.typography.bodyMedium,
                                                 maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=4.dp,vertical=2.dp))
                                         }
                                     }

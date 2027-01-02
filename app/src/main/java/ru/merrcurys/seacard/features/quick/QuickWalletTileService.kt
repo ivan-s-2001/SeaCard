@@ -9,7 +9,7 @@ import ru.merrcurys.seacard.features.main.MainActivity
 
 class QuickWalletTileService : TileService() {
     override fun onStartListening() {
-        qsTile?.apply { state = Tile.STATE_ACTIVE; label="Море карт"; updateTile() }
+        qsTile?.apply { state = Tile.STATE_ACTIVE; label="Карман"; updateTile() }
     }
     @Suppress("DEPRECATION")
     override fun onClick() {

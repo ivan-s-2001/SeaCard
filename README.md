@@ -1,65 +1,17 @@
-# SeaCard Quick — экспериментальный форк
+# Карман
 
-> Независимая модификация [Merrcurys/SeaCard](https://github.com/Merrcurys/SeaCard), GPL-3.0. [История сборок](https://github.com/ivan-s-2001/SeaCard/actions) · [Предварительные APK](https://github.com/ivan-s-2001/SeaCard/releases)
+<img src="docs/brand-mark.svg" width="108" alt="Карман">
 
-Быстрый доступ к официальным онлайн-кабинетам X5 Клуб и Магнит Онлайн, ярлыки на рабочем столе, обычное офлайн-хранение карт. Прямое получение QR и баланса через API пока не реализовано. [Подробности и ограничения](docs/official-loyalty.md). [Быстрый режим Android и совместимость часов](docs/mobile-quick.md). [Установка и синхронизация Wear OS / Catima](docs/wear-setup.md).
+Быстрый локальный кошелёк карт лояльности для Android. Независимый форк [Merrcurys/SeaCard](https://github.com/Merrcurys/SeaCard), GPL-3.0.
 
----
-# Море карт
+[Скачать APK](https://github.com/ivan-s-2001/SeaCard/releases) · [Сборки и тесты](https://github.com/ivan-s-2001/SeaCard/actions)
 
-**Море карт** — современное Android-приложение для хранения и генерации виртуальных карт лояльности с поддержкой штрихкодов. Всё хранится локально, без сервера. Интерфейс полностью на русском языке и ориентирован на простоту и стиль.
+- Код карты одним нажатием, без аккаунтов магазинов.
+- Камера, галерея, ручной ввод, избранное, виджеты, локальная резервная копия.
+- 30 предметных обложек, существующие оригинальные карты сохранены.
+- История покупок по фискальным QR; синхронизация постоянных карт на Wear OS.
+- Динамические QR не поддерживаются. Постоянный код при условии, что магазин его принимает.
 
-<p align="center">
-      <img src="https://github.com/user-attachments/assets/64aa5d3f-65f2-4cb4-a6bd-16c03ef6a4b5" alt="Project Logo" width="726">
-</p>
+[Изменения 4.0](docs/offline-wallet.md) · [Wear OS](docs/wear-setup.md)
 
-## Возможности
-
-- Локальное хранение — все данные сохраняются только на вашем устройстве
-- Сканирование карт — быстрый импорт через камеру
-- Библиотека карт — в приложении уже есть 200+ карт
-- Ручное добавление — добавление карт без штрих-кода
-- Красивый интерфейс — современный тёмный интерфейс с градиентом
-- Навигация — фильтрация и поиск по названию карт
-- Импорт/экспорт — резервное копирование коллекции
-
-## Поддержка кодеков
-* **Двумерные:** QR, AZTEC, DATA_MATRIX, PDF417
-* **Линейные:**  CODE128/39/93, CODABAR, EAN13/8, UPCA/E, ITF
-
-## Демонстрация интерфейса
-
-<p align="center">
-      <img src="https://github.com/user-attachments/assets/3e78fd55-8a77-40be-98cb-fc16e8ac1598" alt="Демонстрация интерфейса" width="1000">      
-</p>
-
-## Установка приложения
-
-Приложение доступно в Google Play -[<img align="center" height="60" alt="Google Play" src="https://github.com/user-attachments/assets/50a231f2-d34d-4a88-a257-925a37bcbd07" />](https://play.google.com/store/apps/details?id=ru.merrcurys.seacard)
-
-Приложение доступно в RuStore	- [<img align="center" height="45" alt="RuStore" src="https://github.com/user-attachments/assets/bd6014bd-a5c7-4130-bd31-80c8b57e13a2" />](https://www.rustore.ru/catalog/app/com.example.seacard)
-
-APK-релизы можно скачать с GitHub -[<img align="center" height="60" alt="GitHub" src="https://github.com/user-attachments/assets/1a481370-4323-40e8-94b8-0106b9fc5363" />](https://github.com/Merrcurys/SeaCard/releases)
-
-## Поддержка и обсуждение
-
-Обсуждение приложения доступно на [4PDA](https://4pda.to/forum/index.php?showtopic=1108694).
-
-Техническая поддержка приложения в Telegram - [обратиться](https://t.me/SeacardSupportBot).
-
-Политика конфиденциальности - [посмотреть](https://seacard.merrcurys.ru/privacy.html).
-
-## Стек технологий
-
-- Язык программирования: Kotlin
-- UI-фреймворк: Jetpack Compose
-- Библиотеки: ZXing, Google ML Kit Barcode Scanning
-
-## Участники проекта
-
-<a href="https://github.com/Merrcurys/SeaCard/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Merrcurys/SeaCard&max=300&columns=15" />
-</a>
-
-## Лицензия
-Море карт распространяется под лицензией GNU GPL-3.0.
+Лицензия GNU GPL-3.0; исходный проект и авторство сохранены.

@@ -8,7 +8,9 @@ import androidx.compose.ui.platform.LocalContext
 import org.json.JSONObject
 
 /** New illustrated cover variants never replace a saved card's original asset reference. */
-data class MascotArt(val file:String,val background:Int,val foreground:Int){
+data class MascotArt(val file:String,val material:MatteCardColors){
+    val background get()=material.background
+    val foreground get()=material.foreground
     val coverPath get()="cards-mascot/"+file
     val mascotPath get()="mascots/"+file
 }
@@ -35,19 +37,15 @@ object MascotCatalog {
                     val row=items.getJSONObject(i)
                     val file=row.getString("file")
                     if(file.contains('/')||file.contains('\\')||!file.endsWith(".webp"))continue
-                    val bg=Color.parseColor(row.getString("background"))
-                    val preferred=runCatching{Color.parseColor(row.getString("foreground"))}.getOrElse{WalletPalette.cardForeground(bg)}
-                    val l1=WalletPalette.luminance(bg);val l2=WalletPalette.luminance(preferred)
-                    // Bold 20sp+ headlines may use the approved palette if contrast is at least 3:1.
-                    val contrast=(maxOf(l1,l2)+0.05)/(minOf(l1,l2)+0.05)
-                    val fg=if(contrast>=3.0)preferred else WalletPalette.cardForeground(bg)
-                    put(file,MascotArt(file,bg,fg))
+                    val accent=Color.parseColor(row.getString("brandAccent"))
+                    put(file,MascotArt(file,MatteCardColors.of(accent)))
                 }
             }
         }.getOrElse{emptyMap()}
         catalogue=result
         return result
     }
+    fun localCatalog(context:Context):Set<String> = entries(context).keys
     fun art(context:Context,originalPath:String?):MascotArt? {
         if(originalPath==null||!originalPath.startsWith("cards/"))return null
         return entries(context)[originalPath.removePrefix("cards/")]

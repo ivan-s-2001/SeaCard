@@ -148,7 +148,6 @@ import ru.merrcurys.seacard.core.utils.FolderCreationResult
 import ru.merrcurys.seacard.core.utils.SortType
 import ru.merrcurys.seacard.domain.entity.Folder
 import ru.merrcurys.seacard.features.detail.CardDetailActivity
-import ru.merrcurys.seacard.features.loyalty.OfficialLoyaltyRow
 import ru.merrcurys.seacard.features.quick.QuickCardActivity
 import ru.merrcurys.seacard.features.quick.QuickFavorites
 import ru.merrcurys.seacard.features.wallet.WalletHome

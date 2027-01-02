@@ -7,6 +7,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +25,8 @@ import ru.merrcurys.seacard.core.utils.ColorCoverGenerator
 import ru.merrcurys.seacard.core.utils.CoverBitmapStorage
 import ru.merrcurys.seacard.core.utils.CoverNames
 import java.io.File
+
+internal enum class CardSubmission { EDITING, SAVING, DUPLICATE, FAILED, SAVED }
 
 class ScanCardViewModel(
     application: Application,
@@ -72,6 +76,31 @@ class ScanCardViewModel(
     val scanSuccess = MutableStateFlow(false)
     val codeTypeState = MutableStateFlow("")
     val cardSaved = MutableStateFlow(false)
+    internal val submission = MutableStateFlow(CardSubmission.EDITING)
+
+    /** The ViewModel owns the write even if the screen is recreated. */
+    internal fun submit(allowCopy:Boolean=false) {
+        if(submission.value!=CardSubmission.EDITING && !(allowCopy&&submission.value==CardSubmission.DUPLICATE))return
+        val name=normalizeCardName(cardName.value)
+        val type=codeTypeState.value.ifBlank{if(cardCode.value.isBlank())"none" else "code128"}
+        val code=if(type=="none")"" else cardCode.value
+        val color=selectedColor.value
+        submission.value=CardSubmission.SAVING
+        viewModelScope.launch {
+            submission.value=try {
+                when {
+                    !allowCopy&&code.isNotBlank()&&dao.getByNameCodeType(name,code,type)!=null->CardSubmission.DUPLICATE
+                    saveCardWithCoverUris(name,code,type,color)->CardSubmission.SAVED
+                    else->CardSubmission.FAILED
+                }
+            }catch(cancelled:CancellationException){throw cancelled}
+            catch(_:Exception){CardSubmission.FAILED}
+        }
+    }
+    internal fun resumeEditing() {
+        if(submission.value==CardSubmission.DUPLICATE||submission.value==CardSubmission.FAILED)submission.value=CardSubmission.EDITING
+    }
+
     // true — форма «Добавить карту» открыта (любой способ добавления)
     val manualMode = MutableStateFlow(false)
 

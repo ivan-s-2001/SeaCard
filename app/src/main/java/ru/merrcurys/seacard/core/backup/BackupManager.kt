@@ -3,6 +3,11 @@ package ru.merrcurys.seacard.core.backup
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import ru.merrcurys.seacard.features.purchases.ReceiptBackup
+import ru.merrcurys.seacard.features.purchases.ReceiptStore
+import ru.merrcurys.seacard.features.quick.QuickFavorites
+import java.security.MessageDigest
+import java.util.UUID
 import ru.merrcurys.seacard.core.db.CardEntity
 import ru.merrcurys.seacard.core.db.CardFolderEntity
 import ru.merrcurys.seacard.core.db.CardFolderRefEntity
@@ -27,6 +32,7 @@ object BackupManager {
 
     private const val CARDS_JSON = "cards.json"
     private const val FOLDERS_JSON = "folders.json"
+    private const val RECEIPTS_JSON = "receipts.json"
     private const val COVERS_DIR = "covers"
 
     /**
@@ -43,6 +49,7 @@ object BackupManager {
         refs: List<CardFolderRefEntity>,
         outputStream: OutputStream
     ) {
+        val favorites=QuickFavorites.ids(context)
         val folderNames = folders.associate { it.id to it.name }
         val folderIdsByCard = refs.groupBy({ it.cardId }, { it.folderId })
         val zip = ZipOutputStream(outputStream)
@@ -65,6 +72,9 @@ object BackupManager {
 
                 val obj = JSONObject().apply {
                     put("name", card.name)
+                    favorites.indexOf(card.id).takeIf{it>=0}?.let{put("favoriteOrder",it)}
+                    frontPath?.takeIf{it.startsWith("cards/") && !it.removePrefix("cards/").contains('/')}?.let{put("frontCoverAsset",it)}
+
                     put("code", card.code)
                     put("type", card.type)
                     put("addTime", card.addTime)
@@ -97,6 +107,9 @@ object BackupManager {
             it.write(foldersArray.toString(2).toByteArray(Charsets.UTF_8))
             it.closeEntry()
 
+            val receiptJson=ReceiptStore(context).use{store->ReceiptBackup.encode(store.all())}
+            it.putNextEntry(ZipEntry(RECEIPTS_JSON))
+            it.write(receiptJson.toByteArray(Charsets.UTF_8));it.closeEntry()
             it.putNextEntry(ZipEntry(CARDS_JSON))
             it.write(jsonArray.toString(2).toByteArray(Charsets.UTF_8))
             it.closeEntry()
@@ -155,12 +168,25 @@ object BackupManager {
         if (!coversDir.exists()) coversDir.mkdirs()
         val errors = mutableListOf<String>()
         var imported = 0
+        val restoredFavorites=mutableListOf<Pair<Int,Long>>()
+        val stockAssets=context.assets.list("cards").orEmpty().filter{it.endsWith(".webp")}.map{"cards/"+it}.toSet()
+        fun digest(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){b->"%02x".format(b.toInt() and 255)}
+        val coverDigests by lazy { stockAssets.associateBy{path->context.assets.open(path).use{digest(it.readBytes())}} }
+
         ZipInputStream(inputStream).use { zis ->
             val entriesByPath = mutableMapOf<String, ByteArray>()
             var entry = zis.nextEntry
-            while (entry != null) {
-                if (!entry.isDirectory) {
-                    entriesByPath[entry.name] = zis.readBytes()
+            var expanded=0L
+            while(entry!=null) {
+                if(!entry.isDirectory){
+                    require(entriesByPath.size<20000)
+                    val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
+                    while(true){val n=zis.read(buffer);if(n<0)break;expanded+=n
+                        require(expanded<=64L*1024*1024 && out.size()+n<=24*1024*1024){"Слишком большой архив"}
+                        out.write(buffer,0,n)
+                    }
+                    require(entry.name !in entriesByPath){"Повторяющаяся запись архива"}
+                    entriesByPath[entry.name]=out.toByteArray()
                 }
                 zis.closeEntry()
                 entry = zis.nextEntry
@@ -206,25 +232,32 @@ object BackupManager {
                     val name = obj.optString("name", "")
                     val code = obj.optString("code", "")
                     val type = obj.optString("type", "barcode")
-                    if (name.isBlank() || code.isBlank()) {
+                    if (name.isBlank() || (type!="none" && code.isBlank())) {
                         errors.add("Карта $i: пустое имя или код")
                         continue
                     }
-                    if (dao.getByNameCodeType(name, code, type) != null) continue
+                    val favoriteOrder=obj.optInt("favoriteOrder",-1)
+                    val existing=dao.getByNameCodeType(name,code,type)
+                    if(existing!=null){
+                        if(favoriteOrder in 0 until QuickFavorites.MAX_SLOTS)restoredFavorites.add(favoriteOrder to existing.id)
+                        continue
+                    }
                     val frontCoverFile = obj.optString("frontCoverFile", "").takeIf { it.isNotBlank() }
                     val backCoverFile = obj.optString("backCoverFile", "").takeIf { it.isNotBlank() }
-                    var frontPath: String? = null
+                    var frontPath: String? = obj.optString("frontCoverAsset","").takeIf{it in stockAssets}
                     var backPath: String? = null
                     frontCoverFile?.let { path ->
                         entriesByPath[path]?.let { bytes ->
-                            val outFile = File(coversDir, "front_${name}_${System.currentTimeMillis()}_$i.webp")
-                            outFile.writeBytes(bytes)
-                            frontPath = outFile.absolutePath
+                            if(frontPath==null)frontPath=coverDigests[digest(bytes)]
+                            if(frontPath==null){
+                                val outFile=File(coversDir,"front_${UUID.randomUUID()}.webp")
+                                outFile.writeBytes(bytes);frontPath=outFile.absolutePath
+                            }
                         }
                     }
                     backCoverFile?.let { path ->
                         entriesByPath[path]?.let { bytes ->
-                            val outFile = File(coversDir, "back_${name}_${System.currentTimeMillis()}_$i.webp")
+                            val outFile = File(coversDir, "back_${UUID.randomUUID()}.webp")
                             outFile.writeBytes(bytes)
                             backPath = outFile.absolutePath
                         }
@@ -264,12 +297,18 @@ object BackupManager {
                     if (cardFolderIds.isNotEmpty()) {
                         refDao.insertAll(cardFolderIds.map { CardFolderRefEntity(cardId, it) })
                     }
+                    if(favoriteOrder in 0 until QuickFavorites.MAX_SLOTS)restoredFavorites.add(favoriteOrder to cardId)
                     imported++
                 } catch (e: Exception) {
                     errors.add("Карта $i: ${e.message}")
                 }
             }
+            entriesByPath[RECEIPTS_JSON]?.let { bytes ->
+                try { ReceiptStore(context).use{it.restoreMissing(ReceiptBackup.decode(String(bytes,Charsets.UTF_8)))} }
+                catch(e:Exception){errors.add("Чеки: не удалось восстановить историю")}
+            }
         }
+        if(restoredFavorites.isNotEmpty())QuickFavorites.restoreMissing(context,restoredFavorites.sortedBy{it.first}.map{it.second})
         if (imported > 0) ru.merrcurys.seacard.widget.SeaCardAppWidgetProvider.notifyDataChanged(context)
         Pair(imported, errors)
     }

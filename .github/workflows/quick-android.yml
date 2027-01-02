@@ -42,7 +42,7 @@ jobs:
       - name: Test and build APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:testMerrcurysDebugUnitTest :app:assembleMerrcurysDebug :app:assembleMerrcurysDebugAndroidTest :wear:testDebugUnitTest :wear:assembleDebug
+          ./gradlew --no-daemon :app:testMerrcurysDebugUnitTest :app:assembleMerrcurysDebug :app:assembleExampleDebug :app:assembleMerrcurysDebugAndroidTest :wear:testDebugUnitTest :wear:assembleDebug
       - name: Android UI checkout smoke test
         timeout-minutes: 30
         shell: bash
@@ -76,6 +76,32 @@ jobs:
           "$adb" shell settings put global window_animation_scale 0
           "$adb" shell settings put global transition_animation_scale 0
           "$adb" shell settings put global animator_duration_scale 0
+          # Check the real last release in a clean emulator. Never uninstall a user's installed copy.
+          # The old ZIP lacked receipts; the parallel package must preserve its original storage.
+          old_preview="$RUNNER_TEMP/old-395-preview.apk"
+          curl -fsL --retry 2 "https://github.com/ivan-s-2001/SeaCard/releases/download/quick-preview-85c6e13b/SeaCard-Quick-preview.apk" -o "$old_preview"
+          signer="$sdk/build-tools/37.0.0/apksigner"
+          old_cert="$("$signer" verify --print-certs "$old_preview" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+          new_debug="app/build/outputs/apk/merrcurys/debug/app-merrcurys-debug.apk"
+          new_cert="$("$signer" verify --print-certs "$new_debug" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+          test "$old_cert" = "8af90d62c15d8f5daf3c6a54e9b90caa3ec62581bd13058a3d65e88d3b47cc81"
+          "$adb" install "$old_preview"
+          "$adb" shell "run-as ru.merrcurys.seacard.quick sh -c 'mkdir -p files && echo preserved > files/upgrade-probe'"
+          if [[ "$new_cert" = "$old_cert" ]]; then
+            "$adb" install -r "$new_debug"
+            echo "In-place install accepted" > ui-proof/upgrade.txt
+          else
+            if "$adb" install -r "$new_debug" > ui-proof/upgrade-attempt.txt 2>&1; then
+              echo "Signature mismatch unexpectedly permitted"; exit 1
+            fi
+            grep -q "INSTALL_FAILED_UPDATE_INCOMPATIBLE" ui-proof/upgrade-attempt.txt
+            "$adb" install app/build/outputs/apk/example/debug/app-example-debug.apk
+            "$adb" shell pm path com.example.seacard.quick | grep -q 'package:'
+            echo "In-place rejected; parallel install succeeded" > ui-proof/upgrade.txt
+          fi
+          "$adb" shell run-as ru.merrcurys.seacard.quick cat files/upgrade-probe | tr -d '\r' | grep -qx preserved
+          "$adb" uninstall ru.merrcurys.seacard.quick
+          "$adb" uninstall com.example.seacard.quick >/dev/null 2>&1 || true
           check_layout() {
             local name="$1" pixels="$2" font="$3"
             "$adb" shell wm size "$pixels"
@@ -83,7 +109,7 @@ jobs:
             "$adb" shell settings put system font_scale "$font"
             ./gradlew --no-daemon :app:connectedMerrcurysDebugAndroidTest
             mkdir -p "ui-proof/$name"
-            for screen in wallet checkout favorites deck linked-common-deck search-empty add-card accounts auth-phone auth-otp loyalty-account loyalty-confirm settings appearance manage folder watch catalogue scanner scan-options manual-code manual-valid card-editor purchases-empty purchases-list purchase-detail; do
+            for screen in wallet checkout favorites deck search-empty add-card settings appearance manage folder watch catalogue scanner scan-options manual-code manual-valid card-editor purchases-empty purchases-list purchase-detail; do
               "$adb" pull "/sdcard/Download/seacard-$screen.png" "ui-proof/$name/$screen.png"
               python3 -c 'import sys,struct; b=open(sys.argv[1],"rb").read(24); assert b[:8]==bytes.fromhex("89504e470d0a1a0a"); print("PNG",struct.unpack(">II",b[16:24]))' "ui-proof/$name/$screen.png"
               "$adb" shell rm -f "/sdcard/Download/seacard-$screen.png"
@@ -108,11 +134,48 @@ jobs:
           "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$apk" | head -20
           mkdir -p dist
           cp "$apk" dist/SeaCard-Quick-preview.apk
-          ./gradlew --no-daemon :app:assembleMerrcurysRelease -PabiSplits=true -PabiFilter=arm64-v8a
+          ./gradlew --no-daemon :app:assembleMerrcurysRelease :app:assembleExampleRelease -PabiSplits=true -PabiFilter=arm64-v8a
           arm="$(find app/build/outputs/apk/merrcurys/release -name '*arm64-v8a*.apk' -print -quit)"
           test -s "$arm"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$arm"
           cp "$arm" dist/SeaCard-Quick-arm64.apk
+          # Never ask testers to uninstall data-bearing older versions when debug certificates differ.
+          alternate="$(find app/build/outputs/apk/example/release -name '*arm64-v8a*.apk' -print -quit)"
+          test -s "$alternate"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$alternate"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$alternate" > "$RUNNER_TEMP/alternate-info.txt"
+          grep -Fq "name='com.example.seacard.quick'" "$RUNNER_TEMP/alternate-info.txt"
+          cp "$alternate" dist/Karman-parallel-arm64.apk
+          old_url="https://github.com/ivan-s-2001/SeaCard/releases/download/quick-preview-85c6e13b/SeaCard-Quick-arm64.apk"
+          signer="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          # The published 3.9.5 certificate was independently measured; compare explicitly.
+          expected="8af90d62c15d8f5daf3c6a54e9b90caa3ec62581bd13058a3d65e88d3b47cc81"
+          new_cert="$("$signer" verify --print-certs "$arm" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+          test -n "$new_cert"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$arm" > "$RUNNER_TEMP/new-package-info.txt"
+          grep -Fq "name='ru.merrcurys.seacard.quick'" "$RUNNER_TEMP/new-package-info.txt"
+          grep -Fq "versionCode='55'" "$RUNNER_TEMP/new-package-info.txt"
+          grep -Fq "application-label:'Карман'" "$RUNNER_TEMP/new-package-info.txt"
+          for info in "$RUNNER_TEMP/new-package-info.txt" "$RUNNER_TEMP/alternate-info.txt"; do
+            if grep -Fq "android.permission.INTERNET" "$info"; then
+              echo "Unexpected network permission in offline wallet"
+              exit 1
+            fi
+          done
+          if curl -fsL --retry 2 "$old_url" -o "$RUNNER_TEMP/old.apk"; then
+            measured="$("$signer" verify --print-certs "$RUNNER_TEMP/old.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+            test "$measured" = "$expected"
+          fi
+          {
+            echo "Baseline 3.9.5 certificate: $expected"
+            echo "Candidate certificate: $new_cert"
+            if [[ "$new_cert" = "$expected" ]]; then
+              echo "Signature matches; upgrade compatibility still requires an in-place preservation test."
+            else
+              echo "Signature differs. DO NOT uninstall your installed wallet. Install Karman-parallel-arm64.apk alongside it."
+              echo "The old version's card ZIP does not contain purchases; keep the old app and its data."
+            fi
+          } > dist/UPGRADE.txt
           watch=wear/build/outputs/apk/debug/wear-debug.apk
           test -s "$watch"
           SIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
@@ -157,6 +220,6 @@ jobs:
           else
             gh release create "$tag" dist/* --target "$GITHUB_SHA" --prerelease \
               --title "SeaCard Quick — preview ${GITHUB_SHA:0:8}" \
-              --notes "Экспериментальная сборка: быстрый экран, виджеты, ярлыки, отдельный Wear OS APK и экспорт постоянных карт в Catima. Официальные кабинеты X5 и Магнит. Нативный кошелёк; считывание видимых QR и бонусов из официального кабинета в собственной WebView-сессии. Независимый REST отключён до подтверждения контрактов и разрешений. Отладочная подпись; обновление поверх старого preview может потребовать переустановки. Кассой не проверено." \
+              --notes "Экспериментальная сборка: быстрый экран, виджеты, ярлыки, отдельный Wear OS APK и экспорт постоянных карт в Catima. Карман — локальный кошелёк постоянных карт, без аккаунтов магазинов. Сверьте UPGRADE.txt. При отличающейся подписи не удаляйте старый кошелёк: Karman-parallel-arm64.apk устанавливается рядом. Старый экспорт не включает покупки. Кассой не проверено." \
               --repo "$GITHUB_REPOSITORY"
           fi

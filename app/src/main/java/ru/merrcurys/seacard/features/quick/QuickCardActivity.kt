@@ -20,6 +20,7 @@ import android.view.animation.PathInterpolator
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.res.ResourcesCompat
 import ru.merrcurys.seacard.core.design.wallet.MascotCatalog
+import ru.merrcurys.seacard.core.design.wallet.MatteCardHeaderDrawable
 import ru.merrcurys.seacard.core.design.applySeaCardSystemBarColors
 import java.io.File
 import android.content.res.ColorStateList
@@ -79,7 +80,7 @@ class QuickCardActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         applySeaCardSystemBarColors()
-        origin=CardMotionOrigin.from(intent)
+        origin=if(savedInstanceState==null)CardMotionOrigin.from(intent) else null
         val prefs = getSharedPreferences(SettingsKeys.PREFS_NAME, MODE_PRIVATE)
         if (prefs.getBoolean(SettingsKeys.KEY_KEEP_SCREEN_ON,true)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (prefs.getBoolean(SettingsKeys.KEY_MAX_BRIGHTNESS,true)) window.attributes = window.attributes.apply { screenBrightness = 1f }
@@ -177,11 +178,11 @@ class QuickCardActivity : ComponentActivity() {
         }}}
         root.addView(edit,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
         if(compact)setContentView(ScrollView(this).apply{isFillViewport=true;setBackgroundColor(WalletPalette.BG);addView(root,FrameLayout.LayoutParams(-1,-2))}) else setContentView(root)
-        if(ValueAnimator.areAnimatorsEnabled()){
-            ticket.background=null;ticket.elevation=0f;brandHeader.alpha=0f;seam.alpha=1f;codeBox.alpha=1f
+        if(savedInstanceState==null&&ValueAnimator.areAnimatorsEnabled()){
+            ticket.background=null;ticket.elevation=0f;brandHeader.alpha=0f;seam.alpha=0f;codeBox.alpha=0f
         }else opened=true
         onBackPressedDispatcher.addCallback(this,object:OnBackPressedCallback(true){override fun handleOnBackPressed(){closeToWallet()}})
-        load(intent.getLongExtra("card_id",-1))
+        load(intent.getLongExtra("card_id",-1),countUsage=savedInstanceState==null)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -212,14 +213,14 @@ class QuickCardActivity : ComponentActivity() {
             val sy=from?.let{it.height.toFloat()/h}?:1f
             val fraction=from?.let{it.visibleHeight.toFloat()/it.height}?:1f
             brandHeader.pivotX=0f;brandHeader.pivotY=0f;brandHeader.alpha=1f;brandHeader.translationZ=dp(6).toFloat()
-            codeBox.pivotY=0f;codeBox.translationY=-minOf(codeBox.height*0.30f,dp(80).toFloat());codeBox.scaleY=0.62f
-            seam.animate().alpha(1f).setStartDelay(125).setDuration(220).start()
-            codeBox.animate().alpha(1f).translationY(0f).scaleY(1f).setStartDelay(125).setDuration(365)
-                .setInterpolator(PathInterpolator(0.22f,0.85f,0.23f,1f)).start()
+            codeBox.scaleY=1f;codeBox.translationY=0f
+            seam.alpha=0f;codeBox.alpha=0f
             val anim=ValueAnimator.ofFloat(0f,1f).apply{
-                duration=450;interpolator=PathInterpolator(0.3f,0.72f,0.26f,1f)
+                duration=if(from!=null)285L else 180L;interpolator=PathInterpolator(0.2f,0.75f,0.26f,1f)
                 addUpdateListener{
                     val t=it.animatedValue as Float
+                    val reveal=((t-.30f)/.70f).coerceIn(0f,1f)
+                    seam.alpha=reveal;codeBox.alpha=reveal
                     brandHeader.translationX=dx*(1-t);brandHeader.translationY=dy*(1-t)
                     brandHeader.scaleX=sx+(1-sx)*t;brandHeader.scaleY=sy+(1-sy)*t
                     brandHeader.clipBounds=Rect(0,0,w,(h*(fraction+(1-fraction)*t)).toInt().coerceIn(1,h))
@@ -241,7 +242,7 @@ class QuickCardActivity : ComponentActivity() {
         if(!ValueAnimator.areAnimatorsEnabled()){finishNow();return}
         if(origin==null){ticket.animate().alpha(0f).translationY(dp(40).toFloat()).setDuration(200).withEndAction{finishNow()}.start();return}
         ticket.background=null;ticket.elevation=0f
-        codeBox.animate().alpha(0f).scaleY(0.75f).setStartDelay(0).setDuration(180).start()
+        codeBox.animate().alpha(0f).setStartDelay(0).setDuration(110).start()
         seam.animate().alpha(0f).setStartDelay(0).setDuration(140).start()
         val p=IntArray(2);brandHeader.getLocationInWindow(p)
         val target=origin!!;val w=brandHeader.width.coerceAtLeast(1);val h=brandHeader.height.coerceAtLeast(1)
@@ -275,7 +276,7 @@ class QuickCardActivity : ComponentActivity() {
     private fun prepareLoading(){
         card=null;scanReady=false;headerHasArt=false
         titleView.text="Открываем карту"; valueView.text=""
-        brandHeader.background=roundedEdge(WalletPalette.PANEL,true);seam.tone=WalletPalette.PANEL;titleView.setTextColor(WalletPalette.INK)
+        brandHeader.background=roundedEdge(WalletPalette.PANEL,true);seam.tone=WalletPalette.PANEL;titleView.setTextColor(WalletPalette.INK);titleView.setPadding(dp(18),dp(16),dp(6),dp(6))
         brandLogo.setImageDrawable(null);brandLogo.visibility=View.GONE;updateHeaderWidth()
         favorite.isEnabled=false; shortcut.isEnabled=false; edit.isEnabled=false
         codeBox.removeAllViews()
@@ -312,7 +313,8 @@ class QuickCardActivity : ComponentActivity() {
             codeBox.layoutParams=(codeBox.layoutParams as LinearLayout.LayoutParams).apply{height=dp(paperHeightDp(square))}
             val art=if(style)MascotCatalog.art(this@QuickCardActivity,result.frontCoverPath) else null
             val tone=art?.background?:WalletPalette.cardTone(result.color)
-            brandHeader.background=roundedEdge(tone,true);seam.tone=tone
+            brandHeader.background=art?.let{MatteCardHeaderDrawable(it.material,dp(24).toFloat(),compactTicket)}?:roundedEdge(tone,true);seam.tone=tone
+            titleView.setPadding(dp(18),dp(if(art!=null && !compactTicket)32 else 16),dp(6),dp(6))
             titleView.setTextColor(art?.foreground?:WalletPalette.cardForeground(tone))
             // Reserve cover space before measuring the code, so late artwork cannot reflow it.
             headerHasArt=!result.frontCoverPath.isNullOrBlank();updateHeaderWidth()

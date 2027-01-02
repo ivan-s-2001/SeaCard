@@ -42,7 +42,7 @@ fun WalletSearchField(value:String,onValueChange:(String)->Unit,placeholder:Stri
         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
         keyboardActions=KeyboardActions(onSearch={keyboard?.hide()}),
         colors=TextFieldDefaults.colors(
-            focusedContainerColor=MaterialTheme.colorScheme.surface,unfocusedContainerColor=MaterialTheme.colorScheme.surface,
+            focusedContainerColor=MaterialTheme.colorScheme.surfaceVariant,unfocusedContainerColor=MaterialTheme.colorScheme.surfaceVariant,
             focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent)
     )
 }
@@ -50,7 +50,7 @@ fun WalletSearchField(value:String,onValueChange:(String)->Unit,placeholder:Stri
 @Composable
 fun WalletPrimaryButton(onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,content:@Composable RowScope.()->Unit){
     Button(onClick=onClick,modifier=modifier.heightIn(min=WalletGrid.PrimaryAction),enabled=enabled,
-        shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.onBackground,contentColor=MaterialTheme.colorScheme.background),content=content)
+        shape=RoundedCornerShape(22.dp),colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary),content=content)
 }
 
 @Composable

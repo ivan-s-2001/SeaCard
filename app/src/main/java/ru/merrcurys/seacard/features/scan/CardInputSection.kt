@@ -755,14 +755,15 @@ private fun DraftPlastic(name:String,tone:Int,bitmap:android.graphics.Bitmap?,ur
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge).aspectRatio(1.62f).clip(WalletShapes.large).background(Color(background)).border(1.dp,foreground.copy(alpha=0.15f),WalletShapes.large)){
         val width=maxWidth
         if(art!=null){
+            MatteCardBackground(art.material,Modifier.fillMaxSize())
             AsyncImage(model="file:///android_asset/"+art.mascotPath,contentDescription=null,contentScale=ContentScale.Fit,
-                modifier=Modifier.align(Alignment.CenterEnd).padding(end=width*0.027f).size(width*0.49f))
+                modifier=Modifier.align(Alignment.CenterEnd).padding(end=width*0.027f).size(width*0.60f))
         }else if(bitmap!=null){
             Image(bitmap.asImageBitmap(),null,contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha=0.56f),Color.Transparent))))
         }
-        Text(name.ifBlank{"Название карты"},modifier=Modifier.align(Alignment.TopStart).fillMaxWidth(if(art!=null||bitmap!=null)0.58f else 0.9f).padding(width*0.06f),
+        Text(name.ifBlank{"Название карты"},modifier=Modifier.align(Alignment.TopStart).fillMaxWidth(if(art!=null||bitmap!=null)0.58f else 0.9f).padding(start=width*0.06f,end=8.dp,top=if(art!=null)width*0.105f else width*0.06f),
             color=if(art==null&&bitmap!=null)Color.White else foreground,fontWeight=FontWeight.Bold,
-            fontSize=(width.value*0.08f).coerceIn(22f,30f).sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+            fontSize=(width.value*0.073f).coerceIn(21f,28f).sp,maxLines=3,overflow=TextOverflow.Ellipsis)
     }
 }

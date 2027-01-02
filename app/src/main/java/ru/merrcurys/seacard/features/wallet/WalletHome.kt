@@ -4,12 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -65,16 +59,11 @@ import ru.merrcurys.seacard.features.quick.QuickWidgetProvider
 import ru.merrcurys.seacard.features.watch.WatchSyncActivity
 import java.io.File
 import ru.merrcurys.seacard.core.design.wallet.*
-import ru.merrcurys.seacard.features.loyalty.OfficialLoyalty
 
 private const val REORDER_MS = 220
 private const val APPEAR_MS = 140
 
 private fun LazyItemScope.walletMotion():Modifier = Modifier.animateItem(fadeInSpec=tween(APPEAR_MS),fadeOutSpec=null,placementSpec=tween(REORDER_MS,easing=FastOutSlowInEasing))
-
-private fun openProvider(context:Context,p:PartnerProviders){
-    OfficialLoyalty.valueOf(p.name).open(context)
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,14 +72,7 @@ fun WalletHome(
     onCard:(Card,CardMotionOrigin?)->Unit, onAdd:()->Unit, onChooseCover:()->Unit, onManage:()->Unit, onSettings:()->Unit, onPurchases:()->Unit={}
 ) {
     val context=LocalContext.current
-    val prefs=remember(context){context.getSharedPreferences("online-wallet-shortcuts",Context.MODE_PRIVATE)}
-    var online by remember { mutableStateOf(OnlineWalletSelection.normalize(prefs.getStringSet("providers",emptySet()).orEmpty().toSet())) }
-    LaunchedEffect(Unit){prefs.edit().putStringSet("providers",online).apply()}
-    fun saveOnline(next:Set<String>){online=next;prefs.edit().putStringSet("providers",next).apply()}
-    var onlineFavorites by remember { mutableStateOf(prefs.getStringSet("linked-favorites",emptySet()).orEmpty().toSet().intersect(online)) }
-    fun saveLinkedFavorites(next:Set<String>){onlineFavorites=next.intersect(online);prefs.edit().putStringSet("linked-favorites",onlineFavorites).apply()}
-    var managingOnline by remember { mutableStateOf<OnlineWalletCard?>(null) }
-    var removingOnline by remember { mutableStateOf<OnlineWalletCard?>(null) }
+    val prefs=remember(context){context.getSharedPreferences("online-wallet-shortcuts",Context.MODE_PRIVATE)} // retain list preference from prior versions
     var listMode by remember { mutableStateOf(prefs.getBoolean("list-mode",false)) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     val largeText=LocalDensity.current.fontScale>1.15f
@@ -99,27 +81,13 @@ fun WalletHome(
     var query by rememberSaveable { mutableStateOf("") }
     var menu by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var choosingAccount by rememberSaveable { mutableStateOf(false) }
-    val searched=remember(cards,query) {
-        val q=query.trim().lowercase().replace('ё','е')
-        cards.filter{it.name.lowercase().replace('ё','е').contains(q)}
-    }
-    val onlineVisible=OnlineWalletCard.entries.filter{p->
-        p.name in online && (query.isBlank()||listOf(p.title,if(p.provider==OfficialLoyalty.X5)"X5 ID" else "Магнит ID").any{it.lowercase().replace('ё','е').contains(query.trim().lowercase().replace('ё','е'))})
-    }
-    val localQuick=remember(searched,favorites){ QuickFavorites.ordered(searched,favorites) }
-    val quick=localQuick.map{WalletFace.Local(it)}+onlineVisible.filter{it.name in onlineFavorites}.map{WalletFace.Linked(it)}
-    val others=if(favoritesOnly)emptyList() else
-        searched.filterNot { c->localQuick.any{it.id==c.id} }.map{WalletFace.Local(it)}+onlineVisible.filterNot{it.name in onlineFavorites}.map{WalletFace.Linked(it)}
-    fun openFace(face:WalletFace,origin:CardMotionOrigin?){
-        when(face){
-            is WalletFace.Local->onCard(face.card,origin)
-            is WalletFace.Linked->face.card.provider.open(context,face.card.storefront)
-        }
-    }
-    fun manageFace(face:WalletFace){if(face is WalletFace.Linked)managingOnline=face.card}
-    BackHandler(enabled=query.isNotEmpty()||adding||choosingAccount||menu||favoritesOnly) {
-        when { choosingAccount->choosingAccount=false; adding->adding=false;menu->menu=false;query.isNotEmpty()->query="";else->favoritesOnly=false }
+    val entries=remember(cards,favorites){walletItems(cards,favorites)}
+    val searched=remember(entries,query){val q=searchKey(query);entries.filter{it.matches(q)}}
+    val quick=remember(searched){searched.filter{it.favorite}.map{WalletFace(it.card)}}
+    val others=remember(searched,favoritesOnly){if(favoritesOnly)emptyList() else searched.filterNot{it.favorite}.map{WalletFace(it.card)}}
+    fun openFace(face:WalletFace,origin:CardMotionOrigin?)=onCard(face.card,origin)
+    BackHandler(enabled=query.isNotEmpty()||adding||menu||favoritesOnly) {
+        when { adding->adding=false;menu->menu=false;query.isNotEmpty()->query="";else->favoritesOnly=false }
     }
     MaterialTheme(colorScheme=WalletColorScheme,typography=ru.merrcurys.seacard.core.design.Typography,shapes=WalletShapes) {
         Box(Modifier.fillMaxSize().background(Bg),contentAlignment=Alignment.TopCenter) {
@@ -178,20 +146,20 @@ fun WalletHome(
                 if(quick.isNotEmpty()) {
                     item(key="favorite-heading"){Section(if(favoritesOnly)"Избранные карты" else "Избранное",quick.size,walletMotion())}
                     if(compactRows || query.isNotBlank()) {
-                        items(quick,key={"fav-"+it.key}){card->WalletCardRow(card,true,illustrated,walletMotion(),onManage={manageFace(card)}){openFace(card,null)}}
+                        items(quick,key={"fav-"+it.key}){card->WalletCardRow(card,true,illustrated,walletMotion()){openFace(card,null)}}
                     } else {
                         items(quick.chunked(8),key={deck->"fav-deck-"+deck.first().key}){deck->
-                            WalletDeck(deck,true,illustrated,walletMotion(),::manageFace,::openFace)
+                            WalletDeck(deck,true,illustrated,walletMotion(),::openFace)
                         }
                     }
                 }
                 if(others.isNotEmpty()) {
                     item(key="all-heading"){Section(if(quick.isEmpty())"Все карты" else "Остальные карты",others.size,walletMotion())}
                     if(compactRows || query.isNotBlank()){
-                        items(others,key={"card-"+it.key}){card->WalletCardRow(card,false,illustrated,walletMotion(),onManage={manageFace(card)}){openFace(card,null)}}
+                        items(others,key={"card-"+it.key}){card->WalletCardRow(card,false,illustrated,walletMotion()){openFace(card,null)}}
                     } else {
                         items(others.chunked(8),key={deck->"all-deck-"+deck.first().key}){deck->
-                            WalletDeck(deck,false,illustrated,walletMotion(),::manageFace,::openFace)
+                            WalletDeck(deck,false,illustrated,walletMotion(),::openFace)
                         }
                     }
                 }
@@ -206,7 +174,7 @@ fun WalletHome(
                         Text("Пока нет избранных карт",style=MaterialTheme.typography.titleLarge,color=Ink)
                         TextButton(onClick={favoritesOnly=false}){Text("Посмотреть все карты")}
                     }
-                } else if(cards.isEmpty()&&online.isEmpty()&&query.isBlank()) item(key="empty-wallet") {
+                } else if(cards.isEmpty()&&query.isBlank()) item(key="empty-wallet") {
                     Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally) {
                         Icon(Icons.Default.CreditCard,null,Modifier.size(56.dp),tint=Muted)
                         Spacer(Modifier.height(WalletGrid.L))
@@ -226,30 +194,8 @@ fun WalletHome(
             }
         }
         }
-        managingOnline?.let { card ->
-            AlertDialog(onDismissRequest={managingOnline=null},title={Text(card.title)},
-                text={Column{
-                    TextButton(onClick={
-                        saveLinkedFavorites(if(card.name in onlineFavorites)onlineFavorites-card.name else onlineFavorites+card.name)
-                        managingOnline=null
-                    }){Text(if(card.name in onlineFavorites)"Убрать из избранного" else "В избранное")}
-                    TextButton(onClick={managingOnline=null;removingOnline=card}){Text("Убрать карту")}
-                }},
-                confirmButton={TextButton(onClick={managingOnline=null}){Text("Готово")}})
-        }
-        removingOnline?.let { provider ->
-            AlertDialog(onDismissRequest={removingOnline=null},title={Text("Убрать из кошелька?")},
-                text={Text("Карта «"+provider.title+"» будет удалён. В аккаунте магазина ничего не изменится.")},
-                dismissButton={TextButton(onClick={removingOnline=null}){Text("Отмена")}},
-                confirmButton={TextButton(onClick={saveOnline(online-provider.name);saveLinkedFavorites(onlineFavorites-provider.name);removingOnline=null}){Text("Убрать")}})
-        }
-        if(adding || choosingAccount) ModalBottomSheet(onDismissRequest={adding=false;choosingAccount=false},containerColor=Panel) {
-            AnimatedContent(targetState=choosingAccount,transitionSpec={
-                val direction=if(targetState)1 else -1
-                (fadeIn(tween(APPEAR_MS)) + slideInHorizontally(tween(REORDER_MS,easing=FastOutSlowInEasing)){ it/7*direction }) togetherWith
-                (fadeOut(tween(100)) + slideOutHorizontally(tween(REORDER_MS,easing=FastOutSlowInEasing)){ -it/7*direction })
-            },label="add-card-page"){accounts->
-            if(!accounts) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=WalletGrid.Edge).padding(bottom=WalletGrid.L),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)) {
+        if(adding) ModalBottomSheet(onDismissRequest={adding=false},containerColor=Panel) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=WalletGrid.Edge).padding(bottom=WalletGrid.L),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)) {
                 Text("Добавить карту",color=Ink,fontSize=24.sp,fontWeight=FontWeight.Bold)
                 Surface(onClick={adding=false;onAdd()},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
                     Row(Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically) {
@@ -270,29 +216,8 @@ fun WalletHome(
                         Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
                     }
                 }
-                HorizontalDivider(color=Border)
-                TextButton(onClick={choosingAccount=true},modifier=Modifier.fillMaxWidth()){
-                    Text("Аккаунт магазина",color=Muted);Spacer(Modifier.weight(1f));Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
-                }
-            } else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=WalletGrid.Edge).padding(bottom=WalletGrid.L),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)){
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    IconButton(onClick={choosingAccount=false}){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Назад к добавлению")}
-                    Text("Аккаунт магазина",fontSize=24.sp,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
-                }
-                Text("Обычные карты можно сохранять и без аккаунта.",fontSize=14.sp,color=Muted)
-                PartnerProviders.entries.forEach { p->
-                    Surface(onClick={choosingAccount=false;adding=false;saveOnline(OnlineWalletSelection.add(online,OfficialLoyalty.valueOf(p.name)));openProvider(context,p)},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
-                        Row(Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically) {
-                            StoreLogo("file:///android_asset/cards/"+p.logo,p.title)
-                            Spacer(Modifier.width(WalletGrid.M));Column(Modifier.weight(1f)){Text(p.signInLabel,fontWeight=FontWeight.SemiBold);if(p==PartnerProviders.X5)Text("Пятёрочка и Перекрёсток",fontSize=13.sp,color=Muted)}
-                            Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
-                        }
-                    }
-                }
-            }
             }
         }
-
     }
 }
 @Composable private fun Section(label:String,count:Int?,modifier:Modifier=Modifier) {
@@ -311,12 +236,12 @@ fun WalletHome(
     }
 }
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun WalletCardRow(card:WalletFace,star:Boolean,illustrated:Boolean,modifier:Modifier=Modifier,onManage:()->Unit,onClick:()->Unit) {
+@Composable private fun WalletCardRow(card:WalletFace,star:Boolean,illustrated:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {
     val context=LocalContext.current
     Column(modifier.fillMaxWidth()) {
     Row(
         Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row)
-            .combinedClickable(role=Role.Button,onClickLabel="Открыть код",onLongClickLabel=if(card is WalletFace.Linked)"Управление картой" else null,onLongClick=if(card is WalletFace.Linked)onManage else null,onClick=onClick).padding(vertical=WalletGrid.S),
+            .combinedClickable(role=Role.Button,onClickLabel="Открыть код",onClick=onClick).padding(vertical=WalletGrid.S),
         verticalAlignment=Alignment.CenterVertically
     ) {
         val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+MascotCatalog.cover(context,it,illustrated) else File(it)}
@@ -337,7 +262,7 @@ fun WalletHome(
 
 /** Full card faces with exactly one exposed, clickable header per overlapping card. */
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun WalletDeck(cards:List<WalletFace>,star:Boolean,illustrated:Boolean,modifier:Modifier=Modifier,onManage:(WalletFace)->Unit,onCard:(WalletFace,CardMotionOrigin?)->Unit) {
+@Composable private fun WalletDeck(cards:List<WalletFace>,star:Boolean,illustrated:Boolean,modifier:Modifier=Modifier,onCard:(WalletFace,CardMotionOrigin?)->Unit) {
     val context=LocalContext.current
     val screenHeight=LocalConfiguration.current.screenHeightDp
     val density=LocalDensity.current
@@ -362,12 +287,13 @@ fun WalletHome(
                         val point=coords.positionInWindow()
                         origin[0]=CardMotionOrigin.of(point.x,point.y,coords.size.width,coords.size.height,with(density){(if(front)faceHeight else exposed).toPx()})
                     }.graphicsLayer{scaleX=pressScale;scaleY=pressScale},
-                        shape=WalletShapes.large,color=tone,border=BorderStroke(0.7.dp,lerp(tone,Color.White,0.22f)),
+                        shape=WalletShapes.large,color=tone,border=BorderStroke(0.7.dp,art?.let{Color(it.material.rim)}?:lerp(tone,Color.White,0.22f)),
                         shadowElevation=if(front)5.dp else 2.dp) {
                         Box(Modifier.fillMaxSize()){
                             if(art!=null){
+                                MatteCardBackground(art.material,Modifier.fillMaxSize(),compact=!front)
                                 var loaded by remember(art.file){mutableStateOf(false)}
-                                val imageSize=if(front)minOf(faceHeight*0.90f,faceWidth*0.51f) else faceWidth*0.35f
+                                val imageSize=if(front)minOf(faceHeight*0.99f,faceWidth*0.63f) else faceWidth*0.43f
                                 AsyncImage(model="file:///android_asset/"+art.mascotPath,contentDescription=null,
                                     contentScale=ContentScale.Fit,
                                     modifier=Modifier.align(if(front)Alignment.CenterEnd else Alignment.TopEnd)
@@ -376,25 +302,24 @@ fun WalletHome(
                                         .then(if(loaded)Modifier.testTag("cover-ready-"+card.name) else Modifier),
                                     onSuccess={loaded=true})
                             }
-                            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.White.copy(alpha=0.07f),Color.Transparent,Color.Black.copy(alpha=0.035f)))))
+                            if(art==null)Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.White.copy(alpha=0.07f),Color.Transparent,Color.Black.copy(alpha=0.035f)))))
                             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(if(front)faceHeight else exposed)
-                                .combinedClickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel="Открыть код",onLongClickLabel=if(card is WalletFace.Linked)"Управление картой" else null,onLongClick=if(card is WalletFace.Linked)({onManage(card)}) else null){onCard(card,origin[0])}){
+                                .combinedClickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel="Открыть код"){onCard(card,origin[0])}){
                                 if(art!=null){
                                     Column(Modifier.align(Alignment.TopStart).fillMaxWidth(if(front)0.57f else 0.64f)
-                                        .heightIn(min=exposed).padding(start=18.dp,end=8.dp,top=if(front)16.dp else 6.dp,bottom=if(front)8.dp else 4.dp),
-                                        verticalArrangement=if(front)Arrangement.Top else Arrangement.Center){
-                                        val preferred=(if(front)(faceWidth.value*(if(card.name.length>18)0.067f else 0.085f)).coerceIn(23f,31f) else (faceWidth.value*0.063f).coerceIn(18f,23f)).sp
+                                        .heightIn(min=exposed).padding(start=18.dp,end=8.dp,top=if(front)32.dp else 14.dp,bottom=if(front)8.dp else 4.dp),
+                                        verticalArrangement=Arrangement.Top){
+                                        val preferred=(if(front)(faceWidth.value*(if(card.name.length>18)0.065f else 0.073f)).coerceIn(21f,28f) else (faceWidth.value*0.06f).coerceIn(17f,22f)).sp
                                         val titleSize=fitCardTitle(card.name,faceWidth*(if(front)0.57f else 0.64f)-26.dp-(if(star)20.dp else 0.dp),preferred,MaterialTheme.typography.titleLarge)
                                         Row(verticalAlignment=Alignment.CenterVertically){
                                             Text(card.name,modifier=Modifier.weight(1f,fill=false),style=MaterialTheme.typography.titleLarge,
                                                 fontSize=titleSize,
-                                                lineHeight=(titleSize.value*1.14f).sp,fontWeight=FontWeight.Bold,color=foreground,
+                                                lineHeight=(titleSize.value*1.14f).sp,fontWeight=FontWeight.SemiBold,color=foreground,
                                                 maxLines=if(front)3 else 2,overflow=TextOverflow.Ellipsis)
                                             if(star){Spacer(Modifier.width(4.dp));Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(16.dp))}
                                         }
                                     }
-                                    if(front)Text("≈",fontSize=28.sp,fontWeight=FontWeight.Medium,color=foreground,
-                                        modifier=Modifier.align(Alignment.BottomStart).padding(18.dp))
+                                    if(front)Icon(Icons.Default.QrCodeScanner, null,tint=foreground,modifier=Modifier.align(Alignment.BottomStart).padding(18.dp).size(28.dp))
                                 }else{
                                     val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
                                     if(front&&model!=null){

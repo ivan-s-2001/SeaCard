@@ -41,8 +41,8 @@ android {
     defaultConfig {
         minSdk = 28
         targetSdk = 37
-        versionCode = 54
-        versionName = "3.9.5"
+        versionCode = 55
+        versionName = "4.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -153,7 +153,6 @@ kotlin {
 
 dependencies {
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
-    implementation("androidx.browser:browser:1.9.0")
     implementation(libs.play.app.update)
     implementation(libs.play.app.update.ktx)
     implementation(libs.play.review)

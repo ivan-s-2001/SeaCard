@@ -68,6 +68,12 @@ fun PurchasesScreen(onCards:()->Unit){
     DisposableEffect(db){onDispose{db.close()}}
     var receipts by remember{mutableStateOf<List<SavedReceipt>>(emptyList())}
     var ready by remember{mutableStateOf(false)}
+    var monthFilter by rememberSaveable{mutableStateOf<String?>(null)}
+    var historyQuery by rememberSaveable{mutableStateOf("")}
+    var monthMenu by remember{mutableStateOf(false)}
+    val months=remember(receipts){(listOf(YearMonth.now())+receiptMonths(receipts)).distinct().sortedDescending()}
+    val history=remember(receipts,monthFilter,historyQuery){ReceiptHistory(receipts,monthFilter?.let{YearMonth.parse(it)},historyQuery)}
+
     var error by rememberSaveable{mutableStateOf<String?>(null)}
     var input by rememberSaveable{mutableStateOf("")}
     var manual by rememberSaveable{mutableStateOf(false)}
@@ -117,9 +123,8 @@ fun PurchasesScreen(onCards:()->Unit){
                     item{
                         Surface(color=Panel,shape=WalletShapes.large,modifier=Modifier.fillMaxWidth()){
                             Column(Modifier.padding(WalletGrid.L),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                Text("Расходы за месяц",color=Muted)
-                                val total=receipts.filter{YearMonth.from(it.fiscal.time)==YearMonth.now()}.sumOf{it.fiscal.netPurchase}
-                                Text(money(total),fontSize=32.sp,fontWeight=FontWeight.Bold,color=Ink)
+                                Text("Расходы по выбранным чекам",color=Muted)
+                                Text(money(history.total),fontSize=32.sp,fontWeight=FontWeight.Bold,color=Ink)
                                 Text("Покупки за вычетом возвратов",color=Muted,fontSize=13.sp)
                             }
                         }
@@ -133,8 +138,21 @@ fun PurchasesScreen(onCards:()->Unit){
                             TextButton(onClick={manual=true}){Text("Ввести QR вручную")}
                         }
                     }else{
-                        item{WalletTitle("История")}
-                        items(receipts,key={it.fiscal.key}){saved->
+                        item{
+                            WalletTitle("История")
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                Box {
+                                    TextButton(onClick={monthMenu=true}){Text(monthFilter?.let{YearMonth.parse(it).format(DateTimeFormatter.ofPattern("LLLL yyyy",Locale.forLanguageTag("ru-RU")))}?:"Всё время");Icon(Icons.Default.ArrowDropDown,null)}
+                                    DropdownMenu(expanded=monthMenu,onDismissRequest={monthMenu=false}){
+                                        DropdownMenuItem(text={Text("Всё время")},onClick={monthFilter=null;monthMenu=false})
+                                        months.forEach{m->DropdownMenuItem(text={Text(m.format(DateTimeFormatter.ofPattern("LLLL yyyy",Locale.forLanguageTag("ru-RU"))))},onClick={monthFilter=m.toString();monthMenu=false})}
+                                    }
+                                }
+                            }
+                            WalletSearchField(historyQuery,{historyQuery=it},"Магазин или товар")
+                        }
+                        if(history.rows.isEmpty())item{Text("Чеки не найдены",color=Muted)}
+                        items(history.rows,key={it.fiscal.key}){saved->
                             Row(Modifier.fillMaxWidth().clickable{selectedKey=saved.fiscal.key}.padding(vertical=WalletGrid.M),verticalAlignment=Alignment.CenterVertically){
                                 Icon(Icons.Default.ReceiptLong,null,Modifier.size(32.dp),tint=Muted);Spacer(Modifier.width(WalletGrid.M))
                                 Column(Modifier.weight(1f)){Text(saved.shop.ifBlank{saved.fiscal.operationLabel},fontWeight=FontWeight.SemiBold,color=Ink);Text(saved.fiscal.time.format(dateFormat),fontSize=13.sp,color=Muted)}

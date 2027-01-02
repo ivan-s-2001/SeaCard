@@ -8,8 +8,8 @@ android {
         applicationId = "ru.merrcurys.seacard.quick"
         minSdk = 28
         targetSdk = 37
-        versionCode = 29
-        versionName = "3.6.2-watch-preview"
+        versionCode = 30
+        versionName = "4.0.0-watch-preview"
     }
     sourceSets.getByName("main").java.srcDir(rootProject.file("shared/watch/src/main/java"))
     compileOptions {

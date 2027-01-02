@@ -6,7 +6,6 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.time.LocalDateTime
 
-data class SavedReceipt(val fiscal:FiscalReceipt,val shop:String,val lines:List<ReceiptLine> = emptyList())
 class ReceiptStore(context:Context):SQLiteOpenHelper(context.applicationContext,"purchases.db",null,1){
     override fun onCreate(db:SQLiteDatabase){
         db.execSQL("CREATE TABLE receipts (id TEXT PRIMARY KEY, fn TEXT NOT NULL, fd TEXT NOT NULL, fp TEXT NOT NULL, time TEXT NOT NULL, amount INTEGER NOT NULL, operation INTEGER NOT NULL, shop TEXT NOT NULL, lines TEXT NOT NULL DEFAULT '[]')")
@@ -34,6 +33,22 @@ class ReceiptStore(context:Context):SQLiteOpenHelper(context.applicationContext,
                 }else if(!insert(r.fiscal,r.shop))continue
                 val values=ContentValues().apply{put("lines",ReceiptImport.encodeLines(r.lines));if(existing?.get(3).isNullOrBlank())put("shop",r.shop)}
                 added+=db.update("receipts",values,"id = ?",arrayOf(r.fiscal.key))
+            }
+            db.setTransactionSuccessful()
+        }finally{db.endTransaction()}
+        return added
+    }
+    /** Restore missing receipts atomically; an existing receipt and its edits always win. */
+    fun restoreMissing(rows:List<SavedReceipt>):Int{
+        val db=writableDatabase;var added=0
+        db.beginTransaction()
+        try {
+            for(r in rows)if(insert(r.fiscal,r.shop)){
+                if(r.lines.isNotEmpty()){
+                    val v=ContentValues().apply{put("lines",ReceiptImport.encodeLines(r.lines))}
+                    db.update("receipts",v,"id = ?",arrayOf(r.fiscal.key))
+                }
+                added++
             }
             db.setTransactionSuccessful()
         }finally{db.endTransaction()}

@@ -20,6 +20,11 @@ object QuickFavorites {
         QuickWidgetProvider.refresh(context)
         return id in changed
     }
+    fun restoreMissing(context:Context,fromBackup:List<Long>) {
+        val merged=(ids(context)+fromBackup).filter{it>0}.distinct().take(MAX_SLOTS)
+        context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit{putString(IDS,merged.joinToString(","))}
+        QuickWidgetProvider.refresh(context)
+    }
     fun ordered(cards: List<Card>, ids: List<Long>): List<Card> {
         val byId = cards.associateBy { it.id }; return ids.mapNotNull(byId::get)
     }

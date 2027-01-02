@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
 
 /** Offline checkout: list of selected cards, then unscaled high contrast code. */
 public class MainActivity extends Activity implements SharedPreferences.OnSharedPreferenceChangeListener {
-    private static final int BG=0xFF11171B, PANEL=0xFF20292E, INK=0xFFF4F7F6, MUTED=0xFFB4C0C4;
+    private static final int BG=0xFF121C17, PANEL=0xFF1E2A23, INK=0xFFF4F7F6, MUTED=0xFFB4C4B8;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private WatchCard shown;
     private long revision=0;
@@ -73,7 +73,7 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         TextView title=label("Карты",22,INK);title.setTypeface(Typeface.DEFAULT_BOLD);
         list.addView(title,new LinearLayout.LayoutParams(-1,dp(42)));
         if(snapshot==null||snapshot.cards.isEmpty()) {
-            TextView empty=label("Выберите карты в «Море карт» на телефоне",15,MUTED);
+            TextView empty=label("Выберите карты в «Карман» на телефоне",15,MUTED);
             empty.setPadding(dp(6),dp(10),dp(6),dp(10));list.addView(empty,new LinearLayout.LayoutParams(-1,-2));
         }else for(WatchCard c:snapshot.cards) {
             Button button=new Button(this);button.setAllCaps(false);button.setText(c.name);button.setTextSize(15);button.setTextColor(INK);button.setMinHeight(dp(52));

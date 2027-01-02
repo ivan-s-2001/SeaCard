@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 
 enum class WalletAppearance(val label:String) { LIGHT("Светлая"), DARK("Тёмная"), SYSTEM("Как в системе") }
 
-/** Exact neutral colours from the approved MoreKart HTML, shared by native Views and Compose. */
+/** Neutral and sage colours from the approved Karman mockup, shared by native Views and Compose. */
 object WalletPalette {
     private const val KEY="wallet_appearance"
     private val current=mutableStateOf(WalletAppearance.LIGHT)
@@ -30,13 +30,13 @@ object WalletPalette {
         current.value=value;refreshSystem(context)
     }
     private fun tone(light:Long,dark:Long)=if(isDark)dark.toInt() else light.toInt()
-    val BG get()=tone(0xFFF5F5F8,0xFF121319)
-    val PANEL get()=tone(0xFFFFFFFF,0xFF202129)
-    val BORDER get()=tone(0xFFE7E7EC,0xFF32333E)
-    val INK get()=tone(0xFF17171B,0xFFF7F7FA)
-    val MUTED get()=tone(0xFF656671,0xFFB3B4C1)
-    val ACCENT get()=tone(0xFF234DE2,0xFFA8BBFF)
-    val ACCENT_INK get()=tone(0xFFFFFFFF,0xFF252F53)
+    val BG get()=tone(0xFFF7F8F5,0xFF121C17)
+    val PANEL get()=tone(0xFFFFFFFF,0xFF1E2A23)
+    val BORDER get()=tone(0xFFE3E9E1,0xFF35443A)
+    val INK get()=tone(0xFF162821,0xFFF2F6F0)
+    val MUTED get()=tone(0xFF596B60,0xFFB4C4B8)
+    val ACCENT get()=tone(0xFF163D36,0xFFACE6C5)
+    val ACCENT_INK get()=tone(0xFFFFFFFF,0xFF274738)
 
     /** Shared brand tone for the stack and checkout. */
     fun cardTone(argb:Int):Int {
@@ -88,28 +88,28 @@ internal val WalletColorScheme get() = if(WalletPalette.isDark) darkColorScheme(
     primary=Accent, onPrimary=AccentInk, secondary=Accent, onSecondary=AccentInk,
     background=Bg, onBackground=Ink, surface=Panel, onSurface=Ink,
     onSurfaceVariant=Muted, outline=Border, outlineVariant=Border,
-    primaryContainer=Color(0xFF252F53),onPrimaryContainer=Color(0xFFDEE5FF),
-    secondaryContainer=Color(0xFF2C2D37),onSecondaryContainer=Ink,
-    tertiary=Color(0xFFA8C9D9),onTertiary=Color(0xFF18343F),
-    tertiaryContainer=Color(0xFF253E49),onTertiaryContainer=Ink,
+    primaryContainer=Color(0xFF274738),onPrimaryContainer=Color(0xFFDBF5E3),
+    secondaryContainer=Color(0xFF2B3B32),onSecondaryContainer=Ink,
+    tertiary=Color(0xFFB8DBCB),onTertiary=Color(0xFF193A2D),
+    tertiaryContainer=Color(0xFF2A4638),onTertiaryContainer=Ink,
     surfaceVariant=Panel,surfaceTint=Accent,
-    surfaceContainerLowest=Bg,surfaceContainerLow=Color(0xFF191920),
-    surfaceContainer=Panel,surfaceContainerHigh=Color(0xFF2C2D37),
-    surfaceContainerHighest=Color(0xFF32333E),
+    surfaceContainerLowest=Bg,surfaceContainerLow=Color(0xFF17231C),
+    surfaceContainer=Panel,surfaceContainerHigh=Color(0xFF2B3B32),
+    surfaceContainerHighest=Color(0xFF35443A),
     error=Color(0xFFFFB4AB),onError=Color(0xFF690005),
     errorContainer=Color(0xFF472B2B),onErrorContainer=Color(0xFFFFDAD6)
 ) else lightColorScheme(
     primary=Accent,onPrimary=AccentInk,secondary=Accent,onSecondary=AccentInk,
     background=Bg,onBackground=Ink,surface=Panel,onSurface=Ink,
     onSurfaceVariant=Muted,outline=Border,outlineVariant=Border,
-    primaryContainer=Color(0xFFE7EDFF),onPrimaryContainer=Color(0xFF173CB7),
-    secondaryContainer=Color(0xFFECECF2),onSecondaryContainer=Ink,
-    tertiary=Color(0xFF234DE2),onTertiary=Color.White,
-    tertiaryContainer=Color(0xFFE7EDFF),onTertiaryContainer=Color(0xFF172E83),
-    surfaceVariant=Color(0xFFECECF2),surfaceTint=Color.Transparent,
+    primaryContainer=Color(0xFFE0EFE4),onPrimaryContainer=Color(0xFF1A4938),
+    secondaryContainer=Color(0xFFE9EDE6),onSecondaryContainer=Ink,
+    tertiary=Color(0xFF163D36),onTertiary=Color.White,
+    tertiaryContainer=Color(0xFFE0EFE4),onTertiaryContainer=Color(0xFF213E32),
+    surfaceVariant=Color(0xFFE9EDE6),surfaceTint=Color.Transparent,
     surfaceContainerLowest=Color.White,surfaceContainerLow=Bg,
-    surfaceContainer=Panel,surfaceContainerHigh=Color(0xFFECECF2),
-    surfaceContainerHighest=Color(0xFFE7E7EC),
+    surfaceContainer=Panel,surfaceContainerHigh=Color(0xFFE9EDE6),
+    surfaceContainerHighest=Color(0xFFE3E9E1),
     error=Color(0xFFCF2529),onError=Color.White,
     errorContainer=Color(0xFFFEE6E7),onErrorContainer=Color(0xFF8F1720)
 )

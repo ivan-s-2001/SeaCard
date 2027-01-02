@@ -121,7 +121,7 @@ class SettingsActivity : ComponentActivity() {
                             BackupManager.exportToZip(this@SettingsActivity, cards, folders, refs, out)
                         }
                     }
-                    Toast.makeText(this, "Бэкап экспортирован (карточки и обложки)", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Резервная копия карт и покупок сохранена", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     Toast.makeText(this, "Ошибка экспорта: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
                 }
@@ -142,7 +142,7 @@ class SettingsActivity : ComponentActivity() {
                     }
                     val (imported, errors) = result
                     if (errors.isEmpty()) {
-                        Toast.makeText(this, "Импортировано карт: $imported", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "Восстановление завершено. Карт: $imported", Toast.LENGTH_LONG).show()
                     } else {
                         Toast.makeText(this, "Импортировано: $imported. Ошибки: ${errors.take(3).joinToString()}", Toast.LENGTH_LONG).show()
                     }
@@ -151,7 +151,7 @@ class SettingsActivity : ComponentActivity() {
                 }
             }
         }
-        exportCards = { exportLauncher.launch("seacard_backup.zip") }
+        exportCards = { exportLauncher.launch("karman_backup.zip") }
         importCards = {
             importLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "text/plain"))
         }
@@ -1059,7 +1059,7 @@ private fun AboutBottomSheetContent(
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
-                text = "Море Карт",
+                text = "Карман",
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
                 color = colorScheme.onSurface,
