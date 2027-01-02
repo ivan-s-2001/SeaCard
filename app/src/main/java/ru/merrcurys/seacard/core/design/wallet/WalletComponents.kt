@@ -89,6 +89,9 @@ fun WalletFormField(value:String,onValueChange:(String)->Unit,label:String,modif
             unfocusedBorderColor=MaterialTheme.colorScheme.outlineVariant))
 }
 
+@Composable
+internal fun walletKeyboardOpen(): Boolean = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
 /** One shell for both main destinations. With the IME open leave room for the results. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +101,7 @@ internal fun WalletScaffold(
     bottomBar: @Composable () -> Unit,
     content: @Composable (PaddingValues) -> Unit
 ) {
-    val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val keyboardOpen = walletKeyboardOpen()
     Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.TopCenter) {
         Scaffold(
             modifier = Modifier.widthIn(max = WalletGrid.MaxContent).fillMaxSize(),
@@ -186,17 +189,21 @@ internal fun WalletEmpty(
     title: String, subtitle: String, icon: ImageVector,
     action: String? = null, onAction: () -> Unit = {}
 ) {
+    val compact = walletKeyboardOpen()
+    val type = MaterialTheme.typography
     Column(
-        Modifier.fillMaxWidth().padding(vertical = WalletGrid.L, horizontal = WalletGrid.S),
+        Modifier.fillMaxWidth().padding(vertical = if (compact) WalletGrid.XS else WalletGrid.L, horizontal = WalletGrid.S),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(WalletGrid.S)
+        verticalArrangement = Arrangement.spacedBy(if (compact) WalletGrid.XS else WalletGrid.S)
     ) {
-        Box(Modifier.size(64.dp).background(MaterialTheme.colorScheme.primaryContainer, WalletShapes.large),
-            contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        if (!compact) {
+            Box(Modifier.size(64.dp).background(MaterialTheme.colorScheme.primaryContainer, WalletShapes.large),
+                contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
         }
-        Text(title, style = MaterialTheme.typography.titleLarge, color = Ink, textAlign = TextAlign.Center)
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Muted, textAlign = TextAlign.Center)
+        Text(title, style = if (compact) type.titleMedium else type.titleLarge, color = Ink, textAlign = TextAlign.Center)
+        Text(subtitle, style = if (compact) type.bodySmall else type.bodyMedium, color = Muted, textAlign = TextAlign.Center)
         if (action != null) TextButton(onClick = onAction) { Text(action) }
     }
 }

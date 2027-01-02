@@ -40,6 +40,7 @@ class DesignNavigationTest {
         waitText("Мои карты")
         ui.onNodeWithTag("tab-purchases").performClick()
         waitText("Мои покупки")
+        waitText("Пока нет чеков")
         capture("purchases-empty")
         ui.onNodeWithText("Ввести QR вручную").performClick()
         waitText("QR чека")
@@ -52,6 +53,12 @@ class DesignNavigationTest {
         ui.onNodeWithText("Сохранить").performClick()
         waitText("Тестовый магазин")
         capture("purchases-list")
+        ui.onNode(hasSetTextAction()).performTextInput("несуществующий товар")
+        waitText("Чеки не найдены")
+        ui.onNodeWithText("Тестовый магазин").assertDoesNotExist()
+        capture("purchases-search-empty")
+        ui.onNodeWithText("Сбросить фильтры").performScrollTo().performClick()
+        waitText("Тестовый магазин")
         // A second insert with identical fiscal identifiers must not change the stored check.
         val synthetic=ru.merrcurys.seacard.features.purchases.FiscalReceipt.parse("t=20270101T2045&s=125.50&fn=1234567890123456&i=12&fp=1234567890&n=1")!!
         ru.merrcurys.seacard.features.purchases.ReceiptStore(ui.activity).use{store->
@@ -126,6 +133,15 @@ class DesignNavigationTest {
         }
         ui.onAllNodesWithTag("catalogue-cover-ready", useUnmergedTree = true)[0].assertIsDisplayed()
         capture("catalogue")
+        ui.onNode(hasSetTextAction()).performTextInput("5ка")
+        ui.waitUntil(20_000) {
+            ui.onAllNodesWithTag("catalogue-cover-ready", useUnmergedTree = true)
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1
+        }
+        capture("catalogue-search")
+        ui.onNodeWithContentDescription("Очистить поиск").performClick()
+        Espresso.closeSoftKeyboard()
+        waitText("Сканировать без обложки")
         // The catalogue can launch scanner without supplying a cover.
         ui.onNodeWithText("Сканировать без обложки").performClick()
         waitText("Варианты")

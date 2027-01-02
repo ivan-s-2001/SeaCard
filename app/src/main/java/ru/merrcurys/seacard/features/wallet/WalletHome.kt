@@ -185,7 +185,7 @@ fun WalletHome(
                             Icons.Default.Wallet, "Открыть каталог", onChooseCover)
                     }
                     found.isEmpty() -> item {
-                        WalletEmpty("По запросу ничего не найдено", "Попробуйте название магазина или последние четыре цифры номера.",
+                        WalletEmpty("Карты не найдены", "Введите название магазина или последние 4 цифры номера.",
                             Icons.Default.SearchOff, "Сбросить поиск", { query = ""; focus.clearFocus() })
                     }
                     visible.isEmpty() -> item {

@@ -134,76 +134,72 @@ fun CardCoverPickerScreen(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
             },
+            bottomBar = {
+                if (!walletKeyboardOpen()) {
+                    Surface(color = Bg, modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+                        WalletPrimaryButton(onClick = { onCoverSelected(null) }, modifier = Modifier
+                            .padding(horizontal = WalletGrid.Edge, vertical = WalletGrid.S).fillMaxWidth()) {
+                            Icon(Icons.Filled.Add, null)
+                            Spacer(Modifier.width(WalletGrid.S))
+                            Text("Сканировать без обложки")
+                        }
+                    }
+                }
+            },
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing
         ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .consumeWindowInsets(innerPadding)
+            Column(
+                modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding()),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    WalletSearchField(searchQuery,::search,"Найти магазин",
-                        Modifier.padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S))
-                    if(loading){
-                        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
-                    } else if (filteredCovers.isEmpty()) {
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                            .padding(bottom = innerPadding.calculateBottomPadding() + 84.dp)) {
-                            WalletEmpty("Магазин не найден", "Попробуйте другое название или отсканируйте карту без обложки.",
-                                Icons.Filled.SearchOff, if (searchQuery.isNotEmpty()) "Сбросить поиск" else null) {
-                                search("")
-                                focus.clearFocus()
-                            }
+                WalletSearchField(searchQuery,::search,"Найти магазин",
+                    Modifier.padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S))
+                if(loading){
+                    Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+                } else if (filteredCovers.isEmpty()) {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(bottom = WalletGrid.S)) {
+                        WalletEmpty("Магазин не найден", "Попробуйте другое название или отсканируйте карту без обложки.",
+                            Icons.Filled.SearchOff, if (searchQuery.isNotEmpty()) "Сбросить поиск" else null) {
+                            search("")
+                            focus.clearFocus()
                         }
-                    } else {
-                        LazyVerticalGrid(
-                            state = gridState,
-                            columns = GridCells.Adaptive(minSize=if(largeText)220.dp else 136.dp),
-                            contentPadding = PaddingValues(
-                                start = WalletGrid.Edge,
-                                top = WalletGrid.S,
-                                end = WalletGrid.Edge,
-                                bottom = innerPadding.calculateBottomPadding() + 84.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            flingBehavior = ScrollableDefaults.flingBehavior(),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(filteredCovers, key = { it }) { coverName ->
-                                val assetPath = "cards/$coverName"
-                                val displayName = coverNameMap[coverName] ?: coverName.substringBeforeLast('.')
-                                Surface(onClick={onCoverSelected(assetPath)},shape=WalletShapes.large,color=Color.Transparent) {
-                                    if(largeText){
-                                        Row(Modifier.fillMaxWidth().heightIn(min=76.dp).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
-                                            CatalogueCover(cache,assetPath,displayName,illustrated,Modifier.width(88.dp).aspectRatio(1.574f),false)
-                                            Spacer(Modifier.width(WalletGrid.M))
-                                            Text(displayName,style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
-                                        }
-                                    }else{
-                                        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                            CatalogueCover(cache,assetPath,displayName,illustrated,Modifier.fillMaxWidth().aspectRatio(1.574f),true)
-                                            if(!illustrated)Text(displayName,style=MaterialTheme.typography.bodyMedium,
-                                                maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=4.dp,vertical=2.dp))
-                                        }
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        state = gridState,
+                        columns = GridCells.Adaptive(minSize=if(largeText)220.dp else 136.dp),
+                        contentPadding = PaddingValues(
+                            start = WalletGrid.Edge,
+                            top = WalletGrid.S,
+                            end = WalletGrid.Edge,
+                            bottom = WalletGrid.S
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        flingBehavior = ScrollableDefaults.flingBehavior(),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(filteredCovers, key = { it }) { coverName ->
+                            val assetPath = "cards/$coverName"
+                            val displayName = coverNameMap[coverName] ?: coverName.substringBeforeLast('.')
+                            Surface(onClick={onCoverSelected(assetPath)},shape=WalletShapes.large,color=Color.Transparent) {
+                                if(largeText){
+                                    Row(Modifier.fillMaxWidth().heightIn(min=76.dp).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+                                        CatalogueCover(cache,assetPath,displayName,illustrated,Modifier.width(88.dp).aspectRatio(1.574f),false)
+                                        Spacer(Modifier.width(WalletGrid.M))
+                                        Text(displayName,style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
+                                    }
+                                }else{
+                                    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                        CatalogueCover(cache,assetPath,displayName,illustrated,Modifier.fillMaxWidth().aspectRatio(1.574f),true)
+                                        if(!illustrated)Text(displayName,style=MaterialTheme.typography.bodyMedium,
+                                            maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(horizontal=4.dp,vertical=2.dp))
                                     }
                                 }
                             }
                         }
-                    }
-                }
-                Surface(color=Bg,modifier=Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                    WalletPrimaryButton(onClick={onCoverSelected(null)},modifier=Modifier
-                        .padding(horizontal=WalletGrid.Edge)
-                        .padding(bottom=innerPadding.calculateBottomPadding()+WalletGrid.S,top=WalletGrid.S)
-                        .fillMaxWidth()){
-                        Icon(Icons.Filled.Add,null);Spacer(Modifier.width(WalletGrid.S));Text("Сканировать без обложки")
                     }
                 }
             }

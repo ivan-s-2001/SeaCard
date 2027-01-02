@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -272,8 +273,9 @@ private fun ReceiptSummary(
     onSelect: (YearMonth?) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Surface(color = Panel, shape = WalletShapes.large, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(WalletGrid.Edge), verticalArrangement = Arrangement.spacedBy(WalletGrid.XS)) {
+    val searching = walletKeyboardOpen()
+    Surface(color = if (searching) Color.Transparent else Panel, shape = WalletShapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(if (searching) 0.dp else WalletGrid.Edge), verticalArrangement = Arrangement.spacedBy(WalletGrid.XS)) {
             Box {
                 Surface(onClick = { expanded = true }, shape = WalletShapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
                     Row(Modifier.heightIn(min = WalletGrid.Touch).padding(horizontal = WalletGrid.M),
@@ -290,11 +292,13 @@ private fun ReceiptSummary(
                     }
                 }
             }
-            Spacer(Modifier.height(WalletGrid.XS))
-            Text(if (filtered) "По найденным чекам" else "Расходы", color = Muted, style = MaterialTheme.typography.bodyMedium)
-            Text(money(history.total), color = Ink, style = MaterialTheme.typography.headlineMedium)
-            Text("Чеков: ${history.rows.size}  ·  Возвраты: ${money(history.returned)}", color = Muted, style = MaterialTheme.typography.bodySmall)
-            if (history.hasOtherOperations) Text("В сумму входят только покупки и их возвраты.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            if (!searching) {
+                Spacer(Modifier.height(WalletGrid.XS))
+                Text(if (filtered) "По найденным чекам" else "Расходы", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                Text(money(history.total), color = Ink, style = MaterialTheme.typography.headlineMedium)
+                Text("Чеков: ${history.rows.size}  ·  Возвраты: ${money(history.returned)}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (history.hasOtherOperations) Text("В сумму входят только покупки и их возвраты.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
