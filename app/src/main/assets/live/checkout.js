@@ -7,7 +7,7 @@
   const dixy = shop === 'DIXY';
   const lenta = shop === 'LENTA';
   const allowed = x5
-    ? origin === 'https://x5club.ru' && /^\/lk(?:\/home|\/cards(?:\/\d{10,24})?)?\/?$/.test(pathname)
+    ? origin === 'https://x5club.ru' && /^\/lk(?:\/home)?\/?$/.test(pathname)
     : dixy ? origin === 'https://dixy.ru' && pathname === '/'
     : lenta ? origin === 'https://lenta.com' && ['/my-account/loyalty', '/my-account/loyalty/'].includes(pathname)
     : shop === 'MAGNIT' && (
@@ -59,54 +59,41 @@
     return blob;
   }
 
-  // Read only a single unambiguous card path that the shop offered in this document.
+  // On the main cabinet only, use the primary QR, not the list of cards.
   function x5Path() {
-    const detail = /^\/lk\/cards\/(\d{10,24})\/?$/.exec(pathname);
-    if (detail) return '/qrcode/' + detail[1];
+    if (!/^\/lk(?:\/home)?\/?$/.test(pathname)) return null;
     const found = new Set();
     for (const img of document.images) {
+      if (img.alt !== 'qr-code') continue;
       let u;
       try { u = new URL(img.currentSrc || img.src, href); } catch { continue; }
       if (u.origin === origin && /^\/qrcode\/\d{10,24}$/.test(u.pathname)) found.add(u.pathname);
     }
-    if (!found.size) {
-      for (const a of document.querySelectorAll('a[href]')) {
-        let u;
-        try { u = new URL(a.href, href); } catch { continue; }
-        const match = /^\/lk\/cards\/(\d{10,24})\/?$/.exec(u.pathname);
-        if (match && u.origin === origin) found.add('/qrcode/' + match[1]);
-      }
-    }
     return found.size === 1 ? [...found][0] : null;
   }
 
-  // React Router's serialized data uses indices for both field names and values.
-  // Never send page HTML, account metadata or ambiguous balances to Android.
-  function x5Points(html) {
-    let source = '';
-    for (const m of html.matchAll(/streamController\.enqueue\(("(?:[^"\\]|\\.)*")\)/g)) {
-      source += JSON.parse(m[1]);
+  function pointsFrom(element, label) {
+    const value = (element?.innerText || '').trim().match(new RegExp('^'+label+'\\s+([0-9]+(?:[ \u00a0\u202f][0-9]{3})*(?:[.,][0-9]+)?)'));
+    if (!value) return null;
+    const points = Number(value[1].replace(/[ \u00a0\u202f]/g,'').replace(',','.'));
+    return Number.isFinite(points) ? points : null;
+  }
+
+  function magnitHome() {
+    if (pathname === '/today') {
+      const account = document.querySelector('a[href="/profile/mplus"]');
+      const qr = document.querySelector('a[href="/qr"]');
+      if (!account && !qr) return {state:'choose'};
+      return {state:'magnit-qr',balance:pointsFrom(account,'Бонусы')};
     }
-    const values = [];
-    for (const line of source.split('\n')) {
-      const row = values.length ? /^[A-Z]\d+:(\[.*)$/.exec(line)?.[1] : line;
-      if (!row?.startsWith('[')) continue;
-      const decoded = JSON.parse(row);
-      if (Array.isArray(decoded)) for (const value of decoded) values.push(value);
-    }
-    const balances = new Set();
-    for (const row of values) {
-      if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
-      let currency = false, points = null;
-      for (const [k, i] of Object.entries(row)) {
-        if (!/^_\d+$/.test(k) || !Number.isInteger(i) || i < 0) continue;
-        const field = values[Number(k.slice(1))];
-        if (field === 'idCurrency') currency = true;
-        if (field === 'balance') points = values[i];
-      }
-      if (currency && Number.isFinite(points)) balances.add(points);
-    }
-    return balances.size === 1 ? [...balances][0] : null;
+    if (!/Покажите QR-код кассиру/i.test(document.body?.innerText || '')) return {state:'choose'};
+    const images = [...document.images].filter(img => img.naturalWidth >= 128 &&
+      img.naturalWidth === img.naturalHeight && img.getClientRects().length &&
+      /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(img.currentSrc || img.src));
+    if (images.length !== 1) return {state:'choose'};
+    const png=(images[0].currentSrc || images[0].src).split(',')[1];
+    if (png.length > 1048576) return {state:'format'};
+    return {state:'ready',png,balance:null};
   }
 
   async function x5Code(path) {
@@ -165,19 +152,19 @@
   }
   async function read() {
     if(dixy || lenta) return finish({state:'ready',...await (dixy?dixyCode():lentaCode())});
-    const path = x5 ? x5Path() : null;
-    if (x5 && !path) return finish({state: 'choose'});
-    const code = await (x5 ? x5Code(path) : magnitCode());
-    // Points must never block the code or turn an unavailable balance into zero.
-    const points = async () => {
-      if (!x5) return (await magnitData('/webgate/v3/user/balance')).totalPointBalance;
-      const page = '/lk/cards/' + path.slice('/qrcode/'.length);
-      return x5Points(await (await get(page, 'text/html', 4194304)).text());
-    };
-    const balance = await Promise.race([
-      points().catch(() => null), new Promise(resolve => setTimeout(() => resolve(null), 1200))
+    if (!x5 && origin === 'https://my.magnit.ru') return finish(magnitHome());
+    if (x5) {
+      const path = x5Path();
+      if (!path) return finish({state:'choose'});
+      const code=await x5Code(path);
+      return finish({state:'ready',...code,balance:pointsFrom(document.querySelector('[aria-label="Перейти к балансу"][role="button"]'),'Баланс')});
+    }
+    const code = await magnitCode();
+    const balance=await Promise.race([
+      magnitData('/webgate/v3/user/balance').then(x=>x.totalPointBalance).catch(()=>null),
+      new Promise(resolve=>setTimeout(()=>resolve(null),1200))
     ]);
-    finish({state: 'ready', ...code, balance: Number.isFinite(balance) ? balance : null});
+    finish({state:'ready',...code,balance:Number.isFinite(balance)?balance:null});
   }
   read().catch(e => finish({state: ['login','blocked','format','choose'].includes(e) ? e : 'error'}));
   return {state: 'waiting'};

@@ -314,92 +314,29 @@ fun WalletHome(
     val density=LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val faceWidth=maxWidth
+        val faceShape=WalletShapes.large
         val faceHeight=(maxWidth/1.62f).coerceIn(148.dp,232.dp)
         val exposed=((screenHeight-faceHeight.value-287f)/(cards.size-1).coerceAtLeast(1)).coerceIn(61f,99f).dp
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(exposed-faceHeight)) {
             cards.forEachIndexed { index,card->
                 key(card.key){
                     val front=index==cards.lastIndex
-                    val art = when {
-                        !illustrated -> null
-                        card.live != null -> MascotArt(card.live.file, MatteCardColors.of(card.live.color))
-                        else -> MascotCatalog.art(context, card.frontCoverPath)
-                    }
-                    val tone=Color(art?.background?:WalletPalette.cardTone(card.color))
-                    val foreground=Color(art?.foreground?:WalletPalette.cardForeground(WalletPalette.cardTone(card.color)))
                     val interaction=remember{MutableInteractionSource()}
                     val pressed by interaction.collectIsPressedAsState()
                     val origin=remember(card.key){arrayOfNulls<CardMotionOrigin>(1)}
                     val pressAlpha by animateFloatAsState(if(pressed)0.97f else 1f,tween(90),label="card-press")
                     // The click target is exactly the exposed header, not the obscured full face.
                     // Otherwise Compose/accessibility taps the center of the hidden card and opens its neighbour.
-                    Surface(modifier=Modifier.fillMaxWidth().height(faceHeight).zIndex(index.toFloat()).onGloballyPositioned{coords->
+                    Box(Modifier.fillMaxWidth().height(faceHeight).zIndex(index.toFloat()).onGloballyPositioned{coords->
                         val point=coords.positionInWindow()
                         val visible=coords.boundsInWindow()
                         val header=with(density){(if(front)faceHeight else exposed).toPx()}
-                        // A partly scrolled or clipped face has no trustworthy full origin.
                         origin[0]=if(kotlin.math.abs(visible.top-point.y)<2f&&visible.height>=header-2f)
                             CardMotionOrigin.of(point.x,point.y,coords.size.width,coords.size.height,header) else null
-                    }.graphicsLayer{alpha=pressAlpha},
-                        shape=WalletShapes.large,color=tone,border=BorderStroke(0.7.dp,art?.let{Color(it.material.rim)}?:lerp(tone,Color.White,0.22f)),
-                        shadowElevation=if(front)5.dp else 2.dp) {
-                        Box(Modifier.fillMaxSize()){
-                            if(art!=null){
-                                MatteCardBackground(art.material,Modifier.fillMaxSize(),compact=!front)
-                                var loaded by remember(art.file){mutableStateOf(false)}
-                                val imageSize=if(front)minOf(faceHeight*0.99f,faceWidth*0.63f) else faceWidth*0.43f
-                                AsyncImage(model=card.live?.illustration ?: ("file:///android_asset/"+art.mascotPath),contentDescription=null,
-                                    contentScale=ContentScale.Fit,
-                                    modifier=Modifier.align(if(front)Alignment.CenterEnd else Alignment.TopEnd)
-                                        .padding(end=faceWidth*(if(front)0.027f else 0.055f),top=faceWidth*(if(front)0.035f else 0.019f))
-                                        .size(imageSize)
-                                        .then(if(loaded)Modifier.testTag("cover-ready-"+card.name) else Modifier),
-                                    onSuccess={loaded=true})
-                            }
-                            if(art==null)Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.White.copy(alpha=0.07f),Color.Transparent,Color.Black.copy(alpha=0.035f)))))
-                            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(if(front)faceHeight else exposed)
-                                .combinedClickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel="Открыть код"){onCard(card,origin[0])}){
-                                if(art!=null){
-                                    Column(Modifier.align(Alignment.TopStart).fillMaxWidth(if(front)0.57f else 0.64f)
-                                        .heightIn(min=exposed).padding(start=18.dp,end=8.dp,top=if(front)32.dp else 14.dp,bottom=if(front)8.dp else 4.dp),
-                                        verticalArrangement=Arrangement.Top){
-                                        val preferred=(if(front)(faceWidth.value*(if(card.name.length>18)0.065f else 0.073f)).coerceIn(21f,28f) else (faceWidth.value*0.06f).coerceIn(17f,22f)).sp
-                                        val titleSize=fitCardTitle(card.name,faceWidth*(if(front)0.57f else 0.64f)-26.dp-(if(star)20.dp else 0.dp),preferred,MaterialTheme.typography.titleLarge)
-                                        Row(verticalAlignment=Alignment.CenterVertically){
-                                            Text(card.name,modifier=Modifier.weight(1f,fill=false),style=MaterialTheme.typography.titleLarge,
-                                                fontSize=titleSize,
-                                                lineHeight=(titleSize.value*1.14f).sp,fontWeight=FontWeight.SemiBold,color=foreground,
-                                                maxLines=if(front)3 else 2,overflow=TextOverflow.Ellipsis)
-                                            if (card.live != null && !front) Icon(Icons.Default.Sync, "Динамический код", tint = foreground, modifier = Modifier.size(16.dp))
-                                            if(star){Spacer(Modifier.width(4.dp));Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(16.dp))}
-                                        }
-                                    }
-                                    if (front) Row(Modifier.align(Alignment.BottomStart).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(if (card.live == null) Icons.Default.QrCodeScanner else Icons.Default.QrCode2,
-                                            null, tint = foreground, modifier = Modifier.size(26.dp))
-                                        if (card.live != null) Text("Онлайн", Modifier.padding(start = 6.dp),
-                                            color = foreground, style = MaterialTheme.typography.labelLarge)
-                                    }
-                                }else{
-                                    val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
-                                    if(front&&model!=null){
-                                        var artworkReady by remember(model){mutableStateOf(false)}
-                                        AsyncImage(model=model,contentDescription=null,contentScale=ContentScale.Fit,
-                                            modifier=Modifier.fillMaxSize().padding(top=exposed,bottom=8.dp,start=12.dp,end=12.dp)
-                                                .then(if(artworkReady)Modifier.testTag("cover-ready-"+card.name) else Modifier),
-                                            onSuccess={artworkReady=true},onError={artworkReady=false})
-                                    }
-                                    Row(Modifier.align(Alignment.TopStart).fillMaxWidth().height(exposed).padding(horizontal=WalletGrid.M),
-                                        verticalAlignment=Alignment.CenterVertically){
-                                        if(!front||model==null){StoreLogo(model,card.name);Spacer(Modifier.width(WalletGrid.M))}
-                                        Text(card.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,color=foreground,
-                                            maxLines=2,overflow=TextOverflow.Ellipsis)
-                                        if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(18.dp))
-                                        Spacer(Modifier.width(WalletGrid.S))
-                                        Icon(if(card.live!=null) Icons.Default.QrCode2 else if(card.type=="none") Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner,null,tint=foreground,modifier=Modifier.size(23.dp))
-                                    }
-                                }
-                            }
+                    }.graphicsLayer{alpha=pressAlpha;shadowElevation=with(density){(if(front)5.dp else 2.dp).toPx()};shape=faceShape;clip=true}){
+                        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(if(front)faceHeight else exposed)
+                            .combinedClickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel="Открыть код"){onCard(card,origin[0])}){
+                            SharedCardFace(card,star,Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top,unbounded=true).height(faceHeight))
                         }
                     }
                 }

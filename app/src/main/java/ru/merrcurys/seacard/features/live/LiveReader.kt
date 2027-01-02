@@ -23,6 +23,7 @@ import kotlin.coroutines.resume
 
 internal sealed interface LiveReply {
     class Code(val bitmap: Bitmap, val points: String?, val displayMs:Long=LivePolicy.REFRESH_MS) : LiveReply
+    data class MagnitRoute(val points:String?) : LiveReply
     enum class Issue : LiveReply { LOGIN, CHOOSE, BLOCKED, UNKNOWN, CHANGED, NETWORK }
 }
 
@@ -69,6 +70,7 @@ internal class LiveReader(private val shop: LiveShop, private val script: String
     companion object {
         internal fun decode(shop: LiveShop, reply: JSONObject?): LiveReply {
             when (reply?.optString("state")) {
+                "magnit-qr" -> return if(shop==LiveShop.MAGNIT) LiveReply.MagnitRoute(LivePolicy.balance(reply.opt("balance"))) else LiveReply.Issue.UNKNOWN
                 "page" -> return LiveReply.Issue.CHANGED
                 "login" -> return LiveReply.Issue.LOGIN
                 "choose" -> return LiveReply.Issue.CHOOSE
@@ -85,7 +87,7 @@ internal class LiveReader(private val shop: LiveShop, private val script: String
             val bitmap=runCatching {
                 when(shop){
                     LiveShop.X5 -> png(reply.getString("png"))
-                    LiveShop.MAGNIT -> qr(LivePolicy.magnitPayload(reply.opt("identifier") as? String,
+                    LiveShop.MAGNIT -> if(reply.has("png")) png(reply.getString("png")) else qr(LivePolicy.magnitPayload(reply.opt("identifier") as? String,
                         reply.opt("temporary") as? String)?:return LiveReply.Issue.UNKNOWN)
                     LiveShop.DIXY -> {
                         val payload=(reply.opt("payload") as? String)?:return LiveReply.Issue.UNKNOWN

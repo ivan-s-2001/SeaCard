@@ -62,8 +62,8 @@ class WalletFlowTest {
                 val image=parent.getChildAt(0)
                 check(image is android.widget.ImageView && view.top>=image.bottom && view.top-image.bottom <= 24*view.resources.displayMetrics.density)
             }
-            onView(withText(name)).check{view,_->
-                val plastic=view.parent as android.view.ViewGroup
+            onView(withId(ru.merrcurys.seacard.R.id.quick_card_face)).check{view,_->
+                val plastic=view as android.view.ViewGroup
                 val ticket=plastic.parent as android.widget.LinearLayout
                 check(ticket.childCount==3)
                 val seam=ticket.getChildAt(1)
@@ -74,9 +74,9 @@ class WalletFlowTest {
             capture(c,"checkout")
             onView(withText("☆ В избранное")).perform(click())
             onView(withText("★ Избранное")).check(matches(isDisplayed()))
-            onView(withText(name)).perform(swipeLeft())
+            onView(withId(ru.merrcurys.seacard.R.id.quick_card_face)).perform(swipeLeft())
             onView(withContentDescription("Код карты "+name)).check(matches(isDisplayed()))
-            onView(withText(name)).perform(swipeDown())
+            onView(withId(ru.merrcurys.seacard.R.id.quick_card_face)).perform(swipeDown())
             ui.waitUntil(15_000){ui.onAllNodesWithText("Найти карту").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
             ui.onNodeWithText("Избранное").assertIsDisplayed()
             ui.onNodeWithText(name).assertIsDisplayed()
@@ -117,8 +117,8 @@ class WalletFlowTest {
                 while(true){
                     try{
                         onView(withContentDescription("Код карты "+name)).check(matches(isDisplayed()))
-                        onView(withText(name)).check{view,_->
-                            val ticket=(view.parent as android.view.View).parent as android.view.View
+                        onView(withId(ru.merrcurys.seacard.R.id.quick_card_face)).check{view,_->
+                            val ticket=view.parent as android.view.View
                             check(ticket.alpha==1f && ticket.clipBounds==null)
                             check(kotlin.math.abs(ticket.translationX)<.01f&&kotlin.math.abs(ticket.translationY)<.01f)
                             check(ticket.scaleX==1f&&ticket.scaleY==1f)
@@ -151,10 +151,9 @@ class WalletFlowTest {
                 try{onView(withContentDescription("Код карты "+name)).check(matches(isDisplayed()));break}
                 catch(e:Throwable){if(System.currentTimeMillis()>=until)throw e;Thread.sleep(150)}
             }
-            onView(withText(name)).check{view,_->
-                val header=view.parent as android.view.ViewGroup
-                check(view.width>=header.width*0.9f)
-                check(view is android.widget.TextView&&view.lineCount<=3)
+            onView(withId(ru.merrcurys.seacard.R.id.quick_card_face)).check{view,_->
+                val metric=view.tag as ru.merrcurys.seacard.features.wallet.FaceMetrics
+                check(!metric.hasImage&&metric.titleWidthPx>=view.width*.78f&&metric.titleLines<=3)
             }
             onView(withText("LOCAL-TEST-1234")).check(matches(isDisplayed()))
             androidx.test.espresso.Espresso.pressBack()
@@ -176,11 +175,21 @@ class WalletFlowTest {
             ui.waitUntil(10_000){names.all{ui.onAllNodesWithTag("cover-ready-"+it,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
             capture(c,"deck")
             for(name in names){
+                val layouts=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                ui.onNodeWithTag("face-title-"+name,useUnmergedTree=true)
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult){it(layouts)}
+                val source=layouts.single()
                 ui.onNodeWithText(name).performClick()
                 val end=System.currentTimeMillis()+15_000
                 while(true){
                     try{onView(withContentDescription("Код карты "+name)).check(matches(isDisplayed()));break}
                     catch(e:Throwable){if(System.currentTimeMillis()>=end)throw e;Thread.sleep(150)}
+                }
+                onView(withId(ru.merrcurys.seacard.R.id.quick_card_face)).check{view,_->
+                    val destination=view.tag as ru.merrcurys.seacard.features.wallet.FaceMetrics
+                    check(kotlin.math.abs(destination.titleWidthPx-source.size.width)<=2)
+                    check(destination.titleLines==source.lineCount)
+                    check(kotlin.math.abs(destination.titleFontSp-source.layoutInput.style.fontSize.value)<0.01f)
                 }
                 androidx.test.espresso.Espresso.pressBack()
                 ui.waitUntil(15_000){ui.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()}

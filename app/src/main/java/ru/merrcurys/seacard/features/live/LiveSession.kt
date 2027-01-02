@@ -58,6 +58,11 @@ internal fun LiveShop.createBrowser(context: Context): WebView {
             cacheMode = WebSettings.LOAD_NO_CACHE
             safeBrowsingEnabled = true
         }
+        // The authorized document can lay out its primary QR while detached.
+        val display=context.resources.displayMetrics
+        measure(android.view.View.MeasureSpec.makeMeasureSpec(display.widthPixels,android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(display.heightPixels,android.view.View.MeasureSpec.EXACTLY))
+        layout(0,0,display.widthPixels,display.heightPixels)
         isSaveEnabled = false
     }
 }
@@ -95,6 +100,7 @@ internal class LiveSession(
     private var manualSite = false
     private var rejected = false
     private var version = 0L
+    private var magnitPoints:String? = null
 
     private fun invalidate() {
         version++
@@ -144,6 +150,7 @@ internal class LiveSession(
         if (closed || !foreground) return
         invalidate()
         rejected = false
+        magnitPoints = null
         manualSite = false
         navigating = true
         stage = Stage.LOADING
@@ -163,13 +170,13 @@ internal class LiveSession(
         val browser = web
         if (browser == null || rejected || !shop.allows(browser.url)) return open()
         manualSite = true
-        site("Откройте карту магазина и нажмите «Показать код».")
+        site("Войдите в аккаунт магазина.")
     }
 
     fun refresh() {
         if (closed || !foreground) return
         manualSite = false
-        if (rejected || !shop.checkout(web?.url)) open() else {
+        if (shop==LiveShop.MAGNIT || shop==LiveShop.X5 || rejected || !shop.checkout(web?.url)) open() else {
             stage = Stage.LOADING
             inspect()
         }
@@ -185,12 +192,12 @@ internal class LiveSession(
         val browser = web ?: return
         if (!foreground || navigating || rejected || closed || manualSite) return
         if (!shop.checkout(browser.url)) {
-            site("Войдите на сайте магазина. Код появится после входа.")
+            if(linked) fail("Нужно повторно войти в магазин.") else site("Войдите в аккаунт магазина.")
             return
         }
         invalidate()
         val document = version
-        if (stage != Stage.SITE) stage = Stage.LOADING
+        stage = Stage.LOADING
         reading = scope.launch {
             // Let the official page finish routing, including sign-in redirects.
             delay(300)
@@ -199,15 +206,23 @@ internal class LiveSession(
                 var displayMs=LivePolicy.REFRESH_MS
                 var reply = reader.read(browser)
                 // Client-side rendering can insert the X5 card after onPageFinished.
-                for (wait in listOf(400L, 900L, 1500L)) {
-                    if (reply != Issue.CHOOSE || shop!=LiveShop.X5) break
+                for (wait in listOf(400L, 900L, 1500L, 2200L, 2800L)) {
+                    if (reply != Issue.CHOOSE || shop !in setOf(LiveShop.X5,LiveShop.MAGNIT)) break
                     delay(wait)
                     reply = reader.read(browser)
                 }
                 if (!foreground || document != version || !isActive) return@launch
                 when (reply) {
-                    Issue.CHOOSE -> return@launch site("Выберите карту магазина и нажмите «Показать код».")
-                    Issue.LOGIN, Issue.CHANGED -> return@launch site("Войдите на сайте магазина и нажмите «Показать код».")
+                    Issue.CHOOSE -> return@launch if(linked) fail("Магазин не показал основной код. Повторите или войдите заново.") else site("Войдите в аккаунт магазина.")
+                    Issue.LOGIN -> return@launch if(linked) fail("Нужно повторно войти в магазин.") else site("Войдите в аккаунт магазина.")
+                    Issue.CHANGED -> return@launch fail("Страница магазина изменилась. Повторите попытку.")
+                    is LiveReply.MagnitRoute -> {
+                        magnitPoints=reply.points
+                        navigating=true
+                        timeout()
+                        browser.loadUrl("https://my.magnit.ru/qr")
+                        return@launch
+                    }
                     Issue.BLOCKED -> return@launch fail("Магазин временно ограничил запросы. Попробуйте позже.")
                     Issue.NETWORK -> return@launch fail("Не удалось обновить QR. Проверьте интернет.")
                     Issue.UNKNOWN -> return@launch fail("Магазин не вернул код. Проверьте карту на сайте.")
@@ -216,7 +231,7 @@ internal class LiveSession(
                         displayMs=reply.displayMs
                         if (!LivePolicy.current(started, now) || started+displayMs-now<1000)
                             return@launch fail("Обновите код перед показом.")
-                        code = reply
+                        code = if(shop==LiveShop.MAGNIT) LiveReply.Code(reply.bitmap,reply.points?:magnitPoints,reply.displayMs) else reply
                         stage = Stage.CODE
                         if (!linked) {
                             cards.link(shop)
@@ -230,6 +245,7 @@ internal class LiveSession(
                 code = null
                 canRefresh = false
                 stage = Stage.LOADING
+                if(shop==LiveShop.MAGNIT && browser.url?.startsWith("https://my.magnit.ru/")==true){open();return@launch}
             }
         }
     }

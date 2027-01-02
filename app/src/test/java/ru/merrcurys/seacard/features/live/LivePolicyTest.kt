@@ -17,7 +17,8 @@ class LivePolicyTest {
         }
         assertTrue(LiveShop.X5.allows("https://id.x5.ru/login"))
         assertFalse(LiveShop.X5.checkout("https://id.x5.ru/login"))
-        assertTrue(LiveShop.X5.checkout("https://x5club.ru/lk/cards/001122334455?cardName=card"))
+        assertFalse(LiveShop.X5.checkout("https://x5club.ru/lk/cards/001122334455?cardName=card"))
+        assertTrue(LiveShop.X5.checkout("https://x5club.ru/lk"))
         assertFalse(LiveShop.X5.checkout("https://x5club.ru/lk/history"))
         assertFalse(LiveShop.X5.checkout("https://x5club.ru/lk/cards/%2f.."))
         assertFalse(LiveShop.MAGNIT.allows(LiveShop.X5.home))

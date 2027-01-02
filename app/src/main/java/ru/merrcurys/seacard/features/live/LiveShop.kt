@@ -9,9 +9,9 @@ internal enum class LiveShop(
     val title: String, val file: String, val color: Int, val home: String,
     private val hosts: Set<String>
 ) {
-    X5("Пятёрочка", "pyaterochka.webp", 0xFFE61E24.toInt(), "https://x5club.ru/lk/home",
+    X5("Пятёрочка", "pyaterochka.webp", 0xFFE61E24.toInt(), "https://x5club.ru/lk",
         setOf("x5club.ru", "id.x5.ru", "x5club.x5.ru", "x5id.ru")),
-    MAGNIT("Магнит", "magnit.webp", 0xFFCD1028.toInt(), "https://magnit.ru/profile",
+    MAGNIT("Магнит", "magnit.webp", 0xFFCD1028.toInt(), "https://my.magnit.ru/today",
         setOf("magnit.ru", "www.magnit.ru", "id.magnit.ru", "my.magnit.ru")),
     DIXY("Дикси", "diksi.webp", 0xFFF58523.toInt(), "https://dixy.ru/",
         setOf("dixy.ru", "www.dixy.ru")),
@@ -46,7 +46,7 @@ internal enum class LiveShop(
     }
 
     companion object {
-        private val X5_PATH = Regex("/lk(?:/home|/cards(?:/[0-9]{10,24})?)?/?")
+        private val X5_PATH = Regex("/lk(?:/home)?/?")
     }
 }
 
