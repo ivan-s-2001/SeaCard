@@ -51,10 +51,10 @@ import ru.merrcurys.seacard.core.design.wallet.WalletTitle
 private enum class MagnitCheckoutStage { IDLE, BALANCE, CARD }
 
 /** Bounded DOM-only polls; do not make manual network requests or retry an invalid route/contract. */
-private suspend fun <T> awaitVisible(timeoutMillis:Long,read:suspend ()->PortalRead<T>):PortalRead<T> {
+private suspend fun <T> awaitVisible(timeoutMillis:Long,maxPolls:Int=12,read:suspend ()->PortalRead<T>):PortalRead<T> {
     return withTimeoutOrNull(timeoutMillis){
         var last:PortalRead<T> = PortalRead.Missing(PortalReadFailure.NOT_VISIBLE)
-        repeat(12){
+        repeat(maxPolls){
             last=read()
             if(last is PortalRead.Observed<*>)return@withTimeoutOrNull last
             val reason=(last as? PortalRead.Missing)?.reason
@@ -141,17 +141,21 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,storefront:X5Storefro
         if(failure!=null){x5Loading=false;return@LaunchedEffect}
         if(!pageReady)return@LaunchedEffect
         x5Loading=false // Login and unknown pages must be visible.
-        if(PortalReadContract.page(provider,currentPage)!=PortalReadPage.X5_HOME)return@LaunchedEffect
+        val home=PortalReadContract.page(provider,currentPage)==PortalReadPage.X5_HOME
+        val selected=PortalReadContract.page(provider,currentPage)==PortalReadPage.X5_CARD&&
+            runCatching{java.net.URI(currentPage!!).path.matches(Regex("/lk/cards/[0-9]{1,32}"))}.getOrDefault(false)
+        if(!home&&!selected)return@LaunchedEffect
         val ticket=PortalReadTicket(navigationEpoch,currentPage)
         if(!ticket.stillCurrent(navigationEpoch,web.url))return@LaunchedEffect
-        x5Loading=true
+        // Detail page remains interactive: the user chooses the official QR button.
+        x5Loading=home
         try {
         val balance=awaitVisible(4000){
             if(ticket.stillCurrent(navigationEpoch,web.url))x5Native.visibleBalance()
             else PortalRead.Missing(PortalReadFailure.PAGE_CHANGED)
         }
         if(balance !is PortalRead.Observed<*>||!ticket.stillCurrent(navigationEpoch,web.url)||showNative)return@LaunchedEffect
-        val qr=awaitVisible(4000){
+        val qr=awaitVisible(if(selected)15_000 else 4000,maxPolls=if(selected)40 else 12){
             if(ticket.stillCurrent(navigationEpoch,web.url))PortalVisibleX5Qr.read(web)
             else PortalRead.Missing(PortalReadFailure.PAGE_CHANGED)
         }

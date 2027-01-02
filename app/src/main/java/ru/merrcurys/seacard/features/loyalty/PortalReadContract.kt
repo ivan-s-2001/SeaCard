@@ -7,6 +7,17 @@ import org.json.JSONObject
 /** The UI-readable page contract is deliberately narrower than navigation/OIDC. */
 internal enum class PortalReadPage { X5_HOME, X5_CARD, X5_LOYALTY, MAGNIT_BALANCE, MAGNIT_CARD }
 internal object PortalReadContract {
+    private const val X5_CARD_NAME_QUERY="cardName=Карта «X5 Клуба»"
+
+    // Mirrors the observed official selected-card display link; no opaque callback/credentials.
+    const val X5_PAGE_GUARD_JS="""
+        const x5Detail=/^\/lk\/cards\/[0-9]{1,32}$/.test(location.pathname);
+        let x5DisplayQuery=false;
+        if(x5Detail&&location.search){
+          try{x5DisplayQuery=decodeURIComponent(location.search.slice(1))==="cardName=Карта «X5 Клуба»"}catch{}
+        }
+        if(location.origin!=="https://x5club.ru"||location.hash||(location.search&&!x5DisplayQuery))return null;
+    """
     fun page(provider:OfficialLoyalty,url:String?):PortalReadPage? {
         if(url==null||!OfficialPortal.allows(provider,url))return null
         val u=runCatching{URI(url)}.getOrNull()?:return null
@@ -14,10 +25,12 @@ internal object PortalReadContract {
         val path=u.rawPath
         return when(provider){
             OfficialLoyalty.X5-> {
-                if(u.host!="x5club.ru"||u.rawQuery!=null)return null
+                if(u.host!="x5club.ru")return null
+                val detail=Regex("/lk/cards/[0-9]{1,32}").matches(path)
+                if(u.rawQuery!=null&&(!detail||u.query!=X5_CARD_NAME_QUERY))return null
                 when {
                     path in setOf("/lk","/lk/","/lk/home")->PortalReadPage.X5_HOME
-                    path=="/lk/cards"||Regex("/lk/cards/[0-9]{1,32}").matches(path)->PortalReadPage.X5_CARD
+                    path=="/lk/cards"||detail->PortalReadPage.X5_CARD
                     path in setOf("/lk/loyalty","/lk/loyalty/selectedFavoriteCategories")->PortalReadPage.X5_LOYALTY
                     else->null
                 }

@@ -1,5 +1,10 @@
 package ru.merrcurys.seacard
 
+import android.graphics.Bitmap
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,10 +66,77 @@ class PortalVisibleDomTest {
         assertEquals("0",x5())
         load("https://x5club.ru/lk?state=unknown",x5Control)
         assertNull(x5())
+        val selected="https://x5club.ru/lk/cards/123456789012"
+        val query="cardName="+java.net.URLEncoder.encode("Карта «X5 Клуба»","UTF-8").replace("+","%20")
+        load("$selected?$query",x5Control)
+        assertEquals("0",x5())
+        load("$selected?$query&state=unknown",x5Control)
+        assertNull(x5())
+
         load("https://x5club.ru/lk/home",x5Control+x5Control)
         assertNull(x5())
         load("https://fixture.invalid/lk/home",x5Control)
         assertNull(x5())
         ui.runOnIdle {web.get().destroy()}
+    }
+
+    @Test fun selectedX5CardReadsOnlyTheVisibleLabelledOfficialImage(){
+        val web=AtomicReference<WebView>()
+        val finished=AtomicInteger(0)
+        val imageReady=AtomicInteger(0)
+        val png=ByteArrayOutputStream().use{out->
+            val bitmap=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(android.graphics.Color.WHITE)
+            bitmap.compress(Bitmap.CompressFormat.PNG,100,out);bitmap.recycle();out.toByteArray()
+        }
+        // This is a blank, synthetic PNG, not a QR code. Every resource receives a local
+        // response; no real client IDs, authentication, card identifiers or network calls.
+        ui.setContent{
+            AndroidView(factory={context->WebView(context).also{v->
+                v.settings.javaScriptEnabled=true
+                v.settings.cacheMode=android.webkit.WebSettings.LOAD_NO_CACHE
+                v.webViewClient=object:WebViewClient(){
+                    override fun shouldInterceptRequest(view:WebView,request:WebResourceRequest):WebResourceResponse{
+                        if(request.url.toString()=="https://x5club.ru/qrcode/fixture"){
+                            imageReady.incrementAndGet()
+                            return WebResourceResponse("image/png",null,ByteArrayInputStream(png))
+                        }
+                        return WebResourceResponse("text/plain","UTF-8",404,"Not found",emptyMap(),ByteArrayInputStream(ByteArray(0)))
+                    }
+                    override fun onPageFinished(view:WebView,url:String){finished.incrementAndGet()}
+                }
+                web.set(v)
+            }},modifier=Modifier.fillMaxSize())
+        }
+        ui.waitUntil(10_000){web.get()!=null}
+        val selected="https://x5club.ru/lk/cards/123456789012"
+        val query="cardName="+java.net.URLEncoder.encode("Карта «X5 Клуба»","UTF-8").replace("+","%20")
+        val photo="""<img alt="Qr код" src="/qrcode/fixture" width="160" height="160">"""
+        val qr="""<section><h4>Отсканируйте QR-код на кассе</h4>$photo</section>"""
+        fun load(url:String,body:String){
+            val before=finished.get()
+            ui.runOnIdle{web.get().loadDataWithBaseURL(url,
+                """<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font:18px sans-serif;margin:8px">$body</body>""",
+                "text/html","UTF-8",url)}
+            ui.waitUntil(10_000){finished.get()>before}
+        }
+        fun read()=runBlocking{PortalVisibleX5Qr.read(web.get()).valueOrNull()}
+        try{
+            load("$selected?$query",qr)
+            ui.waitUntil(10_000){imageReady.get()>0}
+            val present=read()!!
+            assertEquals(256,present.bitmap.width)
+            present.bitmap.recycle()
+            load("$selected?$query",photo)
+            assertNull(read())
+            load("$selected?$query","<div style='display:none'>$qr</div>")
+            assertNull(read())
+            load("$selected?$query&state=unknown",qr)
+            assertNull(read())
+            load("https://x5club.ru/lk",qr)
+            val home=read()!!
+            assertEquals(256,home.bitmap.height)
+            home.bitmap.recycle()
+        }finally{ui.runOnIdle{web.get().destroy()}}
     }
 }

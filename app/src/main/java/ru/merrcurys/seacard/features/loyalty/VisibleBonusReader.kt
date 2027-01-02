@@ -28,8 +28,8 @@ internal object VisibleBonusReader {
         };
     """
     val x5Script="""(() => {
-        if(location.origin!=="https://x5club.ru"||location.search||location.hash||
-          !(/^\/lk(?:\/|\/home|\/cards|\/cards\/[0-9]{1,32}|\/loyalty|\/loyalty\/selectedFavoriteCategories)?$/.test(location.pathname)))return null;
+        ${PortalReadContract.X5_PAGE_GUARD_JS}
+        if(!(/^\/lk(?:\/|\/home|\/cards|\/cards\/[0-9]{1,32}|\/loyalty|\/loyalty\/selectedFavoriteCategories)?$/.test(location.pathname)))return null;
         $COMMON
         const rows=Array.from(document.querySelectorAll('[role="button"][aria-label="Перейти к балансу"],button[aria-label="Перейти к балансу"]')).filter(visible);
         if(rows.length!==1)return null;

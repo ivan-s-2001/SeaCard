@@ -45,8 +45,8 @@ private const val QR_VISIBLE_COMMON="""
 """
 internal object PortalVisibleX5Qr {
     internal val source="""(() => {
-        if(location.origin!=="https://x5club.ru"||location.search||location.hash||
-            !/^\/lk(?:\/|\/home|\/cards(?:\/[0-9]{1,32})?)?$/.test(location.pathname))return null;
+        ${PortalReadContract.X5_PAGE_GUARD_JS}
+        if(!/^\/lk(?:\/|\/home|\/cards(?:\/[0-9]{1,32})?)?$/.test(location.pathname))return null;
         $QR_VISIBLE_COMMON
         const rows=Array.from(document.images).filter(i=>{
             let u;try{u=new URL(i.currentSrc||i.src,location.href)}catch{return false}

@@ -13,6 +13,18 @@ class PortalReadContractTest {
         for(url in listOf("https://my.magnit.ru/login","https://id.magnit.ru/today","https://my.magnit.ru/today?x=1","https://my.magnit.ru/qr#x","https://my.magnit.ru/qr?state=abc"))
             assertNull(url,PortalReadContract.page(OfficialLoyalty.MAGNIT,url))
     }
+    @Test fun realSelectedX5CardDisplayQueryIsNotAnAuthCallback(){
+        val base="https://x5club.ru/lk/cards/123456789012"
+        val query="cardName="+java.net.URLEncoder.encode("Карта «X5 Клуба»","UTF-8").replace("+","%20")
+        assertEquals(PortalReadPage.X5_CARD,PortalReadContract.page(OfficialLoyalty.X5,"$base?$query"))
+        assertTrue(X5VisibleQrPolicy.allows("$base?$query"))
+        for(url in listOf("$base?$query&state=secret","$base?$query&$query","$base?cardName=Апельсин",
+            "https://x5club.ru/lk?$query","https://x5club.ru/lk/cards?$query","$base?$query#payment",
+            "https://x5club.ru/lk/cards/not-a-card?$query")){
+            assertNull(url,PortalReadContract.page(OfficialLoyalty.X5,url))
+            assertFalse(url,X5VisibleQrPolicy.allows(url))
+        }
+    }
     @Test fun balanceStrictAndZeroIsNotUnknown(){
         for(x in listOf("12 345,67","12 345,67","12 345,67","12345.670"))assertEquals("12345,67",PortalReadContract.balanceLabel("""{"balance":"$x"}"""))
         assertEquals("0",PortalReadContract.balanceLabel("""{"balance":"0"}"""))
