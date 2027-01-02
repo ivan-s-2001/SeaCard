@@ -17,8 +17,9 @@ internal fun storeKeys(name: String, asset: String?): List<String> = buildList {
         add(asset.substringBeforeLast('.'))
     }
     when (asset) {
-        "pyaterochka.webp" -> addAll(listOf("пятерка", "5ка", "x5", "х5"))
+        "pyaterochka.webp" -> addAll(listOf("пятерка", "5ка", "x5", "х5", "x5 клуб", "х5 клуб"))
         "perekrestok.webp", "x5.webp" -> addAll(listOf("x5", "х5"))
+        "magnit.webp" -> add("магнит плюс")
         "zolotoeyabloco.webp" -> addAll(listOf("зя", "gold apple"))
     }
 }.map(::searchKey).distinct()

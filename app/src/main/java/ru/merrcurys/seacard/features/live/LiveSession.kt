@@ -1,0 +1,327 @@
+package ru.merrcurys.seacard.features.live
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.http.SslError
+import android.os.SystemClock
+import android.view.ViewGroup
+import android.webkit.*
+import androidx.compose.runtime.*
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.webkit.WebStorageCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.*
+import ru.merrcurys.seacard.features.live.LiveReply.Issue
+
+// Only opt-in and ordering flags. The cookies remain in the individual WebView profiles.
+internal class LiveCards(context: Context) {
+    private val flags = context.getSharedPreferences("live_card_flags", Context.MODE_PRIVATE)
+    fun linked(shop: LiveShop) = flags.getBoolean(shop.name, false)
+    fun favorite(shop: LiveShop) = flags.getBoolean("star-" + shop.name, false)
+    fun setFavorite(shop: LiveShop, value: Boolean) =
+        flags.edit().putBoolean("star-" + shop.name, value).apply()
+    fun link(shop: LiveShop) = flags.edit().putBoolean(shop.name, true).apply()
+    fun forget(shop: LiveShop) = flags.edit().remove(shop.name).remove("star-" + shop.name).apply()
+    fun entries() = LiveShop.entries.filter(::linked).associateWith(::favorite)
+}
+
+@Composable
+internal fun rememberLiveCards(context: Context): Map<LiveShop, Boolean> {
+    val cards = remember(context) { LiveCards(context) }
+    var entries by remember(cards) { mutableStateOf(cards.entries()) }
+    LifecycleResumeEffect(cards) {
+        entries = cards.entries()
+        onPauseOrDispose { }
+    }
+    return entries
+}
+
+internal enum class Stage { INTRO, LOADING, SITE, CODE, ERROR, REMOVING }
+
+/** A single foreground checkout. Only a fully decoded QR creates a wallet entry. */
+internal class LiveSession(
+    private val context: Context,
+    val shop: LiveShop,
+    private val scope: CoroutineScope
+) {
+    private val cards = LiveCards(context)
+    private val reader by lazy {
+        LiveReader(shop, context.assets.open("live/checkout.js").bufferedReader().use { it.readText().trim() })
+    }
+    var linked by mutableStateOf(cards.linked(shop))
+        private set
+    var favorite by mutableStateOf(cards.favorite(shop))
+        private set
+    var stage by mutableStateOf(if (linked) Stage.LOADING else Stage.INTRO)
+        private set
+    var web by mutableStateOf<WebView?>(null)
+        private set
+    var code by mutableStateOf<LiveReply.Code?>(null)
+        private set
+    var domain by mutableStateOf("")
+        private set
+    var message by mutableStateOf("")
+        private set
+    var canRefresh by mutableStateOf(false)
+        private set
+    private var reading: Job? = null
+    private var foreground = false
+    private var navigating = false
+    private var closed = false
+    private var manualSite = false
+    private var rejected = false
+    private var version = 0L
+
+    private fun invalidate() {
+        version++
+        reading?.cancel()
+        reading = null
+        code = null
+        canRefresh = false
+    }
+
+    private fun fail(reason: String) {
+        invalidate()
+        stage = Stage.ERROR
+        message = reason
+    }
+
+    private fun site(reason: String) {
+        invalidate()
+        message = reason
+        stage = Stage.SITE
+    }
+
+    fun resume() {
+        foreground = true
+        web?.onResume()
+        if (closed || stage == Stage.INTRO || stage == Stage.ERROR) return
+        if (web == null) open()
+        else if (!navigating && !manualSite) inspect()
+        else if (navigating) timeout()
+    }
+
+    fun pause() {
+        foreground = false
+        invalidate()
+        if (stage == Stage.CODE) stage = Stage.LOADING
+        web?.onPause()
+    }
+
+    private fun timeout() {
+        reading?.cancel()
+        reading = scope.launch {
+            delay(25_000)
+            if (foreground && navigating) fail("Магазин не ответил. Проверьте подключение и повторите попытку.")
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createBrowser(): WebView {
+        check(WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
+        return WebView(context).apply {
+            WebViewCompat.setProfile(this, shop.profile)
+            WebViewCompat.getProfile(this).cookieManager.setAcceptThirdPartyCookies(this, false)
+            settings.apply {
+                allowFileAccess = false
+                allowContentAccess = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                javaScriptCanOpenWindowsAutomatically = false
+                setSupportMultipleWindows(false)
+                cacheMode = WebSettings.LOAD_NO_CACHE
+                safeBrowsingEnabled = true
+            }
+            isSaveEnabled = false
+            webViewClient = client
+        }
+    }
+
+    fun open() {
+        if (closed || !foreground) return
+        invalidate()
+        rejected = false
+        manualSite = false
+        navigating = true
+        stage = Stage.LOADING
+        val browser = web ?: runCatching { createBrowser() }.getOrNull()?.also { web = it }
+        if (browser == null) {
+            fail("Для раздельного входа в магазины обновите Android System WebView или Chrome.")
+            return
+        }
+        timeout()
+        browser.loadUrl(shop.home)
+    }
+
+    fun showSite() {
+        val browser = web
+        if (browser == null || rejected || !shop.allows(browser.url)) return open()
+        manualSite = true
+        site("Откройте карту магазина и нажмите «Показать QR».")
+    }
+
+    fun refresh() {
+        if (closed || !foreground) return
+        manualSite = false
+        if (rejected || !shop.checkout(web?.url)) open() else {
+            stage = Stage.LOADING
+            inspect()
+        }
+    }
+
+    fun toggleFavorite() {
+        if (!linked || closed) return
+        favorite = !favorite
+        cards.setFavorite(shop, favorite)
+    }
+
+    private fun inspect() {
+        val browser = web ?: return
+        if (!foreground || navigating || rejected || closed || manualSite) return
+        if (!shop.checkout(browser.url)) {
+            site("Войдите на сайте магазина. Код появится после входа.")
+            return
+        }
+        invalidate()
+        val document = version
+        if (stage != Stage.SITE) stage = Stage.LOADING
+        reading = scope.launch {
+            // Let the official page finish routing, including sign-in redirects.
+            delay(300)
+            while (isActive && foreground && document == version) {
+                val started = SystemClock.elapsedRealtime()
+                var reply = reader.read(browser)
+                // Client-side rendering can insert the X5 card after onPageFinished.
+                for (wait in listOf(400L, 900L, 1500L)) {
+                    if (reply != Issue.CHOOSE) break
+                    delay(wait)
+                    reply = reader.read(browser)
+                }
+                if (!foreground || document != version || !isActive) return@launch
+                when (reply) {
+                    Issue.CHOOSE -> return@launch site("Выберите карту X5 и нажмите «Показать QR».")
+                    Issue.LOGIN, Issue.CHANGED -> return@launch site("Войдите на сайте магазина и нажмите «Показать QR».")
+                    Issue.BLOCKED -> return@launch fail("Магазин временно ограничил запросы. Попробуйте позже.")
+                    Issue.NETWORK -> return@launch fail("Не удалось обновить QR. Проверьте интернет.")
+                    Issue.UNKNOWN -> return@launch fail("Магазин не вернул QR-код. Проверьте карту на сайте.")
+                    is LiveReply.Code -> {
+                        val now = SystemClock.elapsedRealtime()
+                        if (!LivePolicy.current(started, now)) return@launch fail("Обновите код перед показом.")
+                        code = reply
+                        stage = Stage.CODE
+                        if (!linked) {
+                            cards.link(shop)
+                            linked = true
+                        }
+                    }
+                }
+                delay(LivePolicy.MANUAL_MS)
+                canRefresh = true
+                delay((started + LivePolicy.REFRESH_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+                code = null
+                canRefresh = false
+                stage = Stage.LOADING
+            }
+        }
+    }
+
+    private val client = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+            request.isForMainFrame && !shop.allows(request.url.toString())
+
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            if (closed) return
+            invalidate()
+            rejected = !shop.allows(url)
+            if (rejected) {
+                view.stopLoading()
+                fail("Переход за пределы сайта магазина заблокирован.")
+                return
+            }
+            domain = android.net.Uri.parse(url).host.orEmpty()
+            navigating = true
+            if (stage != Stage.SITE) stage = Stage.LOADING
+            if (foreground) timeout()
+        }
+
+        override fun onPageFinished(view: WebView, url: String) {
+            if (closed || rejected || url != view.url || !shop.allows(url)) return
+            domain = android.net.Uri.parse(url).host.orEmpty()
+            navigating = false
+            if (!manualSite) inspect() else invalidate()
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+            if (closed || navigating || rejected || view.url != url) return
+            invalidate()
+            if (!manualSite) inspect()
+        }
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (!closed && request.isForMainFrame) {
+                rejected = true
+                fail("Не удалось открыть магазин. Проверьте интернет.")
+            }
+        }
+
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+            if (!closed && request.isForMainFrame) {
+                rejected = true
+                fail("Сайт магазина временно недоступен. Попробуйте позднее.")
+            }
+        }
+
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+            handler.cancel()
+            if (!closed && error.url == view.url) {
+                rejected = true
+                fail("Не удалось подтвердить защищённое соединение с магазином.")
+            }
+        }
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            if (web === view) {
+                invalidate()
+                web = null
+                (view.parent as? ViewGroup)?.removeView(view)
+                view.destroy()
+                if (!closed) fail("Страница магазина закрылась. Откройте её ещё раз.")
+            }
+            return true
+        }
+    }
+
+    private fun disposeBrowser() {
+        invalidate()
+        web?.let { view ->
+            web = null
+            view.webViewClient = WebViewClient()
+            view.stopLoading()
+            (view.parent as? ViewGroup)?.removeView(view)
+            view.destroy()
+        }
+    }
+
+    fun close(forget: Boolean = false, done: () -> Unit = {}) {
+        if (closed) return
+        closed = true
+        stage = Stage.REMOVING
+        val profile = web?.let { WebViewCompat.getProfile(it) }
+        disposeBrowser()
+        if (forget) cards.forget(shop)
+        if (profile == null || (linked && !forget)) {
+            profile?.cookieManager?.flush()
+            done()
+            return
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
+            WebStorageCompat.deleteBrowsingData(profile.webStorage) { done() }
+        } else {
+            profile.webStorage.deleteAllData()
+            profile.cookieManager.removeAllCookies { profile.cookieManager.flush(); done() }
+        }
+    }
+}

@@ -1,0 +1,103 @@
+package ru.merrcurys.seacard.features.live
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import android.webkit.WebView
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import kotlin.coroutines.resume
+
+internal sealed interface LiveReply {
+    class Code(val bitmap: Bitmap, val points: String?) : LiveReply
+    enum class Issue : LiveReply { LOGIN, CHOOSE, BLOCKED, UNKNOWN, CHANGED, NETWORK }
+}
+
+/** Sends only a fixed reader and a sequence number to the foreground store document.
+ * No JavaScript interface, cookie access or WebView navigation supplied by the caller. */
+internal class LiveReader(private val shop: LiveShop, private val script: String) {
+    private var sequence = 0L
+
+    suspend fun read(web: WebView): LiveReply {
+        val page = web.url
+        if (!shop.checkout(page)) return LiveReply.Issue.LOGIN
+        val ticket = ++sequence
+        val provider = shop.name
+        fun js(action: String) = "$script\n('$provider','$action',$ticket)"
+        var consumed = false
+        try {
+            return withTimeoutOrNull(12_000) {
+                var reply = web.evaluate(js("start"))
+                while (reply?.optString("state") == "waiting") {
+                    delay(140)
+                    if (web.url != page) return@withTimeoutOrNull LiveReply.Issue.CHANGED
+                    reply = web.evaluate(js("take"))
+                }
+                consumed = true
+                if (web.url != page) return@withTimeoutOrNull LiveReply.Issue.CHANGED
+                val result = withContext(Dispatchers.Default) { decode(shop, reply) }
+                if (web.url == page) result else LiveReply.Issue.CHANGED
+            } ?: LiveReply.Issue.NETWORK
+        } finally {
+            if (!consumed && web.url == page) web.evaluateJavascript(js("cancel"), null)
+        }
+    }
+
+    private suspend fun WebView.evaluate(source: String): JSONObject? =
+        suspendCancellableCoroutine { continuation ->
+            evaluateJavascript(source) { raw ->
+                if (continuation.isActive) {
+                    continuation.resume(raw?.takeIf { it.length <= LivePolicy.MAX_REPLY }
+                        ?.let { runCatching { JSONObject(it) }.getOrNull() })
+                }
+            }
+        }
+
+    companion object {
+        internal fun decode(shop: LiveShop, reply: JSONObject?): LiveReply {
+            when (reply?.optString("state")) {
+                "page" -> return LiveReply.Issue.CHANGED
+                "login" -> return LiveReply.Issue.LOGIN
+                "choose" -> return LiveReply.Issue.CHOOSE
+                "blocked" -> return LiveReply.Issue.BLOCKED
+                "error" -> return LiveReply.Issue.NETWORK
+                "ready" -> Unit
+                else -> return LiveReply.Issue.UNKNOWN
+            }
+            val bitmap = runCatching {
+                when (shop) {
+                    LiveShop.X5 -> png(reply.getString("png"))
+                    LiveShop.MAGNIT -> {
+                        val value = LivePolicy.magnitPayload(reply.opt("identifier") as? String,
+                            reply.opt("temporary") as? String) ?: return LiveReply.Issue.UNKNOWN
+                        val matrix = QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, 768, 768,
+                            mapOf(EncodeHintType.MARGIN to 4, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.Q))
+                        val pixels = IntArray(matrix.width * matrix.height) { i ->
+                            if (matrix[i % matrix.width, i / matrix.width]) 0xff000000.toInt() else -1
+                        }
+                        Bitmap.createBitmap(pixels, matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
+                    }
+                }
+            }.getOrNull() ?: return LiveReply.Issue.UNKNOWN
+            return LiveReply.Code(bitmap, LivePolicy.balance(reply.opt("balance")))
+        }
+
+        private fun png(base64: String): Bitmap {
+            require(base64.length in 100..LivePolicy.MAX_REPLY)
+            val bytes = Base64.decode(base64, Base64.NO_WRAP)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            require(bounds.outMimeType == "image/png" && bounds.outWidth in 64..2048 &&
+                bounds.outWidth == bounds.outHeight)
+            return requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+        }
+    }
+}

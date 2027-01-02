@@ -149,6 +149,21 @@ class WalletFlowTest {
         }finally{runBlocking{ids.forEach{dao.deleteById(it)}}}
     }
 
+    @Test fun liveCardsRequireOptInAndCancellingLeavesNoEntry() {
+        ui.waitUntil(20_000){ui.onAllNodesWithText("Добавить карту").fetchSemanticsNodes().isNotEmpty()}
+        for (shop in listOf("Пятёрочка","Магнит")) {
+            ui.onNodeWithText("Добавить карту").performClick()
+            ui.onNodeWithText("Динамический QR").performScrollTo().performClick()
+            ui.onNodeWithText(shop).performClick()
+            ui.waitUntil(15_000){ui.onAllNodesWithText("Войти в магазин").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithText("Войти в магазин").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithTag("live-qr").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Кошелёк").performClick()
+            ui.waitUntil(15_000){ui.onAllNodesWithText("Мои карты").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithText(shop).assertDoesNotExist()
+        }
+    }
+
     @Test fun retiredOnlineShortcutsDoNotAppear() {
         val prefs=ui.activity.getSharedPreferences("online-wallet-shortcuts",android.content.Context.MODE_PRIVATE)
         val old=prefs.getStringSet("providers",emptySet()).orEmpty().toSet()
