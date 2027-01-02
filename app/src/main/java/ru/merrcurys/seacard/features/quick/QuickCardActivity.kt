@@ -441,7 +441,7 @@ class QuickCardActivity : ComponentActivity() {
     private fun roundedEdge(color:Int,top:Boolean)=GradientDrawable().apply{setColor(color);val r=dp(CheckoutDesign.CARD_RADIUS).toFloat();cornerRadii=if(top)floatArrayOf(r,r,r,r,0f,0f,0f,0f) else floatArrayOf(0f,0f,0f,0f,r,r,r,r)}
     private fun rounded(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
     private fun action(caption:String)=Button(this).apply{
-        text=caption;isAllCaps=false;textSize=14f;minHeight=dp(CheckoutDesign.actionHeight(resources.configuration.fontScale));minimumHeight=minHeight;maxLines=2
+        text=caption;isAllCaps=false;textSize=CheckoutDesign.actionTextSize(resources.configuration.screenWidthDp,resources.configuration.fontScale);minHeight=dp(CheckoutDesign.actionHeight(resources.configuration.fontScale));minimumHeight=minHeight;maxLines=2
         includeFontPadding=false;stateListAnimator=null;elevation=0f
         minWidth=0; minimumWidth=0; gravity=Gravity.CENTER
         setPadding(dp(8),dp(6),dp(8),dp(6));setTextColor(WalletPalette.INK)

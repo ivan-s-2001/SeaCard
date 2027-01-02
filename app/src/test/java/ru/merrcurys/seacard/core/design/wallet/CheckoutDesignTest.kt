@@ -22,6 +22,8 @@ class CheckoutDesignTest {
             assertTrue(square>linear)
             assertTrue(square-CheckoutDesign.META_HEIGHT-2*CheckoutDesign.PAPER_PADDING>=140)
         }
+        assertEquals(13f,CheckoutDesign.actionTextSize(320,1.2f),0.01f)
+        assertEquals(14f,CheckoutDesign.actionTextSize(390,1f),0.01f)
         assertTrue(CheckoutDesign.compact(800,1.4f))
         assertTrue(CheckoutDesign.actionHeight(1.2f)>CheckoutDesign.actionHeight(1f))
         assertTrue(CheckoutDesign.actionHeight(2.1f)>CheckoutDesign.actionHeight(1.6f))

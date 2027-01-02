@@ -182,7 +182,8 @@ private fun CheckoutButton(caption:String,modifier:Modifier=Modifier,enabled:Boo
         colors=ButtonDefaults.outlinedButtonColors(containerColor=Panel,contentColor=Ink,
             disabledContainerColor=Panel,disabledContentColor=Muted),
         contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)){
-        Text(caption,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=2,textAlign=TextAlign.Center,
+        Text(caption,fontSize=CheckoutDesign.actionTextSize(LocalConfiguration.current.screenWidthDp,scale).sp,
+            fontWeight=FontWeight.Bold,maxLines=2,textAlign=TextAlign.Center,
             overflow=TextOverflow.Ellipsis)
     }
 }

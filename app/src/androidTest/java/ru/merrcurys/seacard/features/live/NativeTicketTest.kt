@@ -75,7 +75,16 @@ class NativeTicketTest {
             val layouts=mutableListOf<TextLayoutResult>()
             ui.onNodeWithText(caption,useUnmergedTree=true).performScrollTo()
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-            check(layouts.isNotEmpty()&&layouts.none{it.hasVisualOverflow})
+            check(layouts.isNotEmpty()) { "No text layout for $caption" }
+            for(layout in layouts){
+                check(layout.lineCount>0)
+                check((0 until layout.lineCount).none{layout.isLineEllipsized(it)}) { "Text ellipsized: $caption" }
+                check(layout.getLineEnd(layout.lineCount-1)==caption.length) { "Text truncated: $caption" }
+                check(layout.getLineBottom(layout.lineCount-1)<=layout.size.height+1f) { "Vertical text overflow: $caption ${layout.size}" }
+                check((0 until layout.lineCount).all{layout.getLineLeft(it)>=-1f&&layout.getLineRight(it)<=layout.size.width+1f}) {
+                    "Horizontal text overflow: $caption ${layout.size}"
+                }
+            }
         }
         ui.onNodeWithText("☆ Избранное").performClick()
         ui.onNodeWithText("★ Избранное").assertIsDisplayed()
