@@ -70,6 +70,28 @@ class NativeTicketTest {
         val firstCode=ui.onNodeWithTag("live-qr").getUnclippedBoundsInRoot()
         val firstPaper=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
         ui.onNodeWithTag("live-ticket").performScrollTo()
+        val face=ui.onNodeWithTag("live-face").getUnclippedBoundsInRoot()
+        val paper=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
+        val seam=ui.onNodeWithTag("live-seam").getUnclippedBoundsInRoot()
+        assertEquals(face.bottom,paper.top)
+        check(seam.top<face.bottom&&seam.bottom>paper.top)
+        check(kotlin.math.abs(((seam.top.value+seam.bottom.value)/2f)-paper.top.value)<=1f)
+        // The attached face must remain coloured right down to the seam,
+        // with no white corner wedge above it or artificial coloured strip below it.
+        val ticket=ui.onNodeWithTag("live-ticket")
+        val bounds=ticket.getUnclippedBoundsInRoot()
+        val pixels=ticket.captureToImage().asAndroidBitmap()
+        val scale=pixels.width/(bounds.right.value-bounds.left.value)
+        val y=((paper.top.value-bounds.top.value)*scale).toInt()
+        val x=(2f*scale).toInt().coerceAtLeast(1)
+        val above=pixels.getPixel(x,y-(13f*scale).toInt())
+        val below=pixels.getPixel(x,y+(13f*scale).toInt())
+        check(android.graphics.Color.red(above)-android.graphics.Color.green(above)>=8) {
+            "White wedge above seam: "+Integer.toHexString(above)
+        }
+        check(android.graphics.Color.red(below)>=248&&android.graphics.Color.green(below)>=248&&android.graphics.Color.blue(below)>=248) {
+            "Coloured strip below seam: "+Integer.toHexString(below)
+        }
         capture("live-ticket")
         for (caption in listOf("☆ Избранное", "Обновить QR")) {
             val layouts=mutableListOf<TextLayoutResult>()

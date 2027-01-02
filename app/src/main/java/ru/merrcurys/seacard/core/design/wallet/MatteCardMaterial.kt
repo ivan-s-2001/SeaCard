@@ -70,7 +70,7 @@ private class MattePainter(private val colors:MatteCardColors) {
         canvas.drawPath(contour,paint)
         if(!compact){paint.style=Paint.Style.FILL;paint.alpha=255;paint.shader=shadow;canvas.drawOval(324f,305f,540f,335f,paint);paint.shader=null}
         paint.color=colors.accent;paint.style=Paint.Style.STROKE;paint.alpha=255;paint.strokeWidth=5f;paint.strokeCap=Paint.Cap.ROUND
-        val markerY=if(compact)18f else 39f
+        val markerY=18f // keep the accent above the text at both card widths
         canvas.drawLine(36f,markerY,73f,markerY,paint)
         paint.style=Paint.Style.FILL;paint.strokeCap=Paint.Cap.BUTT
         canvas.restoreToCount(save)
