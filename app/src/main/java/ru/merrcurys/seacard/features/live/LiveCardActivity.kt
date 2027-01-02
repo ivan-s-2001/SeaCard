@@ -12,7 +12,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.BorderStroke
+import android.animation.ValueAnimator
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.launch
+import ru.merrcurys.seacard.features.quick.TicketMotion
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.background
@@ -46,12 +51,21 @@ import androidx.lifecycle.lifecycleScope
 import ru.merrcurys.seacard.features.wallet.SharedCardFace
 import ru.merrcurys.seacard.features.wallet.WalletFace
 import ru.merrcurys.seacard.features.quick.TicketSeam
+import ru.merrcurys.seacard.features.quick.CardMotionOrigin
 import ru.merrcurys.seacard.core.design.SeaCardTheme
 import ru.merrcurys.seacard.core.prefs.SettingsKeys
 import ru.merrcurys.seacard.core.design.wallet.*
 
-internal fun LiveShop.openCard(context: Context) {
-    context.startActivity(Intent(context, LiveCardActivity::class.java).putExtra("shop", name))
+internal fun android.view.Window.applyCheckoutCapturePolicy(stage: Stage) {
+    val flag = WindowManager.LayoutParams.FLAG_SECURE
+    setFlags(if (stage == Stage.SITE) flag else 0, flag)
+}
+
+internal fun LiveShop.openCard(context: Context, origin: CardMotionOrigin? = null) {
+    val intent = Intent(context, LiveCardActivity::class.java).putExtra("shop", name)
+    origin?.writeTo(intent)
+    context.startActivity(intent)
+    if (origin != null) (context as? android.app.Activity)?.overridePendingTransition(0, 0)
 }
 
 class LiveCardActivity : ComponentActivity() {
@@ -61,11 +75,14 @@ class LiveCardActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val shop = LiveShop.entries.firstOrNull { it.name == intent.getStringExtra("shop") }
             ?: return finish()
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val session = LiveSession(this, shop, lifecycleScope)
         current = session
+        val source = if (savedInstanceState == null) CardMotionOrigin.from(intent) else null
+        val animate = savedInstanceState == null && session.linked && ValueAnimator.areAnimatorsEnabled()
         setContent {
-            SeaCardTheme {
+            SeaCardTheme(transparent = animate) {
+                // Allow screenshots of native loyalty tickets; protect only the store's sign-in page.
+                SideEffect { window.applyCheckoutCapturePolicy(session.stage) }
                 // Keep screen brightness stable across a refresh of an already linked card.
                 val visible = (session.stage == Stage.CODE && session.code != null) ||
                     (session.linked && session.stage==Stage.LOADING)
@@ -82,7 +99,12 @@ class LiveCardActivity : ComponentActivity() {
                         window.attributes = window.attributes.apply { screenBrightness = -1f }
                     }
                 }
-                LiveCheckout(session) { forget -> session.close(forget) { finish() } }
+                LiveCheckout(session, animate, source) { forget ->
+                    session.close(forget) {
+                        finish()
+                        if (source != null) overridePendingTransition(0, 0)
+                    }
+                }
             }
         }
     }
@@ -93,18 +115,35 @@ class LiveCardActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LiveCheckout(session: LiveSession, exit: (Boolean) -> Unit) {
+private fun LiveCheckout(session: LiveSession, animate: Boolean, source: CardMotionOrigin?, exit: (Boolean) -> Unit) {
     val shop = session.shop
     var menu by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
-    BackHandler { exit(false) }
-    val showSite=session.stage==Stage.SITE
-    Box(Modifier.fillMaxSize().background(Bg).safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter) {
+    val showSite = session.stage == Stage.SITE
+    val isTicket = session.stage in setOf(Stage.CODE, Stage.LOADING, Stage.ERROR)
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val compact = CheckoutDesign.compact(LocalConfiguration.current.screenHeightDp, density.fontScale)
+    val initialStar = remember { session.favorite }
+    val motion = remember { if (animate) LiveTicketMotion(source?.takeUnless { compact }, density.density) else null }
+    LaunchedEffect(motion) { motion?.open() }
+    val active = motion?.takeIf { isTicket }
+    fun close() {
+        if (active == null) exit(false)
+        else scope.launch {
+            active.close(session.favorite == initialStar && scroll.value == 0) { exit(false) }
+        }
+    }
+    BackHandler { close() }
+    val bg = Bg
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(bg, alpha = active?.background ?: 1f) }
+        .safeDrawingPadding().imePadding(),contentAlignment=Alignment.TopCenter) {
         Column(Modifier.widthIn(max=CheckoutDesign.MAX_CONTENT.dp).fillMaxSize()
             .padding(horizontal=CheckoutDesign.EDGE.dp).padding(top=CheckoutDesign.TOP.dp,bottom=CheckoutDesign.BOTTOM.dp),
             horizontalAlignment=Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                CheckoutButton("←  Кошелёк",Modifier.semantics{contentDescription="Кошелёк"},onClick={exit(false)})
+                CheckoutButton("←  Кошелёк",Modifier.ticketTools(active).semantics{contentDescription="Кошелёк"},onClick=::close)
                 Spacer(Modifier.weight(1f))
             }
             Spacer(Modifier.height(CheckoutDesign.GAP.dp))
@@ -125,7 +164,7 @@ private fun LiveCheckout(session: LiveSession, exit: (Boolean) -> Unit) {
                             onRelease={(it.parent as? ViewGroup)?.removeView(it)})
                     }
                 }
-            }else Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            }else Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll),
                 horizontalAlignment=Alignment.CenterHorizontally){
                 when(session.stage){
                     Stage.INTRO -> {
@@ -141,12 +180,12 @@ private fun LiveCheckout(session: LiveSession, exit: (Boolean) -> Unit) {
                         LiveTicket(shop,session.code,session.canRefresh,session.favorite,
                             favoriteAction=if(session.linked)session::toggleFavorite else null,
                             error=if(session.stage==Stage.ERROR)session.message else null,
-                            close={exit(false)},
+                            close=::close, motion=active,
                             refresh=if(session.stage==Stage.ERROR)session::open else session::refresh)
                         if(session.linked||session.web!=null){
                             Spacer(Modifier.height(CheckoutDesign.SMALL_GAP.dp))
                             Box(Modifier.fillMaxWidth()){
-                                CheckoutButton("Настроить карту",Modifier.fillMaxWidth(),onClick={menu=true})
+                                CheckoutButton("Настроить карту",Modifier.fillMaxWidth().ticketTools(active),onClick={menu=true})
                                 DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
                                     DropdownMenuItem(text={Text("Войти заново")},onClick={menu=false;session.showSite()})
                                     DropdownMenuItem(text={Text("Отключить карту")},onClick={menu=false;removing=true})
@@ -175,11 +214,13 @@ private fun LiveCheckout(session: LiveSession, exit: (Boolean) -> Unit) {
 
 /** Same neutral action styling and dimensions as the native static checkout. */
 @Composable
-private fun CheckoutButton(caption:String,modifier:Modifier=Modifier,enabled:Boolean=true,wideLabel:Boolean=false,onClick:()->Unit){
+private fun CheckoutButton(caption:String,modifier:Modifier=Modifier,enabled:Boolean=true,wideLabel:Boolean=false,
+    selected:Boolean=false,onClick:()->Unit){
     val scale=LocalDensity.current.fontScale
+    val fill by animateColorAsState(if(selected) Selected else Panel, tween(160), label="favorite")
     OutlinedButton(onClick=onClick,modifier=modifier.height(CheckoutDesign.actionHeight(scale).dp),enabled=enabled,
-        shape=RoundedCornerShape(CheckoutDesign.ACTION_RADIUS.dp),border=BorderStroke(1.dp,Border),
-        colors=ButtonDefaults.outlinedButtonColors(containerColor=Panel,contentColor=Ink,
+        shape=RoundedCornerShape(CheckoutDesign.ACTION_RADIUS.dp),border=null,
+        colors=ButtonDefaults.outlinedButtonColors(containerColor=fill,contentColor=if(selected) SelectedInk else Ink,
             disabledContainerColor=Panel,disabledContentColor=Muted),
         contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)){
         Text(caption,modifier=if(wideLabel)Modifier.fillMaxWidth() else Modifier,
@@ -191,31 +232,39 @@ private fun CheckoutButton(caption:String,modifier:Modifier=Modifier,enabled:Boo
 
 @Composable
 internal fun LiveTicket(shop:LiveShop,code:LiveReply.Code?,canRefresh:Boolean,star:Boolean=false,
-    favoriteAction:(()->Unit)?=null,error:String?=null,close:(()->Unit)?=null,refresh:()->Unit){
+    favoriteAction:(()->Unit)?=null,error:String?=null,close:(()->Unit)?=null,
+    motion: LiveTicketMotion? = null, refresh:()->Unit){
     val config=LocalConfiguration.current
     val compact=CheckoutDesign.compact(config.screenHeightDp,LocalDensity.current.fontScale)
-    val threshold=with(LocalDensity.current){80.dp.toPx()}
+    val threshold=with(LocalDensity.current){TicketMotion.DISMISS_DP.dp.toPx()}
     val closeNow by rememberUpdatedState(close)
     var drag by remember { mutableFloatStateOf(0f) }
-    val visualDrag by animateFloatAsState(drag,animationSpec=if(drag>0f)snap() else tween(180),label="ticket-drag")
+    val visualDrag = animateFloatAsState(TicketMotion.dragOffset(drag, threshold),
+        animationSpec=if(drag>0f)snap() else tween(TicketMotion.RETURN_MS),label="ticket-drag")
     val dragModifier=if(close!=null&&!compact)Modifier.pointerInput(threshold){
         detectVerticalDragGestures(onDragStart={drag=0f},onDragCancel={drag=0f},onDragEnd={
             val dismiss=drag>=threshold
             drag=0f
             if(dismiss)closeNow?.invoke()
         }){change,amount->
-            if(amount>0||drag>0){change.consume();drag=(drag+amount).coerceAtLeast(0f)}
+            if(motion?.interactive != false && (amount>0||drag>0)){
+                change.consume()
+                drag=(drag+amount).coerceAtLeast(0f)
+            }
         }
     }else Modifier
-    Surface(Modifier.fillMaxWidth().graphicsLayer{translationY=visualDrag*.65f}.testTag("live-ticket"),shape=WalletShapes.large,
-        color=Color(CheckoutDesign.PAPER),shadowElevation=CheckoutDesign.ELEVATION.dp){
-        BoxWithConstraints(Modifier.fillMaxWidth()){
-            val faceHeight=CheckoutDesign.faceHeight(maxWidth.value,compact)
-            val paperHeight=CheckoutDesign.paperHeight(!shop.pdf417,config.screenHeightDp,faceHeight.toInt(),compact)
+    BoxWithConstraints(Modifier.fillMaxWidth().zIndex(1f)) {
+        val faceHeight = CheckoutDesign.faceHeight(maxWidth.value,compact)
+        val paperHeight = CheckoutDesign.paperHeight(!shop.pdf417,config.screenHeightDp,faceHeight.toInt(),compact)
+        val headerPx = with(LocalDensity.current) { faceHeight.dp.roundToPx() }
+        Box(motion?.measure(headerPx) ?: Modifier) {
+            Surface(Modifier.fillMaxWidth().then(motion?.layer() ?: Modifier)
+                .graphicsLayer { translationY = visualDrag.value }.testTag("live-ticket"), shape = WalletShapes.large,
+                color = Color.Transparent, shadowElevation = CheckoutDesign.ELEVATION.dp) {
             Column(horizontalAlignment=Alignment.CenterHorizontally){
                 // Both kinds use the very same plastic and synchronised perforation.
-                LiveHeader(shop,star,dragModifier.testTag("live-face"),attached=true)
-                Column(Modifier.fillMaxWidth().height(paperHeight.dp).testTag("live-paper")
+                LiveHeader(shop,star,dragModifier.testTag("live-face"),attached=true,motion=motion)
+                Column(Modifier.fillMaxWidth().height(paperHeight.dp).background(Color(CheckoutDesign.PAPER)).testTag("live-paper")
                     .padding(horizontal=CheckoutDesign.PAPER_PADDING.dp),
                     horizontalAlignment=Alignment.CenterHorizontally){
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top=12.dp,bottom=4.dp),
@@ -254,24 +303,27 @@ internal fun LiveTicket(shop:LiveShop,code:LiveReply.Code?,canRefresh:Boolean,st
                 }
             }
             TicketSeam(Modifier.fillMaxWidth().offset(y=(faceHeight-CheckoutDesign.SEAM/2f).dp)
-                .height(CheckoutDesign.SEAM.dp).testTag("live-seam"))
+                .height(CheckoutDesign.SEAM.dp).graphicsLayer { alpha = motion?.attachment ?: 1f }.testTag("live-seam"))
+            }
         }
     }
     Spacer(Modifier.height(CheckoutDesign.GAP.dp))
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(CheckoutDesign.SMALL_GAP.dp)){
-        if(favoriteAction!=null)CheckoutButton(if(star)"★ Избранное" else "☆ Избранное",Modifier.weight(1f),wideLabel=true,onClick=favoriteAction)
+    Row(Modifier.fillMaxWidth().ticketTools(motion),horizontalArrangement=Arrangement.spacedBy(CheckoutDesign.SMALL_GAP.dp)){
+        if(favoriteAction!=null)CheckoutButton(if(star)"★ Избранное" else "☆ Избранное",Modifier.weight(1f),wideLabel=true,selected=star,onClick=favoriteAction)
         CheckoutButton(if(error!=null)"Повторить" else if(shop.pdf417)"Обновить код" else "Обновить QR",
             Modifier.weight(1f),enabled=canRefresh||error!=null,wideLabel=true,onClick=refresh)
     }
 }
 
 @Composable
-private fun LiveHeader(shop:LiveShop,star:Boolean,modifier:Modifier=Modifier,attached:Boolean=false){
+private fun LiveHeader(shop:LiveShop,star:Boolean,modifier:Modifier=Modifier,attached:Boolean=false,motion:LiveTicketMotion?=null){
     val config=LocalConfiguration.current
     val compact=CheckoutDesign.compact(config.screenHeightDp,LocalDensity.current.fontScale)
     BoxWithConstraints(Modifier.fillMaxWidth()){
         SharedCardFace(WalletFace(shop),star,modifier.fillMaxWidth()
             .height(CheckoutDesign.faceHeight(maxWidth.value,compact).dp),
-            attachmentProgress=if(attached)1f else 0f)
+            onImageReady = { motion?.imageReady() },
+            visibleFraction = { motion?.visibleFraction ?: 1f },
+            attachmentProgress = motion?.attachment ?: if(attached)1f else 0f)
     }
 }

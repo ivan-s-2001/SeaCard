@@ -35,6 +35,41 @@ class DesignNavigationTest {
         ui.onNodeWithContentDescription("Инструменты").performClick()
         ui.onNodeWithText(item).performClick()
     }
+    @Test fun personalKeyPersistsOnlyOnThePhoneUntilDisconnected() {
+        val context = ui.activity.applicationContext
+        val stored = ru.merrcurys.seacard.features.purchases.ReceiptLookupKey(context)
+        // Disposable Android test data. No receipt is ever scanned with this value.
+        val sample = "local-" + java.util.UUID.randomUUID().toString()
+        check(stored.get() == null)
+        try {
+            waitText("Мои карты")
+            ui.onNodeWithTag("tab-purchases").performClick()
+            waitText("Мои покупки")
+            fun settings() {
+                ui.onNodeWithContentDescription("Инструменты покупок").performClick()
+                ui.onNodeWithText("Получение состава чека").performClick()
+                waitText("Товары из чеков")
+            }
+            settings()
+            ui.onNodeWithText("Подключить").assertIsNotEnabled()
+            ui.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performScrollTo().performTextInput(sample)
+            Espresso.closeSoftKeyboard()
+            ui.onNodeWithText("Подключить").assertIsEnabled().performClick()
+            ui.waitUntil(10_000) { ui.onAllNodesWithText("Товары из чеков").fetchSemanticsNodes().isEmpty() }
+            check(stored.get() == sample)
+            val prefs = context.getSharedPreferences("receipt_lookup_private", android.content.Context.MODE_PRIVATE)
+            check(prefs.getString("key", null)?.contains(sample) == false)
+            ui.activityRule.scenario.recreate()
+            waitText("Мои покупки")
+            settings()
+            ui.onNodeWithText("Ключ сохранён на этом телефоне").assertIsDisplayed()
+            ui.onNodeWithText("Отключить и удалить ключ").performScrollTo().performClick()
+            ui.waitUntil(5000) { stored.get() == null && !prefs.contains("key") }
+        } finally {
+            stored.clear()
+        }
+    }
+
     @Test fun purchasesTabManualReceiptDeduplicatesAndDeletes(){
         waitText("Мои карты")
         ui.onNodeWithTag("tab-purchases").performClick()
@@ -66,7 +101,14 @@ class DesignNavigationTest {
         }
         ui.onNodeWithText("Тестовый магазин").performClick()
         waitText("Список товаров не получен. Чек не проверен ФНС.")
+        ui.onNodeWithText("Загрузить из JSON").performScrollTo().assertIsDisplayed()
         capture("purchase-detail")
+        ui.onNodeWithText("Подключить API").performScrollTo().performClick()
+        waitText("Товары из чеков")
+        ui.onNodeWithText("Личный кабинет").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Подключить").assertIsNotEnabled()
+        Espresso.pressBack()
+        waitText("Удалить")
         ui.onNodeWithText("Удалить").performClick()
         ui.onNodeWithText("Удалить чек",substring=false).performClick()
         waitText("Пока нет чеков")

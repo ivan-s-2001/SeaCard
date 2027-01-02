@@ -29,6 +29,7 @@ enum class GradientColorOption(val color: Color) {
 
 @Composable
 fun SeaCardTheme(
+    transparent: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context=LocalContext.current
@@ -42,7 +43,7 @@ fun SeaCardTheme(
         colorScheme = WalletColorScheme,
         typography = Typography,
         shapes = WalletShapes,
-        content = { Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,content=content) }
+        content = { Surface(Modifier.fillMaxSize(),color=if (transparent) Color.Transparent else MaterialTheme.colorScheme.background,content=content) }
     )
 }
 

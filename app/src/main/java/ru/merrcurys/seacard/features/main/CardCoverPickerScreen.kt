@@ -12,7 +12,7 @@ import coil.request.SuccessResult
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.gestures.ScrollableDefaults
@@ -42,19 +42,14 @@ import java.io.IOException
 import java.text.Collator
 import java.util.Locale
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.ui.layout.ContentScale
 import ru.merrcurys.seacard.core.utils.CoverNames.coverNameMap
 import ru.merrcurys.seacard.core.utils.SortType
 import androidx.compose.material.icons.filled.Wallet
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.geometry.Offset
 import ru.merrcurys.seacard.core.design.GradientBackground
 import ru.merrcurys.seacard.core.design.GradientUtils
 import kotlin.text.substringBeforeLast
@@ -96,8 +91,8 @@ fun CardCoverPickerScreen(
                 coverList = emptyList()
             } finally { loading=false }
         }
-        val ruCollator = Collator.getInstance(Locale.forLanguageTag("ru")).apply { strength = Collator.PRIMARY }
-        val enCollator = Collator.getInstance(Locale.ENGLISH).apply { strength = Collator.PRIMARY }
+        val ruCollator = remember { Collator.getInstance(Locale.forLanguageTag("ru")).apply { strength = Collator.PRIMARY } }
+        val enCollator = remember { Collator.getInstance(Locale.ENGLISH).apply { strength = Collator.PRIMARY } }
         val filteredCovers = remember(coverList, searchQuery, currentSortType, localOnly,localCatalog) {
             val normQuery = searchKey(searchQuery)
             coverList
@@ -164,10 +159,8 @@ fun CardCoverPickerScreen(
                 ) {
                     WalletSearchField(searchQuery,{searchQuery=it},"Найти магазин",
                         Modifier.padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S))
-                    Row(Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        FilterChip(selected=localOnly,onClick={localOnly=true},label={Text("Рыбинск")})
-                        FilterChip(selected=!localOnly,onClick={localOnly=false},label={Text("Все обложки")})
-                    }
+                    WalletSegments("Рыбинск", "Все обложки", !localOnly, { localOnly = !it },
+                        modifier = Modifier.padding(horizontal = WalletGrid.Edge, vertical = WalletGrid.XS))
                     if(loading){
                         Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
                     } else if (filteredCovers.isEmpty()) {
@@ -215,7 +208,9 @@ fun CardCoverPickerScreen(
                             items(filteredCovers, key = { it }) { coverName ->
                                 val assetPath = "cards/$coverName"
                                 val displayName = coverNameMap[coverName] ?: coverName.substringBeforeLast('.')
-                                Surface(onClick = { onCoverSelected(assetPath) }, shape=WalletShapes.large,color=Color.Transparent) {
+                                val interaction = remember { MutableInteractionSource() }
+                                Surface(onClick = { onCoverSelected(assetPath) }, interactionSource = interaction,
+                                    modifier = Modifier.walletPress(interaction), shape = WalletShapes.medium, color = Color.Transparent) {
                                     if(largeText){
                                         Row(Modifier.fillMaxWidth().heightIn(min=76.dp).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
                                             CatalogueCover(assetPath,displayName,illustrated,Modifier.width(88.dp).aspectRatio(1.574f),false)
@@ -267,11 +262,11 @@ fun CardCoverPickerScreen(
 }
 
 @Composable
-private fun CatalogueCover(assetPath:String,displayName:String,illustrated:Boolean,modifier:Modifier,showPlaceholderTitle:Boolean){
+internal fun CatalogueCover(assetPath:String,displayName:String,illustrated:Boolean,modifier:Modifier,showPlaceholderTitle:Boolean){
     val context=LocalContext.current
     val art=remember(assetPath,illustrated){if(illustrated)MascotCatalog.art(context,assetPath) else null}
     val model = remember(context, assetPath, illustrated) {
-        "file:///android_asset/" + MascotCatalog.cover(context, assetPath, illustrated)
+        "file:///android_asset/" + (art?.mascotPath ?: assetPath)
     }
     // Keep layout out of asynchronous image requests. Coil decodes a bounded
     // thumbnail and a main-thread effect publishes the completed bitmap once.
@@ -279,18 +274,36 @@ private fun CatalogueCover(assetPath:String,displayName:String,illustrated:Boole
     var bitmap by remember(model, width) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(model, width) {
         val request = ImageRequest.Builder(context).data(model)
-            .size(width, (width / 1.574f).toInt().coerceAtLeast(1)).build()
+            .size(width, if (art != null) width else (width / 1.574f).toInt().coerceAtLeast(1)).build()
         val result = context.imageLoader.execute(request) as? SuccessResult
         bitmap = (result?.drawable as? BitmapDrawable)?.bitmap?.asImageBitmap()
     }
-    Box(modifier.background(art?.let{Color(it.background)}?:Panel,WalletShapes.medium).clip(WalletShapes.medium),contentAlignment=Alignment.Center){
+    val shape = if (showPlaceholderTitle) WalletShapes.medium else RoundedCornerShape(14.dp)
+    BoxWithConstraints(modifier.clip(shape).background(art?.let { Color(it.background) } ?: Panel),
+        contentAlignment = Alignment.Center) {
         val cover = bitmap
-        if (cover != null) {
+        if (art != null) {
+            MatteCardBackground(art.material, Modifier.fillMaxSize(), compact = true)
+            if (showPlaceholderTitle) {
+                val inset = maxWidth * .055f
+                val titleSize = fitCardTitle(displayName, maxWidth * .54f - inset, (maxWidth.value * .081f)
+                    .coerceIn(12f, 18f).sp, MaterialTheme.typography.titleLarge, minimum = 11.sp)
+                Text(displayName, Modifier.align(Alignment.TopStart).fillMaxWidth(.54f)
+                    .padding(start = inset, top = inset), style = MaterialTheme.typography.titleLarge,
+                    fontSize = titleSize, lineHeight = (titleSize.value * 1.17f).sp,
+                    color = Color(art.foreground), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+            if (cover != null) {
+                val position = if (showPlaceholderTitle) Alignment.CenterEnd else Alignment.Center
+                Image(cover, null, modifier = Modifier.align(position)
+                    .size(if (showPlaceholderTitle) maxWidth * .49f else maxHeight)
+                    .testTag("catalogue-cover-ready"), contentScale = ContentScale.Fit)
+            }
+        } else if (cover != null) {
             Image(bitmap = cover, contentDescription = if (showPlaceholderTitle) displayName else null,
                 modifier = Modifier.fillMaxSize().testTag("catalogue-cover-ready"), contentScale = ContentScale.Crop)
         } else if (showPlaceholderTitle) {
-            Text(displayName, style = MaterialTheme.typography.titleMedium,
-                color = art?.let { Color(WalletPalette.cardForeground(it.background)) } ?: Muted,
+            Text(displayName, style = MaterialTheme.typography.titleMedium, color = Muted,
                 modifier = Modifier.padding(8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }

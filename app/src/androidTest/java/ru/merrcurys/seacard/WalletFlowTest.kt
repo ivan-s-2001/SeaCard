@@ -309,4 +309,62 @@ class WalletFlowTest {
         }finally{runBlocking{ids.forEach{dao.deleteById(it)}}}
     }
 
+
+    @Test fun longPressAndListSwitchKeepActionsBoundToTheRightCard() {
+        val c = ui.activity
+        val dao = DatabaseProvider.get(c).cardDao()
+        val names = listOf("Пятёрочка", "Лента", "Магнит", "Дикси")
+        val files = listOf("pyaterochka", "lenta", "magnit", "diksi")
+        val ids = runBlocking {
+            names.mapIndexed { i, name ->
+                dao.insert(CardEntity(name = name, code = "99200001234$i", type = "code128",
+                    addTime = System.currentTimeMillis() + i, usageCount = 0, color = Color.BLUE,
+                    frontCoverPath = "cards/" + files[i] + ".webp", backCoverPath = null, note = null))
+            }
+        }
+        val palette = ru.merrcurys.seacard.core.design.wallet.WalletPalette
+        val original = palette.appearance
+        val prefs = c.getSharedPreferences("online-wallet-shortcuts", android.content.Context.MODE_PRIVATE)
+        val mode = prefs.getBoolean("list-mode", false)
+        try {
+            ui.waitUntil(20_000) {
+                ui.onAllNodesWithTag("cover-ready-Дикси", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithText("Дикси").performTouchInput { longClick() }
+            ui.onNodeWithText("Добавить в избранное").performScrollTo().assertIsDisplayed()
+            capture(c, "wallet-actions")
+            ui.onNodeWithText("Добавить в избранное").performClick()
+            ui.waitUntil(5000) { ids.last() in QuickFavorites.ids(c) }
+            ui.onNodeWithText("Избранные").performClick()
+            ui.onNodeWithText("Дикси").assertIsDisplayed()
+            ui.onNodeWithText("Магнит").assertDoesNotExist()
+            ui.onNodeWithText("Все").performClick()
+            ui.onNodeWithText("Дикси").performTouchInput { longClick() }
+            ui.onNodeWithText("Убрать из избранного").performScrollTo().performClick()
+            ui.waitUntil(5000) { ids.last() !in QuickFavorites.ids(c) }
+            ui.onNodeWithText("Дикси").assertIsDisplayed()
+            ui.runOnIdle { palette.setAppearance(c, ru.merrcurys.seacard.core.design.wallet.WalletAppearance.DARK) }
+            ui.waitForIdle()
+            capture(c, "wallet-dark")
+            ui.runOnIdle { palette.setAppearance(c, original) }
+            if (c.resources.configuration.fontScale <= 1.15f && !mode) {
+                ui.onNodeWithContentDescription("Показать список").performClick()
+            }
+            ui.onNodeWithText("•• 2343").assertIsDisplayed()
+            ui.onNodeWithText("992000012343").assertDoesNotExist()
+            ui.waitUntil(10_000) { names.all {
+                ui.onAllNodesWithTag("cover-ready-" + it, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            } }
+            capture(c, "wallet-list")
+            if (c.resources.configuration.fontScale <= 1.15f && !mode) {
+                ui.onNodeWithContentDescription("Показать стопку").performClick()
+                ui.onNodeWithText("Дикси").assertIsDisplayed()
+            }
+        } finally {
+            ui.runOnIdle { palette.setAppearance(c, original) }
+            prefs.edit().putBoolean("list-mode", mode).apply()
+            if (ids.last() in QuickFavorites.ids(c)) QuickFavorites.toggle(c, ids.last())
+            runBlocking { ids.forEach { dao.deleteById(it) } }
+        }
+    }
 }

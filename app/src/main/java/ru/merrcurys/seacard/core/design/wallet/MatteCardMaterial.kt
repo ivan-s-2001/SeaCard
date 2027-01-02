@@ -3,7 +3,6 @@ package ru.merrcurys.seacard.core.design.wallet
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.ColorFilter
 import android.graphics.Outline
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -31,10 +30,11 @@ data class MatteCardColors(val accent:Int,val background:Int,val foreground:Int,
             return 0xFF000000.toInt() or (shift(16) shl 16) or (shift(8) shl 8) or shift(0)
         }
         fun of(accent:Int):MatteCardColors {
-            val bg=mix(accent,PAPER,.89)
+            val tint = mix(accent, PAPER, .84)
+            val bg = if (WalletPalette.luminance(tint) >= .72) tint else mix(accent, PAPER, .89)
             val requested=mix(accent,DARK_INK,.68)
             val fg=if(contrast(bg,requested)>=4.5)requested else WalletPalette.cardForeground(bg)
-            return MatteCardColors(accent,bg,fg,mix(accent,PAPER,.66),mix(accent,bg,.82))
+            return MatteCardColors(accent,bg,fg,mix(accent,PAPER,.54),mix(accent,bg,.87))
         }
         fun contrast(a:Int,b:Int):Double {
             val l=WalletPalette.luminance(a);val r=WalletPalette.luminance(b)
@@ -46,33 +46,40 @@ data class MatteCardColors(val accent:Int,val background:Int,val foreground:Int,
 /** One material for Compose card faces and the Android ticket header. No bitmap decode in the draw path. */
 private class MattePainter(private val colors:MatteCardColors) {
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
-    private val arc=Path().apply {
-        moveTo(470f,-70f);cubicTo(266f,-70f,262f,135f,318f,215f)
-        cubicTo(358f,282f,305f,397f,395f,465f)
-        lineTo(670f,465f);lineTo(670f,-70f);close()
+    private val wash = RadialGradient(509f, 115f, 416f,
+        colors.arc, colors.background, Shader.TileMode.CLAMP)
+    private val sheen = RadialGradient(26f, -106f, 385f,
+        0x62ffffff, 0x00ffffff, Shader.TileMode.CLAMP)
+    private val band = Path().apply {
+        moveTo(316f, 412f)
+        cubicTo(260f, 235f, 369f, 4f, 565f, -32f)
+        lineTo(640f, -32f)
+        lineTo(640f, 412f)
+        close()
     }
-    private val contour=Path().apply {
-        moveTo(483f,-40f);cubicTo(324f,-35f,312f,123f,357f,203f)
-        cubicTo(401f,282f,343f,403f,428f,441f)
-    }
-    private val shadow=RadialGradient(432f,320f,108f,intArrayOf((colors.accent and 0xffffff) or 0x30000000,colors.accent and 0xffffff),null,Shader.TileMode.CLAMP).apply {
-        setLocalMatrix(Matrix().apply{setScale(1f,.14f,432f,320f)})
-    }
-    private val gradient=RadialGradient(462f,133f,480f,colors.arc,colors.background,Shader.TileMode.CLAMP)
-    fun draw(canvas:AndroidCanvas,width:Float,height:Float,compact:Boolean=false) {
-        if(width<=0||height<=0)return
-        val save=canvas.save()
-        canvas.scale(width/600f,height/381f)
-        paint.style=Paint.Style.FILL;paint.alpha=255;paint.shader=null
-        paint.color=colors.background;canvas.drawRect(0f,0f,600f,381f,paint)
-        paint.shader=gradient;canvas.drawPath(arc,paint);paint.shader=null
-        paint.color=colors.accent;paint.alpha=56;paint.style=Paint.Style.STROKE;paint.strokeWidth=1.5f
-        canvas.drawPath(contour,paint)
-        if(!compact){paint.style=Paint.Style.FILL;paint.alpha=255;paint.shader=shadow;canvas.drawOval(324f,305f,540f,335f,paint);paint.shader=null}
-        paint.color=colors.accent;paint.style=Paint.Style.STROKE;paint.alpha=255;paint.strokeWidth=5f;paint.strokeCap=Paint.Cap.ROUND
-        val markerY=18f // keep the accent above the text at both card widths
-        canvas.drawLine(36f,markerY,73f,markerY,paint)
-        paint.style=Paint.Style.FILL;paint.strokeCap=Paint.Cap.BUTT
+
+    fun draw(canvas: AndroidCanvas, width: Float, height: Float, compact: Boolean = false) {
+        if (width <= 0f || height <= 0f) return
+        val save = canvas.save()
+        canvas.scale(width / 600f, height / 381f)
+        canvas.drawColor(colors.background)
+        paint.style = Paint.Style.FILL
+        paint.alpha = 255
+        paint.shader = sheen
+        canvas.drawRect(0f, 0f, 600f, 381f, paint)
+        paint.shader = wash
+        canvas.drawPath(band, paint)
+        paint.shader = null
+        if (!compact) {
+            paint.style = Paint.Style.STROKE
+            paint.color = 0x68ffffff
+            paint.strokeWidth = 1.8f
+            canvas.drawPath(band, paint)
+            paint.color = colors.accent
+            paint.alpha = 25
+            canvas.translate(27f, 26f)
+            canvas.drawPath(band, paint)
+        }
         canvas.restoreToCount(save)
     }
 }

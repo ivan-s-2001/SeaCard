@@ -95,6 +95,7 @@ class QuickCardActivity : ComponentActivity() {
     private var scanReady=false
     private var faceState=mutableStateOf<WalletFace?>(null)
     private var faceStar=mutableStateOf(false)
+    private val faceVisible = mutableFloatStateOf(1f)
     private var faceAttachment=mutableFloatStateOf(1f)
     private var renderedStyle=true
     private var artWait:Job?=null
@@ -132,7 +133,8 @@ class QuickCardActivity : ComponentActivity() {
                         val face=faceState.value
                         if(face!=null)SharedCardFace(face,faceStar.value,Modifier.fillMaxSize(),
                             onImageReady={brandHeader.post{if(card?.id==face.card?.id){artWait?.cancel();beginOpening()}}},
-                            onMetrics={brandHeader.tag=it},attachmentProgress=faceAttachment.floatValue)
+                            onMetrics={brandHeader.tag=it},attachmentProgress=faceAttachment.floatValue,
+                            visibleFraction = { faceVisible.floatValue })
                     }
                 }
             },FrameLayout.LayoutParams(-1,-1))
@@ -160,7 +162,12 @@ class QuickCardActivity : ComponentActivity() {
             setPadding(dp(CheckoutDesign.PAPER_PADDING),dp(CheckoutDesign.PAPER_PADDING),dp(CheckoutDesign.PAPER_PADDING),dp(CheckoutDesign.PAPER_PADDING))
         }
         ticket.addView(codeBox,LinearLayout.LayoutParams(-1,dp(paperHeightDp(false))))
-        valueView = label("",16f,false).apply {setTextColor(CheckoutDesign.PAPER_INK);maxLines=2}
+        valueView = label("",16f,false).apply {
+            setTextColor(CheckoutDesign.PAPER_INK)
+            fontFeatureSettings = "tnum"
+            letterSpacing = .045f
+            maxLines = 2
+        }
         // One continuous card-and-ticket. Dragging only its artwork down returns to the wallet.
         var downY=0f
         var downX=0f
@@ -169,24 +176,30 @@ class QuickCardActivity : ComponentActivity() {
         var horizontal=false
         var canDrag=false
         var dragBase=0f
-        var rotationBase=0f
+        val threshold = dp(TicketMotion.DISMISS_DP).toFloat()
         val slop=ViewConfiguration.get(this).scaledTouchSlop
-        if(!compact)brandHeader.setOnTouchListener { _,event->
+        if(!compact)brandHeader.setOnTouchListener { view,event->
             when(event.actionMasked){
-                MotionEvent.ACTION_DOWN->{downY=event.rawY;downX=event.rawX;distance=0f;dragging=false;horizontal=false;canDrag=opened&&!closing;if(canDrag){ticket.animate().cancel();dragBase=ticket.translationY;rotationBase=ticket.rotation};true}
+                MotionEvent.ACTION_DOWN->{downY=event.rawY;downX=event.rawX;distance=0f;dragging=false;horizontal=false;canDrag=opened&&!closing;if(canDrag){ticket.animate().cancel();dragBase=ticket.translationY};true}
                 MotionEvent.ACTION_MOVE->{
                     val dx=kotlin.math.abs(event.rawX-downX);val dy=event.rawY-downY
                     if(!dragging&&!horizontal&&(dx>slop||kotlin.math.abs(dy)>slop)){
-                        if(dy>slop&&dy>dx)dragging=true else horizontal=true
+                        if (dy > slop && dy > dx) {
+                            dragging = true
+                            view.parent.requestDisallowInterceptTouchEvent(true)
+                        } else horizontal = true
                     }
-                    if(dragging&&canDrag&&!closing){distance=dy.coerceAtLeast(0f);ticket.translationY=(dragBase+(distance-slop).coerceAtLeast(0f)*0.78f);ticket.rotation=(rotationBase+(event.rawX-downX)*0.018f).coerceIn(-3f,3f)}
+                    if (dragging && canDrag && !closing) {
+                        distance = (dy - slop).coerceAtLeast(0f)
+                        ticket.translationY = dragBase + TicketMotion.dragOffset(distance, threshold)
+                    }
                     true
                 }
                 MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{
                     if(!canDrag||closing)return@setOnTouchListener true
-                    if(event.actionMasked==MotionEvent.ACTION_UP&&dragging&&distance>=dp(80)){
+                    if(event.actionMasked==MotionEvent.ACTION_UP&&dragging&&distance>=threshold){
                         closeToWallet()
-                    }else if(ValueAnimator.areAnimatorsEnabled())ticket.animate().translationY(0f).rotation(0f).setInterpolator(PathInterpolator(0.2f,0.8f,0.3f,1f)).setDuration(300).start()
+                    }else if(ValueAnimator.areAnimatorsEnabled())ticket.animate().translationY(0f).rotation(0f).setInterpolator(PathInterpolator(0.2f,0.8f,0.3f,1f)).setDuration(TicketMotion.RETURN_MS.toLong()).start()
                     else {ticket.translationY=0f;ticket.rotation=0f}
                     true
                 }
@@ -212,7 +225,12 @@ class QuickCardActivity : ComponentActivity() {
         }}}
         root.addView(edit,LinearLayout.LayoutParams(-1,dp(CheckoutDesign.actionHeight(config.fontScale))).apply{topMargin=dp(CheckoutDesign.SMALL_GAP)})
         controls=listOf(close,quickTools,edit)
-        if(compact)setContentView(ScrollView(this).apply{isFillViewport=true;addView(root,FrameLayout.LayoutParams(-1,-2))}) else setContentView(root)
+        // Allow the last action to scroll into view on short windows and with three-button navigation.
+        setContentView(ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(root, FrameLayout.LayoutParams(-1, -2))
+        })
         if(savedInstanceState==null&&ValueAnimator.areAnimatorsEnabled()){
             ticket.alpha=0f;ticket.elevation=0f
             controls.forEach{it.alpha=0f}
@@ -233,7 +251,7 @@ class QuickCardActivity : ComponentActivity() {
     }
     private fun completeOpening(){
         stopMotion();progress=1f;opened=true
-        faceAttachment.floatValue=1f;seam.alpha=1f
+        faceVisible.floatValue=1f;faceAttachment.floatValue=1f;seam.alpha=1f
         ticket.alpha=1f;ticket.translationX=0f;ticket.translationY=0f
         ticket.scaleX=1f;ticket.scaleY=1f;ticket.rotation=0f;ticket.clipBounds=null
         ticket.elevation=dp(CheckoutDesign.ELEVATION).toFloat();backdrop.alpha=255
@@ -251,15 +269,16 @@ class QuickCardActivity : ComponentActivity() {
         motionScaleY=from?.let{it.height.toFloat()/h}?:1f
         motionHeight=from?.let{(h*it.visibleHeight.toFloat()/it.height).toInt().coerceIn(1,h)}?:h
     }
-    private fun renderMotion(p:Float,dragY:Float=0f,dragRotation:Float=0f){
+    private fun renderMotion(p:Float,dragY:Float=0f){
         progress=p
         val frame=TicketMotion.frame(p,ticket.width.coerceAtLeast(1),brandHeader.height.coerceAtLeast(1),
             ticket.height.coerceAtLeast(1),motionX,motionY,motionScaleX,motionScaleY,motionHeight,motionAnchored)
         ticket.pivotX=0f;ticket.pivotY=0f
         ticket.translationX=frame.x;ticket.translationY=frame.y+dragY
-        ticket.scaleX=frame.scaleX;ticket.scaleY=frame.scaleY;ticket.rotation=dragRotation
+        ticket.scaleX=frame.scaleX;ticket.scaleY=frame.scaleY
         clip.set(0,0,ticket.width,frame.clipHeight);ticket.clipBounds=clip
         val attached=((frame.clipHeight-brandHeader.height).toFloat()/dp(CheckoutDesign.SEAM).coerceAtLeast(1)).coerceIn(0f,1f)
+        faceVisible.floatValue = (frame.clipHeight.toFloat() / brandHeader.height.coerceAtLeast(1)).coerceAtMost(1f)
         faceAttachment.floatValue=attached;seam.alpha=attached
         ticket.alpha=frame.alpha;ticket.elevation=dp(CheckoutDesign.ELEVATION)*frame.elevation
         backdrop.alpha=((if(origin!=null&&!motionAnchored)frame.alpha else frame.backdrop)*255).toInt()
@@ -272,7 +291,7 @@ class QuickCardActivity : ComponentActivity() {
             if(!ValueAnimator.areAnimatorsEnabled()){completeOpening();return@doOnLayout}
             measureMotion(true);renderMotion(0f)
             openMotion=ValueAnimator.ofFloat(0f,1f).apply {
-                duration=if(motionAnchored)370L else 240L
+                duration=TicketMotion.openMillis(motionAnchored).toLong()
                 interpolator=LinearInterpolator()
                 addUpdateListener{renderMotion(it.animatedValue as Float)}
                 addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(animation:Animator){completeOpening()}})
@@ -293,17 +312,16 @@ class QuickCardActivity : ComponentActivity() {
         val initial=progress
         val wasOpened=opened
         val drag=if(wasOpened)ticket.translationY else 0f
-        val rotation=if(wasOpened)ticket.rotation else 0f
         stopMotion()
         if(wasOpened)measureMotion(!intent.getBooleanExtra("wallet_unstable_sort",false))
         // Reverse the exact same timeline from the current frame. No snap to the fully opened ticket.
         openMotion=ValueAnimator.ofFloat(initial,0f).apply{
-            duration=(if(motionAnchored)310L else 220L).times(initial).toLong().coerceAtLeast(100L)
+            duration=TicketMotion.closeMillis(motionAnchored,initial).toLong()
             interpolator=LinearInterpolator()
             addUpdateListener{
                 val p=it.animatedValue as Float
                 val remaining=if(initial>0f)p/initial else 0f
-                renderMotion(p,drag*remaining,rotation*remaining)
+                renderMotion(p,drag*remaining)
             }
             addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(animation:Animator){openMotion=null;finishNow()}})
             start()
@@ -337,17 +355,17 @@ class QuickCardActivity : ComponentActivity() {
             }}.getOrNull()
             if(generation!=token) return@launch
             if(result==null) {
-                if(reuse)prepareLoading()
+                if(reuse){anchorValid=false;prepareLoading()}
                 beginOpening();showMessage("Откройте кошелёк и выберите другую карту"); return@launch
             }
             val style=MascotCatalog.enabled(this@QuickCardActivity)
             if(reuse&&previous!=null&&previous.copy(usageCount=result.usageCount)==result&&renderedStyle==style&&renderedDark==WalletPalette.isDark){
                 card=result
                 faceStar.value=result.id in QuickFavorites.ids(this@QuickCardActivity)
-                favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ Избранное" else "☆ Избранное"
+                renderFavorite(faceStar.value)
                 return@launch
             }
-            if(reuse)prepareLoading()
+            if(reuse){anchorValid=false;prepareLoading()}
             renderedStyle=style;renderedDark=WalletPalette.isDark
             card=result;faceStar.value=result.id in QuickFavorites.ids(this@QuickCardActivity);faceState.value=WalletFace(result)
             val square=result.type.lowercase() in setOf("qr","aztec","datamatrix")
@@ -356,7 +374,7 @@ class QuickCardActivity : ComponentActivity() {
             // title/art layout. If its image is slow, fall back to a normal fade.
             if(!opened){
                 artWait=lifecycleScope.launch{
-                    delay(240)
+                    delay(TicketMotion.ART_WAIT_MS)
                     if(generation==token&&!opened&&openMotion==null){
                         anchorValid=false;beginOpening()
                     }
@@ -364,7 +382,7 @@ class QuickCardActivity : ComponentActivity() {
             }
             valueView.text=if(result.code.length <= 45) result.code else ""
             favorite.isEnabled=true; shortcut.isEnabled=true; edit.isEnabled=true
-            favorite.text=if(result.id in QuickFavorites.ids(this@QuickCardActivity)) "★ Избранное" else "☆ Избранное"
+            renderFavorite(faceStar.value)
             codeBox.doOnLayout {
                 if(generation!=token) return@doOnLayout
                 val numberReserve=if(valueView.text.isNotBlank()){
@@ -418,7 +436,14 @@ class QuickCardActivity : ComponentActivity() {
         anchorValid=false // moving between sections invalidates the old source position
         val enabled=QuickFavorites.toggle(this,id)
         faceStar.value=enabled
-        favorite.text=if(enabled) "★ Избранное" else "☆ Избранное"
+        renderFavorite(enabled)
+        favorite.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+    }
+    private fun renderFavorite(selected: Boolean) {
+        favorite.isSelected = selected
+        favorite.text = if (selected) "★ Избранное" else "☆ Избранное"
+        favorite.setTextColor(if (selected) WalletPalette.SELECTED_INK else WalletPalette.INK)
+        favorite.background = actionBackground(if (selected) WalletPalette.SELECTED else WalletPalette.PANEL)
     }
     private fun showMessage(message: String) {
         codeBox.removeAllViews()
@@ -455,12 +480,12 @@ class QuickCardActivity : ComponentActivity() {
         minWidth=0; minimumWidth=0; gravity=Gravity.CENTER
         setPadding(dp(8),dp(6),dp(8),dp(6));setTextColor(WalletPalette.INK)
         typeface=ResourcesCompat.getFont(this@QuickCardActivity,R.font.inter_700)?:Typeface.DEFAULT_BOLD
-        val radius=CheckoutDesign.ACTION_RADIUS
-        val layer=GradientDrawable().apply{
-            setColor(WalletPalette.PANEL);cornerRadius=dp(radius).toFloat()
-            setStroke(dp(1),WalletPalette.BORDER)
-        }
-        background=RippleDrawable(ColorStateList.valueOf(if(WalletPalette.isDark)0x22FFFFFF else 0x18000000),layer,rounded(Color.WHITE,radius))
+        background = actionBackground(WalletPalette.PANEL)
+    }
+    private fun actionBackground(color: Int): RippleDrawable {
+        val radius = CheckoutDesign.ACTION_RADIUS
+        return RippleDrawable(ColorStateList.valueOf(if (WalletPalette.isDark) 0x22FFFFFF else 0x18000000),
+            rounded(color, radius), rounded(Color.WHITE, radius))
     }
     private fun dp(value:Int)=(value*resources.displayMetrics.density+0.5f).toInt()
     companion object {

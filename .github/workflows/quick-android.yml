@@ -103,7 +103,7 @@ jobs:
               done
               return "$test_status"
             fi
-            for screen in wallet checkout favorites deck search-empty add-card settings appearance manage folder watch catalogue scanner scan-options manual-code manual-valid card-editor purchases-empty purchases-list purchase-detail live-ticket live-loading; do
+            for screen in wallet wallet-list wallet-dark wallet-actions checkout favorites deck search-empty add-card settings appearance manage folder watch catalogue scanner scan-options manual-code manual-valid card-editor purchases-empty purchases-list purchase-detail live-ticket live-loading; do
               "$adb" pull "/sdcard/Download/seacard-$screen.png" "ui-proof/$name/$screen.png"
               python3 -c 'import sys,struct; b=open(sys.argv[1],"rb").read(24); assert b[:8]==bytes.fromhex("89504e470d0a1a0a"); print("PNG",struct.unpack(">II",b[16:24]))' "ui-proof/$name/$screen.png"
               "$adb" shell rm -f "/sdcard/Download/seacard-$screen.png"

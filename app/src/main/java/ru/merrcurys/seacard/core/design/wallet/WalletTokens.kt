@@ -30,13 +30,16 @@ object WalletPalette {
         current.value=value;refreshSystem(context)
     }
     private fun tone(light:Long,dark:Long)=if(isDark)dark.toInt() else light.toInt()
-    val BG get()=tone(0xFFF7F7F8,0xFF151518)
+    val BG get()=tone(0xFFF4F5F7,0xFF131417)
     val PANEL get()=tone(0xFFFFFFFF,0xFF202024)
-    val BORDER get()=tone(0xFFE4E4E8,0xFF3B3B42)
-    val INK get()=tone(0xFF202024,0xFFF4F4F6)
+    val BORDER get()=tone(0xFFE1E3E8,0xFF383B42)
+    val INK get()=tone(0xFF1E2026,0xFFF4F4F6)
     val MUTED get()=tone(0xFF64646D,0xFFBDBDC6)
     val ACCENT get()=tone(0xFF27272D,0xFFE1E1E7)
     val ACCENT_INK get()=tone(0xFFFFFFFF,0xFF313137)
+
+    val SELECTED get()=tone(0xFFCBF3DB,0xFF254838)
+    val SELECTED_INK get()=tone(0xFF173E30,0xFFC2F5D7)
 
     /** Shared brand tone for the stack and checkout. */
     fun cardTone(argb:Int):Int {
@@ -63,6 +66,8 @@ internal val Border get() = Color(WalletPalette.BORDER)
 internal val Ink get() = Color(WalletPalette.INK)
 internal val Muted get() = Color(WalletPalette.MUTED)
 internal val Accent get() = Color(WalletPalette.ACCENT)
+internal val Selected get() = Color(WalletPalette.SELECTED)
+internal val SelectedInk get() = Color(WalletPalette.SELECTED_INK)
 internal val AccentInk get() = Color(WalletPalette.ACCENT_INK)
 
 /** Four-dp base grid; one shared left edge and measured row sizes. */

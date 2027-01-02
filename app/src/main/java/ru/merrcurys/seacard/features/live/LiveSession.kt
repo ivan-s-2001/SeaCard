@@ -34,7 +34,12 @@ internal fun rememberLiveCards(context: Context): Map<LiveShop, Boolean> {
     var entries by remember(cards) { mutableStateOf(cards.entries()) }
     LifecycleResumeEffect(cards) {
         entries = cards.entries()
-        onPauseOrDispose { }
+        val flags = context.getSharedPreferences("live_card_flags", Context.MODE_PRIVATE)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            entries = cards.entries()
+        }
+        flags.registerOnSharedPreferenceChangeListener(listener)
+        onPauseOrDispose { flags.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     return entries
 }

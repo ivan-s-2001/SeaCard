@@ -15,7 +15,7 @@ internal object CheckoutDesign {
     const val SEAM = 22
     const val PAPER_PADDING = 16
     const val META_HEIGHT = 44
-    const val ACTION_RADIUS = 16
+    const val ACTION_RADIUS = 18
     const val CARD_RADIUS = 24
     const val ELEVATION = 3
     val PAPER = 0xFFFFFFFF.toInt()
