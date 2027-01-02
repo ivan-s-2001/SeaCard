@@ -14,7 +14,7 @@ internal object PortalReadContract {
         const x5Detail=/^\/lk\/cards\/[0-9]{1,32}$/.test(location.pathname);
         let x5DisplayQuery=false;
         if(x5Detail&&location.search){
-          try{x5DisplayQuery=decodeURIComponent(location.search.slice(1))==="cardName=Карта «X5 Клуба»"}catch{}
+          try{x5DisplayQuery=decodeURIComponent(location.search.slice(1).replace(/\+/g," "))==="cardName=Карта «X5 Клуба»"}catch{}
         }
         if(location.origin!=="https://x5club.ru"||location.hash||(location.search&&!x5DisplayQuery))return null;
     """
@@ -27,7 +27,7 @@ internal object PortalReadContract {
             OfficialLoyalty.X5-> {
                 if(u.host!="x5club.ru")return null
                 val detail=Regex("/lk/cards/[0-9]{1,32}").matches(path)
-                if(u.rawQuery!=null&&(!detail||u.query!=X5_CARD_NAME_QUERY))return null
+                if(u.rawQuery!=null&&(!detail||runCatching{java.net.URLDecoder.decode(u.rawQuery,"UTF-8")}.getOrNull()!=X5_CARD_NAME_QUERY))return null
                 when {
                     path in setOf("/lk","/lk/","/lk/home")->PortalReadPage.X5_HOME
                     path=="/lk/cards"||detail->PortalReadPage.X5_CARD

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -50,20 +49,6 @@ import ru.merrcurys.seacard.core.design.wallet.WalletTitle
  */
 private enum class MagnitCheckoutStage { IDLE, BALANCE, CARD }
 
-/** Bounded DOM-only polls; do not make manual network requests or retry an invalid route/contract. */
-private suspend fun <T> awaitVisible(timeoutMillis:Long,maxPolls:Int=12,read:suspend ()->PortalRead<T>):PortalRead<T> {
-    return withTimeoutOrNull(timeoutMillis){
-        var last:PortalRead<T> = PortalRead.Missing(PortalReadFailure.NOT_VISIBLE)
-        repeat(maxPolls){
-            last=read()
-            if(last is PortalRead.Observed<*>)return@withTimeoutOrNull last
-            val reason=(last as? PortalRead.Missing)?.reason
-            if(reason!=PortalReadFailure.NOT_VISIBLE&&reason!=PortalReadFailure.TIMEOUT)return@withTimeoutOrNull last
-            delay(350)
-        }
-        last
-    }?:PortalRead.Missing(PortalReadFailure.TIMEOUT)
-}
 
 class OfficialPortalActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
@@ -136,43 +121,69 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,storefront:X5Storefro
     // Home may expose both values in one official mobile layout. Never auto-select a card.
     var x5Automatic by remember { mutableStateOf<Pair<PortalReadTicket,PortalCheckoutData>?>(null) }
     var x5Loading by remember { mutableStateOf(provider==OfficialLoyalty.X5) }
-    LaunchedEffect(provider,pageReady,currentPage,attempt,failure){
+    var x5WatchRequest by remember { mutableIntStateOf(0) }
+    var x5Watching by remember { mutableStateOf(false) }
+    var x5Balance by remember { mutableStateOf<PortalRead.Observed<String>?>(null) }
+    var x5UserRequested by remember { mutableStateOf(false) }
+    var x5NeedsReload by remember { mutableStateOf(false) }
+    fun watchX5(){
+        // Leave the official page interactive. The user can open its real QR control.
+        showNative=false;x5Automatic=null;x5UserRequested=true;x5WatchRequest++
+        notice="Откройте QR-код на этой странице или выберите действующую карту X5."
+        if(x5NeedsReload&&X5VisibleQrPolicy.allows(web.url)){
+            // Explicit refresh after a previously displayed code must not grant an
+            // old still-open modal a new local freshness window.
+            x5NeedsReload=false;pageReady=false;currentPage=null;navigationEpoch++;attempt++
+            web.reload()
+        }
+    }
+    LaunchedEffect(provider,pageReady,currentPage,attempt,failure,x5WatchRequest){
         if(provider!=OfficialLoyalty.X5)return@LaunchedEffect
-        if(failure!=null){x5Loading=false;return@LaunchedEffect}
+        if(failure!=null){x5Loading=false;x5Watching=false;x5Balance=null;return@LaunchedEffect}
         if(!pageReady)return@LaunchedEffect
-        x5Loading=false // Login and unknown pages must be visible.
-        val home=PortalReadContract.page(provider,currentPage)==PortalReadPage.X5_HOME
-        val selected=PortalReadContract.page(provider,currentPage)==PortalReadPage.X5_CARD&&
-            runCatching{java.net.URI(currentPage!!).path.matches(Regex("/lk/cards/[0-9]{1,32}"))}.getOrDefault(false)
-        if(!home&&!selected)return@LaunchedEffect
+        x5Loading=false // Never cover the official QR button while waiting for it.
+        val page=PortalReadContract.page(provider,currentPage)
+        if(page==null){x5Balance=null;x5Watching=false;x5NeedsReload=false;return@LaunchedEffect}
+        val acceptsQr=X5VisibleQrPolicy.allows(currentPage)
+        if(!acceptsQr)return@LaunchedEffect
         val ticket=PortalReadTicket(navigationEpoch,currentPage)
         if(!ticket.stillCurrent(navigationEpoch,web.url))return@LaunchedEffect
-        // Detail page remains interactive: the user chooses the official QR button.
-        x5Loading=home
+        val userRequested=x5UserRequested
+        val selected=page==PortalReadPage.X5_CARD&&
+            runCatching{java.net.URI(currentPage!!).path.matches(Regex("/lk/cards/[0-9]{1,32}"))}.getOrDefault(false)
+        x5Watching=true
         try {
-        val balance=awaitVisible(4000){
-            if(ticket.stillCurrent(navigationEpoch,web.url))x5Native.visibleBalance()
-            else PortalRead.Missing(PortalReadFailure.PAGE_CHANGED)
-        }
-        if(balance !is PortalRead.Observed<*>||!ticket.stillCurrent(navigationEpoch,web.url)||showNative)return@LaunchedEffect
-        val qr=awaitVisible(if(selected)15_000 else 4000,maxPolls=if(selected)40 else 12){
-            if(ticket.stillCurrent(navigationEpoch,web.url))PortalVisibleX5Qr.read(web)
-            else PortalRead.Missing(PortalReadFailure.PAGE_CHANGED)
-        }
-        if(!ticket.stillCurrent(navigationEpoch,web.url)||showNative)return@LaunchedEffect
-        val data=PortalCheckoutData(balance,qr)
-        if(data.state==PortalCheckoutState.READY){
-            x5Automatic=ticket to data
-            showNative=true
-        }
-        }finally{x5Loading=false}
+            val balance=awaitPortalVisible(8_000){
+                if(ticket.stillCurrent(navigationEpoch,web.url))x5Native.visibleBalance()
+                else PortalRead.Missing(PortalReadFailure.PAGE_CHANGED)
+            }
+            if(!ticket.stillCurrent(navigationEpoch,web.url)||showNative)return@LaunchedEffect
+            if(balance is PortalRead.Observed<String>)x5Balance=balance
+            // A modal can obscure the balance control; retain only a freshly observed
+            // shared X5 balance from this official session, entirely in memory.
+            val qr=awaitPortalVisible(if(selected||userRequested)60_000 else 15_000){
+                if(ticket.stillCurrent(navigationEpoch,web.url))PortalVisibleX5Qr.read(web)
+                else PortalRead.Missing(PortalReadFailure.PAGE_CHANGED)
+            }
+            if(!ticket.stillCurrent(navigationEpoch,web.url)||showNative)return@LaunchedEffect
+            val recent=x5Balance?.takeIf{PortalFreshness.current(it.atElapsedMillis,android.os.SystemClock.elapsedRealtime(),PortalFreshness.BALANCE_FRESH_WINDOW_MS)}
+            val data=PortalCheckoutData(recent?:balance,qr)
+            if(data.qr!=null){
+                x5Automatic=ticket to data
+                x5NeedsReload=true;x5UserRequested=false;notice=null;showNative=true
+            }else if(userRequested){
+                notice=if((qr as? PortalRead.Missing)?.reason==PortalReadFailure.TIMEOUT)
+                    "QR не загрузился. Повторите открытие кода в кабинете."
+                else "Код пока не открыт. Нажмите QR-код карты в кабинете и повторите."
+            }
+        }finally{x5Watching=false}
     }
 
     LaunchedEffect(navigationEpoch){
         if(x5Automatic?.first?.stillCurrent(navigationEpoch,web.url)!=true)x5Automatic=null
     }
     DisposableEffect(lifecycle){
-        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP){navigationEpoch++;showNative=false;magnitStage=MagnitCheckoutStage.IDLE;compactProgress=false;pendingBalance=null;magnitData=null}}
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP){navigationEpoch++;showNative=false;magnitStage=MagnitCheckoutStage.IDLE;compactProgress=false;pendingBalance=null;magnitData=null;x5Balance=null;x5UserRequested=false;x5Automatic=null}}
         lifecycle.addObserver(observer)
         onDispose{lifecycle.removeObserver(observer)}
     }
@@ -180,7 +191,7 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,storefront:X5Storefro
         if(!checkoutFlow){magnitStage=MagnitCheckoutStage.IDLE;compactProgress=false;pendingBalance=null;magnitData=null}
         section=target
         if(target==PortalSection.CARD)prefs.edit().putBoolean(key,true).apply()
-        browserOpened=false;showNative=false;currentPage=null;navigationEpoch++;magnitData=null
+        browserOpened=false;showNative=false;currentPage=null;navigationEpoch++;magnitData=null;x5NeedsReload=false
         failure=null;notice=null;inProgress=0;pageReady=false;attempt++
         web.stopLoading()
         val destination=if(checkoutFlow&&provider==OfficialLoyalty.MAGNIT&&target==PortalSection.ACCOUNT)"https://my.magnit.ru/today" else if(target==PortalSection.ACCOUNT&&!prefs.getBoolean(key,false))OfficialPortal.firstEntry(provider) else OfficialPortal.entry(provider,target)
@@ -207,7 +218,7 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,storefront:X5Storefro
             return@LaunchedEffect
         }
         if(magnitStage==MagnitCheckoutStage.BALANCE&&VisibleBonusReader.magnitPage(currentPage)){
-            val balance=awaitVisible(6000){
+            val balance=awaitPortalVisible(8000){
                 if(!ticket.stillCurrent(navigationEpoch,web.url)) PortalRead.Missing(PortalReadFailure.PAGE_CHANGED)
                 else VisibleBonusReader.magnit(web)
             }
@@ -215,7 +226,7 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,storefront:X5Storefro
             pendingBalance=balance;magnitStage=MagnitCheckoutStage.CARD
             navigate(PortalSection.CARD,checkoutFlow=true)
         }else if(magnitStage==MagnitCheckoutStage.CARD&&PortalVisibleMagnitQr.allows(currentPage)){
-            val qr=awaitVisible(6500){
+            val qr=awaitPortalVisible(20_000){
                 if(!ticket.stillCurrent(navigationEpoch,web.url)) PortalRead.Missing(PortalReadFailure.PAGE_CHANGED)
                 else PortalVisibleMagnitQr.read(web)
             }
@@ -376,15 +387,15 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,storefront:X5Storefro
                     TextButton(onClick={navigationEpoch++;magnitStage=MagnitCheckoutStage.IDLE;compactProgress=false;pendingBalance=null;magnitData=null}){Text("Отмена")}
                 }
             }else if(canRead){
-                Button(onClick={if(provider==OfficialLoyalty.MAGNIT)beginMagnitCheckout() else showNative=true},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)){
-                    Text("QR и бонусы")
+                Button(onClick={if(provider==OfficialLoyalty.MAGNIT)beginMagnitCheckout() else if(X5VisibleQrPolicy.allows(currentPage))watchX5() else navigate(PortalSection.CARD)},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)){
+                    Text(if(provider==OfficialLoyalty.X5&&x5Watching)"Ожидаем QR — открыть код" else "QR и бонусы")
                 }
             }
             if(inProgress in 0..99&&failure==null)LinearProgressIndicator(progress={inProgress/100f},modifier=Modifier.fillMaxWidth())
             notice?.let { Text(it,modifier=Modifier.padding(12.dp),style=MaterialTheme.typography.bodySmall) }
             Box(Modifier.weight(1f).fillMaxWidth()){
                 AndroidView(factory={web},modifier=Modifier.fillMaxSize().testTag("official-web"))
-                if((x5Loading||(compactProgress&&magnitStage!=MagnitCheckoutStage.IDLE))&&failure==null){
+                if((x5Loading||(compactProgress&&magnitStage==MagnitCheckoutStage.BALANCE))&&failure==null){
                     Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
                         Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
                             OnlineCheckoutTicket(provider,storefront,null,null,false)
@@ -411,25 +422,11 @@ internal fun OfficialPortalScreen(provider:OfficialLoyalty,storefront:X5Storefro
                 if(provider==OfficialLoyalty.MAGNIT){
                     magnitData?:PortalCheckoutData.missing(PortalReadFailure.PAGE_CHANGED)
                 }else{
-                    val ticket=PortalReadTicket(navigationEpoch,currentPage)
                     val auto=x5Automatic?.takeIf{it.first.stillCurrent(navigationEpoch,web.url)}?.second
-                    if(auto!=null&&auto.qr?.visibleAt(android.os.SystemClock.elapsedRealtime())==true)auto
-                    else if(!ticket.stillCurrent(navigationEpoch,web.url))PortalCheckoutData.missing(PortalReadFailure.PAGE_CHANGED)
-                    else {
-                        val balance=awaitVisible(4000){
-                            if(ticket.stillCurrent(navigationEpoch,web.url))x5Native.visibleBalance()
-                            else PortalRead.Missing(PortalReadFailure.PAGE_CHANGED)
-                        }
-                        val qr=if(ticket.stillCurrent(navigationEpoch,web.url))awaitVisible(4000){
-                            if(ticket.stillCurrent(navigationEpoch,web.url))PortalVisibleX5Qr.read(web)
-                            else PortalRead.Missing(PortalReadFailure.PAGE_CHANGED)
-                        }
-                            else PortalRead.Missing(PortalReadFailure.PAGE_CHANGED)
-                        if(ticket.stillCurrent(navigationEpoch,web.url))PortalCheckoutData(balance,qr)
-                        else PortalCheckoutData.missing(PortalReadFailure.PAGE_CHANGED)
-                    }
+                    if(auto?.qr?.visibleAt(android.os.SystemClock.elapsedRealtime())==true)auto
+                    else PortalCheckoutData.missing(PortalReadFailure.PAGE_CHANGED)
                 }
-            },onBack={navigationEpoch++;showNative=false;magnitData=null},onOfficial={if(provider==OfficialLoyalty.X5&&X5VisibleQrPolicy.allows(currentPage)){navigationEpoch++;showNative=false;notice="Откройте свежий QR карты X5 в официальном кабинете."}else navigate(PortalSection.CARD)},onRefresh=if(provider==OfficialLoyalty.MAGNIT)({beginMagnitCheckout()}) else null,storefront=storefront)
+            },onBack={navigationEpoch++;showNative=false;magnitData=null},onOfficial={if(provider==OfficialLoyalty.X5&&X5VisibleQrPolicy.allows(currentPage)){navigationEpoch++;watchX5()}else navigate(PortalSection.CARD)},onRefresh=if(provider==OfficialLoyalty.MAGNIT)({beginMagnitCheckout()}) else null,storefront=storefront)
         }
     }
     }

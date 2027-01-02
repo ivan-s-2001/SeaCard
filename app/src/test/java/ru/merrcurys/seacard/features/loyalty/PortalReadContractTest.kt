@@ -18,6 +18,7 @@ class PortalReadContractTest {
         val query="cardName="+java.net.URLEncoder.encode("Карта «X5 Клуба»","UTF-8").replace("+","%20")
         assertEquals(PortalReadPage.X5_CARD,PortalReadContract.page(OfficialLoyalty.X5,"$base?$query"))
         assertTrue(X5VisibleQrPolicy.allows("$base?$query"))
+        assertTrue(X5VisibleQrPolicy.allows("$base?${query.replace("%20","+")}"))
         for(url in listOf("$base?$query&state=secret","$base?$query&$query","$base?cardName=Апельсин",
             "https://x5club.ru/lk?$query","https://x5club.ru/lk/cards?$query","$base?$query#payment",
             "https://x5club.ru/lk/cards/not-a-card?$query")){
