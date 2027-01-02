@@ -18,6 +18,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import ru.merrcurys.seacard.features.wallet.searchKey
+import ru.merrcurys.seacard.features.wallet.storeKeys
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,8 +68,8 @@ fun CardCoverPickerScreen(
     val largeText=LocalDensity.current.fontScale>1.15f
     var loading by remember { mutableStateOf(true) }
     var coverList by remember { mutableStateOf(listOf<String>()) }
-    var searchQuery by remember { mutableStateOf("") }
-    var currentSortType by remember { mutableStateOf(SortType.NAME_ASC) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var currentSortType by rememberSaveable { mutableStateOf(SortType.NAME_ASC) }
     var showFilterMenu by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
     val availableSortTypes = remember {
@@ -79,7 +82,7 @@ fun CardCoverPickerScreen(
     }
     val gradientColor = GradientUtils.loadGradientColorPref(context)
     GradientBackground(gradientColor = gradientColor) {
-        BackHandler(onBack = onBack)
+        BackHandler { if (searchQuery.isNotEmpty()) searchQuery = "" else onBack() }
         LaunchedEffect(Unit) {
             try {
                 coverList = withContext(Dispatchers.IO){assetManager.list("cards")?.filter { it.endsWith(".webp") } ?: emptyList()}
@@ -87,24 +90,14 @@ fun CardCoverPickerScreen(
                 coverList = emptyList()
             } finally { loading=false }
         }
-        val ruCollator = Collator.getInstance(Locale.forLanguageTag("ru")).apply { strength = Collator.PRIMARY }
-        val enCollator = Collator.getInstance(Locale.ENGLISH).apply { strength = Collator.PRIMARY }
-        val filteredCovers = remember(coverList, searchQuery, currentSortType) {
-            fun normalize(text: String): String {
-                return text
-                    .replace("'", "")
-                    .replace("’", "")
-                    .replace("`", "")
-                    .replace("ё", "е", ignoreCase = true)
-                    .replace("Ё", "Е", ignoreCase = true)
-                    .lowercase()
-            }
-            val normQuery = normalize(searchQuery)
-            coverList
-                .filter { file ->
-                    val name = coverNameMap[file] ?: file.substringBeforeLast('.')
-                    normalize(name).contains(normQuery)
-                }
+        val ruCollator = remember { Collator.getInstance(Locale.forLanguageTag("ru")).apply { strength = Collator.PRIMARY } }
+        val enCollator = remember { Collator.getInstance(Locale.ENGLISH).apply { strength = Collator.PRIMARY } }
+        val index = remember(coverList) {
+            coverList.associateWith { file -> storeKeys(coverNameMap[file] ?: file.substringBeforeLast('.'), file) }
+        }
+        val filteredCovers = remember(index, searchQuery, currentSortType) {
+            val query = searchKey(searchQuery)
+            coverList.filter { file -> index.getValue(file).any { query in it } }
                 .sortedWith { a, b ->
                     val left = coverNameMap[a] ?: a.substringBeforeLast('.')
                     val right = coverNameMap[b] ?: b.substringBeforeLast('.')
@@ -234,7 +227,7 @@ fun CardCoverPickerScreen(
                         .padding(horizontal=WalletGrid.Edge)
                         .padding(bottom=innerPadding.calculateBottomPadding()+WalletGrid.S,top=WalletGrid.S)
                         .fillMaxWidth()){
-                        Icon(Icons.Filled.Add,null);Spacer(Modifier.width(WalletGrid.S));Text("Добавить вручную")
+                        Icon(Icons.Filled.Add,null);Spacer(Modifier.width(WalletGrid.S));Text("Сканировать без обложки")
                     }
                 }
             }

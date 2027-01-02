@@ -67,7 +67,7 @@ fun ManualBarcodeSelectionScreen(onBack:()->Unit,onBarcodeSelected:(String,Strin
             item{
                 WalletFormField(cardNumber,{cardNumber=it.take(4096)},"Номер карты",singleLine=true)
                 Spacer(Modifier.height(WalletGrid.S))
-                Text("Введите номер и выберите формат, который совпадает с кодом на карте.",color=Muted,style=MaterialTheme.typography.bodyMedium)
+                Text("Введите цифры под штрихкодом и выберите похожий образец. Номер на лицевой стороне может отличаться.",color=Muted,style=MaterialTheme.typography.bodyMedium)
             }
             if(cardNumber.isBlank())item{
                 Column(Modifier.fillMaxWidth().padding(vertical=36.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){

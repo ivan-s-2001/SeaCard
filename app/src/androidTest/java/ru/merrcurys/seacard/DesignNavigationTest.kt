@@ -66,6 +66,20 @@ class DesignNavigationTest {
         ui.onNodeWithTag("tab-cards").performClick()
         waitText("Мои карты")
     }
+    @Test fun manualEntryIsReachableWithoutOpeningTheCamera() {
+        waitText("Мои карты")
+        ui.onNodeWithText("Добавить карту").performClick()
+        ui.onNodeWithText("Ввести номер").performClick()
+        waitText("Сначала введите номер")
+        ui.onNodeWithText("Варианты").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Назад").performClick()
+        waitText("Мои карты")
+        ui.onNodeWithText("Добавить карту").performClick()
+        ui.onNodeWithText("Без штрихкода").performScrollTo().performClick()
+        waitText("Сохранить карту")
+        ui.onNodeWithText("Нет штрих-кода").assertExists()
+        ui.onNodeWithText("Сохранить карту").assertIsNotEnabled()
+    }
     @Test fun settingsCatalogueManagementAndScanner() {
         val runtime=InstrumentationRegistry.getInstrumentation()
         android.os.ParcelFileDescriptor.AutoCloseInputStream(runtime.uiAutomation.executeShellCommand("pm grant "+runtime.targetContext.packageName+" android.permission.CAMERA")).use{it.readBytes()}
@@ -108,7 +122,7 @@ class DesignNavigationTest {
         ui.waitUntil(20_000){ui.onAllNodesWithTag("catalogue-cover-ready",useUnmergedTree=true).fetchSemanticsNodes(atLeastOneRootRequired=false).size>=2}
         capture("catalogue")
         // The catalogue can launch scanner without supplying a cover.
-        ui.onNodeWithText("Добавить вручную").performClick()
+        ui.onNodeWithText("Сканировать без обложки").performClick()
         waitText("Варианты")
         capture("scanner")
         ui.onNodeWithText("Варианты").performClick()

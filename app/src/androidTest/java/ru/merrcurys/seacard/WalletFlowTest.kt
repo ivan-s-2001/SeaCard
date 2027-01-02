@@ -82,9 +82,11 @@ class WalletFlowTest {
             ui.onNodeWithText(name).assertIsDisplayed()
             ui.waitUntil(10_000){ui.onAllNodesWithTag("cover-ready-"+name,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}
             capture(c,"favorites")
-            ui.onNodeWithText("Избранные").performClick()
+            ui.onNodeWithText("Избранное").performClick()
+            ui.onNodeWithText("Избранное").assertIsSelected()
             ui.onNodeWithText(name).assertIsDisplayed()
-            ui.onNodeWithText("Все").performClick()
+            ui.onNodeWithText("Все карты").performClick()
+            ui.onNodeWithText("Все карты").assertIsSelected()
             ui.onNode(hasSetTextAction()).performTextInput("несуществующий магазин")
             ui.onNodeWithText("По запросу ничего не найдено").assertIsDisplayed()
             capture(c,"search-empty")
@@ -93,6 +95,8 @@ class WalletFlowTest {
             ui.onNodeWithText("Добавить карту").performClick()
             ui.onNodeWithText("Сканировать карту").assertIsDisplayed()
             ui.onNodeWithText("Выбрать магазин").assertIsDisplayed()
+            ui.onNodeWithText("Из галереи").assertIsDisplayed()
+            ui.onNodeWithText("Ввести номер").assertIsDisplayed()
             ui.onNodeWithText("X5 ID").assertDoesNotExist()
             ui.onNodeWithText("Магнит ID").assertDoesNotExist()
             capture(c,"add-card")
@@ -106,6 +110,34 @@ class WalletFlowTest {
             ui.onNodeWithText("X5 ID").assertDoesNotExist()
         } finally { if(id in QuickFavorites.ids(c))QuickFavorites.toggle(c,id);runBlocking { dao.deleteById(id) } }
     }
+    @Test fun lastDigitsAndFavoriteActionsWorkWithoutOpeningCheckout() {
+        val context = ui.activity
+        val dao = DatabaseProvider.get(context).cardDao()
+        val name = "Карта для проверки поиска"
+        val id = runBlocking {
+            dao.insert(CardEntity(name = name, code = "5901234123457", type = "ean13",
+                addTime = System.currentTimeMillis(), usageCount = 0, color = Color.BLUE,
+                frontCoverPath = "cards/magnit.webp", backCoverPath = null, note = null))
+        }
+        try {
+            ui.waitUntil(20_000) { ui.onAllNodesWithText(name).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            ui.onNode(hasSetTextAction()).performTextInput("3457")
+            androidx.test.espresso.Espresso.closeSoftKeyboard()
+            ui.onNodeWithText(name).assertIsDisplayed()
+            ui.onNodeWithText("Избранное").performClick()
+            ui.onNodeWithText("Показать найденные").performClick()
+            ui.onNodeWithText(name).performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+            ui.onNodeWithText("В избранное").performClick()
+            ui.onNodeWithText("Избранное").performClick()
+            ui.onNodeWithText(name).assertIsDisplayed()
+            check(id in QuickFavorites.ids(context))
+            check(runBlocking { dao.getById(id) }?.usageCount == 0)
+        } finally {
+            if (id in QuickFavorites.ids(context)) QuickFavorites.toggle(context, id)
+            runBlocking { dao.deleteById(id) }
+        }
+    }
+
     @Test fun noCoverLongNameUsesWholeHeaderAndCodeRemainsVisible(){
         val c=ui.activity
         val dao=DatabaseProvider.get(c).cardDao()
@@ -197,10 +229,12 @@ class WalletFlowTest {
             ui.waitUntil(20_000){ui.onAllNodesWithText("Пятёрочка").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
             ui.onNodeWithText("Пятёрочка").performSemanticsAction(SemanticsActions.OnLongClick){it()}
             ui.onNodeWithText("В избранное").performClick()
-            ui.onNodeWithText("Избранные").performClick()
+            ui.onNodeWithText("Избранное").performClick()
+            ui.onNodeWithText("Избранное").assertIsSelected()
             ui.onNodeWithText("Пятёрочка").assertIsDisplayed()
             ui.onNodeWithText("Перекрёсток").assertDoesNotExist()
-            ui.onNodeWithText("Все").performClick()
+            ui.onNodeWithText("Все карты").performClick()
+            ui.onNodeWithText("Все карты").assertIsSelected()
             ui.onNodeWithText("Пятёрочка").performSemanticsAction(SemanticsActions.OnLongClick){it()}
             ui.onNodeWithText("Убрать карту").performClick()
             ui.onNodeWithText("Убрать").performClick()

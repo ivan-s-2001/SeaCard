@@ -13,6 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -74,7 +76,8 @@ internal fun PortalCheckoutPanel(provider:OfficialLoyalty,read:suspend ()->Porta
         topBar={TopAppBar(title={WalletTitle(if(provider==OfficialLoyalty.X5)storefront.title else "Магнит")},
             navigationIcon={IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Filled.ArrowBack,"Назад")}})}
     ){padding->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+            .padding(horizontal = WalletGrid.Edge, vertical = WalletGrid.M),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
             val d=data
             OnlineCheckoutTicket(provider,storefront,d,visible,balanceFresh)
@@ -102,7 +105,8 @@ internal fun OnlineCheckoutTicket(provider:OfficialLoyalty,storefront:X5Storefro
     val foreground=Color(art?.foreground?:WalletPalette.cardForeground(tone))
     Surface(modifier=Modifier.widthIn(max=420.dp).fillMaxWidth(),color=Color.White,shape=WalletShapes.large,shadowElevation=5.dp){
         Column(Modifier.fillMaxWidth()){
-            BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1.62f).background(Color(tone))){
+            val faceHeight = (LocalConfiguration.current.screenHeightDp * 0.23f).coerceIn(108f, 206f).dp
+            BoxWithConstraints(Modifier.fillMaxWidth().height(faceHeight).background(Color(tone))){
                 val width=maxWidth
                 val titleSize=fitCardTitle(title,width*(if(art!=null)0.57f else 1f)-width*0.064f,
                     (width.value*0.08f).coerceIn(23f,30f).sp,MaterialTheme.typography.bodyLarge)
@@ -122,7 +126,10 @@ internal fun OnlineCheckoutTicket(provider:OfficialLoyalty,storefront:X5Storefro
                     Text(if(data.balance!=null&&!balanceFresh)"Последний баланс" else "Бонусы",style=MaterialTheme.typography.titleMedium,color=Color(0xFF656671))
                     Text(data.balance?:"Нет данных",fontSize=if(data.balance==null)22.sp else 36.sp,fontWeight=FontWeight.Bold,color=Color(0xFF17171B))
                     if(visible!=null){
-                        Image(visible.bitmap.asImageBitmap(),"Код карты",Modifier.widthIn(max=270.dp).fillMaxWidth().aspectRatio(1f).padding(8.dp).background(Color.White),contentScale=ContentScale.Fit)
+                        val qrWidth = (LocalConfiguration.current.screenHeightDp * 0.33f).coerceIn(200f, 270f).dp
+                        Image(visible.bitmap.asImageBitmap(), "Код карты",
+                            Modifier.widthIn(max = qrWidth).fillMaxWidth().aspectRatio(1f).padding(8.dp).background(Color.White),
+                            contentScale = ContentScale.Fit, filterQuality = FilterQuality.None)
                     }else{
                         val codeMessage=if(data.qr!=null)"Код больше не отображается. Обновите карту." else when(data.qrResult.reason()){
                             PortalReadFailure.TIMEOUT->"Карта не ответила вовремя."
