@@ -17,6 +17,7 @@ import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.material3.MaterialTheme
@@ -94,6 +95,7 @@ class QuickCardActivity : ComponentActivity() {
     private var scanReady=false
     private var faceState=mutableStateOf<WalletFace?>(null)
     private var faceStar=mutableStateOf(false)
+    private var faceAttachment=mutableFloatStateOf(1f)
     private var renderedStyle=true
     private var artWait:Job?=null
     private var renderedDark=false
@@ -130,7 +132,7 @@ class QuickCardActivity : ComponentActivity() {
                         val face=faceState.value
                         if(face!=null)SharedCardFace(face,faceStar.value,Modifier.fillMaxSize(),
                             onImageReady={brandHeader.post{if(card?.id==face.card?.id){artWait?.cancel();beginOpening()}}},
-                            onMetrics={brandHeader.tag=it})
+                            onMetrics={brandHeader.tag=it},attachmentProgress=faceAttachment.floatValue)
                     }
                 }
             },FrameLayout.LayoutParams(-1,-1))
@@ -145,8 +147,14 @@ class QuickCardActivity : ComponentActivity() {
         }
         root.addView(ticket,LinearLayout.LayoutParams(if(!compact)origin?.width?:-1 else -1,-2).apply{topMargin=dp(CheckoutDesign.GAP);gravity=android.view.Gravity.CENTER_HORIZONTAL})
         ticket.addView(brandHeader,LinearLayout.LayoutParams(-1,if(!compact)origin?.height?:dp(coverHeight) else dp(coverHeight)))
-        seam=TicketSeamView(this)
-        ticket.addView(seam,LinearLayout.LayoutParams(-1,dp(CheckoutDesign.SEAM)))
+        seam=TicketSeamView(this).apply{
+            // The seam overlays BOTH pieces instead of consuming separate layout space.
+            translationZ=dp(1).toFloat()
+        }
+        ticket.addView(seam,LinearLayout.LayoutParams(-1,dp(CheckoutDesign.SEAM)).apply{
+            topMargin=-dp(CheckoutDesign.SEAM)/2
+            bottomMargin=-(dp(CheckoutDesign.SEAM)+topMargin)
+        })
         codeBox = FrameLayout(this).apply {
             background=roundedEdge(CheckoutDesign.PAPER,false)
             setPadding(dp(CheckoutDesign.PAPER_PADDING),dp(CheckoutDesign.PAPER_PADDING),dp(CheckoutDesign.PAPER_PADDING),dp(CheckoutDesign.PAPER_PADDING))
@@ -225,6 +233,7 @@ class QuickCardActivity : ComponentActivity() {
     }
     private fun completeOpening(){
         stopMotion();progress=1f;opened=true
+        faceAttachment.floatValue=1f;seam.alpha=1f
         ticket.alpha=1f;ticket.translationX=0f;ticket.translationY=0f
         ticket.scaleX=1f;ticket.scaleY=1f;ticket.rotation=0f;ticket.clipBounds=null
         ticket.elevation=dp(CheckoutDesign.ELEVATION).toFloat();backdrop.alpha=255
@@ -250,6 +259,8 @@ class QuickCardActivity : ComponentActivity() {
         ticket.translationX=frame.x;ticket.translationY=frame.y+dragY
         ticket.scaleX=frame.scaleX;ticket.scaleY=frame.scaleY;ticket.rotation=dragRotation
         clip.set(0,0,ticket.width,frame.clipHeight);ticket.clipBounds=clip
+        val attached=((frame.clipHeight-brandHeader.height).toFloat()/dp(CheckoutDesign.SEAM).coerceAtLeast(1)).coerceIn(0f,1f)
+        faceAttachment.floatValue=attached;seam.alpha=attached
         ticket.alpha=frame.alpha;ticket.elevation=dp(CheckoutDesign.ELEVATION)*frame.elevation
         backdrop.alpha=((if(origin!=null&&!motionAnchored)frame.alpha else frame.backdrop)*255).toInt()
         controls.forEach{it.alpha=frame.tools;it.translationY=dp(10)*(1f-frame.tools)}
@@ -306,7 +317,7 @@ class QuickCardActivity : ComponentActivity() {
         square,resources.configuration.screenHeightDp,faceHeightDp,compactTicket)
     private fun prepareLoading(){
         card=null;scanReady=false;artWait?.cancel();faceState.value=null;valueView.text=""
-        seam.tone=WalletPalette.PANEL;brandHeader.tag=null
+        brandHeader.tag=null
         favorite.isEnabled=false;shortcut.isEnabled=false;edit.isEnabled=false
         codeBox.removeAllViews()
         codeBox.addView(ProgressBar(this),FrameLayout.LayoutParams(dp(42),dp(42),Gravity.CENTER))
@@ -341,8 +352,6 @@ class QuickCardActivity : ComponentActivity() {
             card=result;faceStar.value=result.id in QuickFavorites.ids(this@QuickCardActivity);faceState.value=WalletFace(result)
             val square=result.type.lowercase() in setOf("qr","aztec","datamatrix")
             codeBox.layoutParams=(codeBox.layoutParams as LinearLayout.LayoutParams).apply{height=dp(paperHeightDp(square))}
-            val art=if(style)MascotCatalog.art(this@QuickCardActivity,result.frontCoverPath) else null
-            seam.tone=art?.background?:WalletPalette.cardTone(result.color)
             // Source image is already cached in the deck; never switch to a different
             // title/art layout. If its image is slow, fall back to a normal fade.
             if(!opened){

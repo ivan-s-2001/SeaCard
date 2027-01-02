@@ -3,6 +3,7 @@ package ru.merrcurys.seacard.features.wallet
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -34,7 +35,7 @@ internal data class FaceMetrics(
 @Composable
 internal fun SharedCardFace(
     face:WalletFace,star:Boolean,modifier:Modifier=Modifier,
-    onImageReady:()->Unit={},onMetrics:(FaceMetrics)->Unit={}
+    onImageReady:()->Unit={},onMetrics:(FaceMetrics)->Unit={},attachmentProgress:Float=0f
 ){
     val context=LocalContext.current
     val catalogArt=remember(face.frontCoverPath){MascotCatalog.art(context,face.frontCoverPath)}
@@ -49,8 +50,16 @@ internal fun SharedCardFace(
     val density=LocalDensity.current
     val latestReady by rememberUpdatedState(onImageReady)
     val latestMetrics by rememberUpdatedState(onMetrics)
-    Surface(modifier=modifier,shape=WalletShapes.large,color=tone,
-        border=BorderStroke(.7.dp,art?.let{Color(it.material.rim)}?:lerp(tone,Color.White,.22f))){
+    val attached=attachmentProgress.coerceIn(0f,1f)
+    val corner=CheckoutDesign.CARD_RADIUS.dp
+    val lowerCorner=corner*(1f-attached)
+    // The closed wallet face has four rounded corners. Once paper is attached,
+    // the lower edge becomes straight, without a second outline or white wedges.
+    val shape=if(attached==0f)WalletShapes.large else RoundedCornerShape(
+        topStart=corner,topEnd=corner,bottomEnd=lowerCorner,bottomStart=lowerCorner)
+    val rim=art?.let{Color(it.material.rim)}?:lerp(tone,Color.White,.22f)
+    Surface(modifier=modifier,shape=shape,color=tone,
+        border=if(attached==1f)null else BorderStroke(.7.dp,rim.copy(alpha=1f-attached))){
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width=maxWidth
             val height=maxHeight

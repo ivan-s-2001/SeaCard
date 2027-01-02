@@ -68,7 +68,9 @@ class WalletFlowTest {
                 check(ticket.childCount==3)
                 val seam=ticket.getChildAt(1)
                 val paper=ticket.getChildAt(2)
-                check(seam.bottom==paper.top&&plastic.bottom==seam.top)
+                check(plastic.bottom==paper.top)
+                check(seam.top<plastic.bottom&&seam.bottom>paper.top)
+                check(kotlin.math.abs((seam.top+seam.bottom)/2f-paper.top)<=1f)
                 check(plastic.width==paper.width&&seam.width==paper.width)
             }
             onView(withText("☆ Избранное")).check{view,_->

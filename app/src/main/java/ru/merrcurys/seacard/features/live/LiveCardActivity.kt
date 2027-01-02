@@ -45,7 +45,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import ru.merrcurys.seacard.features.wallet.SharedCardFace
 import ru.merrcurys.seacard.features.wallet.WalletFace
-import ru.merrcurys.seacard.features.quick.TicketSeamView
+import ru.merrcurys.seacard.features.quick.TicketSeam
 import ru.merrcurys.seacard.core.design.SeaCardTheme
 import ru.merrcurys.seacard.core.prefs.SettingsKeys
 import ru.merrcurys.seacard.core.design.wallet.*
@@ -193,8 +193,6 @@ private fun CheckoutButton(caption:String,modifier:Modifier=Modifier,enabled:Boo
 internal fun LiveTicket(shop:LiveShop,code:LiveReply.Code?,canRefresh:Boolean,star:Boolean=false,
     favoriteAction:(()->Unit)?=null,error:String?=null,close:(()->Unit)?=null,refresh:()->Unit){
     val config=LocalConfiguration.current
-    val context=LocalContext.current
-    val seamTone=remember(shop){MascotCatalog.art(context,shop.cover)?.background?:MatteCardColors.of(shop.color).background}
     val compact=CheckoutDesign.compact(config.screenHeightDp,LocalDensity.current.fontScale)
     val threshold=with(LocalDensity.current){80.dp.toPx()}
     val closeNow by rememberUpdatedState(close)
@@ -216,9 +214,7 @@ internal fun LiveTicket(shop:LiveShop,code:LiveReply.Code?,canRefresh:Boolean,st
             val paperHeight=CheckoutDesign.paperHeight(!shop.pdf417,config.screenHeightDp,faceHeight.toInt(),compact)
             Column(horizontalAlignment=Alignment.CenterHorizontally){
                 // Both kinds use the very same plastic and synchronised perforation.
-                LiveHeader(shop,star,dragModifier.testTag("live-face"))
-                AndroidView(factory={TicketSeamView(it)},modifier=Modifier.fillMaxWidth().height(CheckoutDesign.SEAM.dp),
-                    update={it.tone=seamTone})
+                LiveHeader(shop,star,dragModifier.testTag("live-face"),attached=true)
                 Column(Modifier.fillMaxWidth().height(paperHeight.dp).testTag("live-paper")
                     .padding(horizontal=CheckoutDesign.PAPER_PADDING.dp),
                     horizontalAlignment=Alignment.CenterHorizontally){
@@ -257,6 +253,8 @@ internal fun LiveTicket(shop:LiveShop,code:LiveReply.Code?,canRefresh:Boolean,st
                     }
                 }
             }
+            TicketSeam(Modifier.fillMaxWidth().offset(y=(faceHeight-CheckoutDesign.SEAM/2f).dp)
+                .height(CheckoutDesign.SEAM.dp).testTag("live-seam"))
         }
     }
     Spacer(Modifier.height(CheckoutDesign.GAP.dp))
@@ -268,11 +266,12 @@ internal fun LiveTicket(shop:LiveShop,code:LiveReply.Code?,canRefresh:Boolean,st
 }
 
 @Composable
-private fun LiveHeader(shop:LiveShop,star:Boolean,modifier:Modifier=Modifier){
+private fun LiveHeader(shop:LiveShop,star:Boolean,modifier:Modifier=Modifier,attached:Boolean=false){
     val config=LocalConfiguration.current
     val compact=CheckoutDesign.compact(config.screenHeightDp,LocalDensity.current.fontScale)
     BoxWithConstraints(Modifier.fillMaxWidth()){
         SharedCardFace(WalletFace(shop),star,modifier.fillMaxWidth()
-            .height(CheckoutDesign.faceHeight(maxWidth.value,compact).dp))
+            .height(CheckoutDesign.faceHeight(maxWidth.value,compact).dp),
+            attachmentProgress=if(attached)1f else 0f)
     }
 }
