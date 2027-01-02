@@ -59,7 +59,7 @@ internal fun WalletCardItem(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             WalletThumbnail(card)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(card.name, style = MaterialTheme.typography.titleMedium, color = Ink, maxLines = 2,
+                Text(card.name, style = MaterialTheme.typography.titleMedium, color = Ink, maxLines = if (density.fontScale > 1.15f) 3 else 2,
                     overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FormatMark(card, Muted, Modifier.size(16.dp))
@@ -67,7 +67,7 @@ internal fun WalletCardItem(
                 }
             }
             if (star) Icon(Icons.Default.Star, "Избранная карта", tint = SelectedInk, modifier = Modifier.size(18.dp))
-            Icon(Icons.Default.ChevronRight, null, tint = Muted, modifier = Modifier.size(20.dp))
+            if (!star || density.fontScale <= 1.15f) Icon(Icons.Default.ChevronRight, null, tint = Muted, modifier = Modifier.size(20.dp))
         }
         if (!last) HorizontalDivider(Modifier.padding(start = 90.dp, end = 16.dp), color = Border, thickness = .5.dp)
     }

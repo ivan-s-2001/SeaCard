@@ -4,7 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -104,19 +109,16 @@ fun WalletHome(
                 TopAppBar(
                     title = { WalletTitle("Мои карты", large = true) },
                     actions = {
-                        if (!largeText) FilledTonalIconButton(
+                        if (!largeText && query.isBlank()) FilledTonalIconButton(
                             onClick = {
-                                if (query.isNotBlank()) { focus.clearFocus(); search("") }
-                                else {
-                                    listMode = !listMode
-                                    prefs.edit().putBoolean("list-mode", listMode).apply()
-                                }
+                                listMode = !listMode
+                                prefs.edit().putBoolean("list-mode", listMode).apply()
                             },
                             colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Panel, contentColor = Ink)
                         ) {
                             Crossfade(rows, animationSpec = tween(150), label = "layout") {
                                 Icon(if (it) Icons.Default.ViewAgenda else Icons.AutoMirrored.Filled.ViewList,
-                                    if (query.isNotBlank()) "Закрыть поиск" else if (it) "Показать стопку" else "Показать список")
+                                    if (it) "Показать стопку" else "Показать список")
                             }
                         }
                         Box {
@@ -238,8 +240,16 @@ private fun LazyListScope.walletCards(
     open: (WalletFace, CardMotionOrigin?) -> Unit, actions: (WalletFace) -> Unit
 ) {
     itemsIndexed(cards, key = { _, card -> card.key }) { index, card ->
-        WalletCardItem(card, star, rows, index == 0, index == cards.lastIndex,
+        AnimatedContent(
+            targetState = rows,
             modifier = Modifier.animateItem(fadeInSpec = tween(150), placementSpec = tween(230), fadeOutSpec = null),
-            open = open, actions = actions)
+            transitionSpec = {
+                (fadeIn(tween(145, delayMillis = 35)) togetherWith fadeOut(tween(95)))
+                    .using(SizeTransform(clip = false) { _, _ -> tween(190) })
+            }, label = "card layout"
+        ) { asRow ->
+            WalletCardItem(card, star, asRow, index == 0, index == cards.lastIndex,
+                modifier = Modifier, open = open, actions = actions)
+        }
     }
 }

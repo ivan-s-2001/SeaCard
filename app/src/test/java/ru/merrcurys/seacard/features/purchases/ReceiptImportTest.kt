@@ -14,4 +14,13 @@ class ReceiptImportTest {
         assertTrue(ReceiptImport.read(valid.replace("12550,","-1,")).isEmpty())
         assertTrue(ReceiptImport.read("{}").isEmpty())
     }
+
+    @Test fun singlePurchaseRejectsWrongBatchOperationAndTime() {
+        val fiscal = ReceiptImport.read(valid).single().fiscal
+        assertEquals("Тестовый магазин", ReceiptImport.forPurchase(valid, fiscal).shop)
+        val invalid = listOf("[$valid,$valid]", valid.replace("12550,", "12551,"),
+            valid.replace("20:45:", "20:44:"), valid.replace("Type\":1", "Type\":2"),
+            valid.replace("1234567890123456", "1234567890123457"))
+        invalid.forEach { assertTrue(runCatching { ReceiptImport.forPurchase(it, fiscal) }.isFailure) }
+    }
 }

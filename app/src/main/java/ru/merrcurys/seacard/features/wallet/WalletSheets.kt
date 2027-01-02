@@ -28,7 +28,9 @@ internal fun AddCardSheet(
 ) {
     val context = LocalContext.current
     var chooseLive by rememberSaveable { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Panel) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Panel,
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         AnimatedContent(chooseLive, transitionSpec = {
             val direction = if (targetState) 1 else -1
             (fadeIn(tween(160)) + slideInHorizontally(tween(210)) { direction * it / 6 }) togetherWith

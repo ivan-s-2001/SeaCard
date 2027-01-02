@@ -6,6 +6,13 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -217,7 +224,6 @@ private fun GridCardItem(
     isSelected: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
     val cardShape = RoundedCornerShape(12.dp)
     val dark = isColorDark(card.color)
     Card(
@@ -232,20 +238,19 @@ private fun GridCardItem(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
+            CardCover(card = card, dark = dark)
             if (isSelected) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(Color.Black.copy(alpha = 0.12f), shape = cardShape)
                 )
-            }
-            CardCover(card = card, dark = dark)
-            if (isSelected) {
                 Icon(
                     Icons.Default.Check,
                     contentDescription = "Выбрано",
-                    tint = colorScheme.primary,
+                    tint = SelectedInk,
                     modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                        .background(Selected, RoundedCornerShape(12.dp)).padding(3.dp).size(18.dp)
                 )
             }
         }
@@ -257,7 +262,9 @@ private fun CardCover(card: CardModel, dark: Boolean) {
     val context = LocalContext.current
     val frontPath = card.frontCoverPath
     key(frontPath) {
-        if (frontPath != null) {
+        if (frontPath != null && MascotCatalog.art(context, frontPath) != null) {
+            CatalogueCover(frontPath, card.name, true, Modifier.fillMaxSize(), true)
+        } else if (frontPath != null) {
             SubcomposeAsyncImage(
                 model = ImageRequest.Builder(context)
                     .data(mainGridCoverModel(frontPath))
@@ -383,24 +390,33 @@ class MainActivity : ComponentActivity() {
                             },
                             onBack = { viewModel.setShowCoverPicker(false) }
                         )
-                    } else if (!showManager && showPurchases) {
-                        ru.merrcurys.seacard.features.purchases.PurchasesScreen(onCards={showPurchases=false})
                     } else if (!showManager) {
-                        homeState.SaveableStateProvider("wallet"){ WalletHome(walletCards,cardsFromDbReady,walletFavorites,
-                            onCard={card,origin ->
-                                val launch=Intent(context,QuickCardActivity::class.java).putExtra("card_id",card.id)
-                                origin?.writeTo(launch)
-                                launch.putExtra("wallet_unstable_sort",currentSortType==SortType.USAGE_FREQ)
-                                cardDetailLauncher.launch(launch)
-                                if(origin!=null)overridePendingTransition(0,0)
-                            },
-                            onAdd={viewModel.selectTab(TabSelection.All);scanCardLauncher.launch(Intent(context,ScanCardActivity::class.java))},
-                            onChooseCover={viewModel.selectTab(TabSelection.All);viewModel.setShowCoverPicker(true)},
-                            onManage={showManager=true},
-                            onSettings={settingsLauncher.launch(Intent(context,SettingsActivity::class.java))},
-                            onFavoritesChanged={walletFavorites=QuickFavorites.ids(this@MainActivity)},
-                            onPurchases={showPurchases=true}
-                        ) }
+                        AnimatedContent(showPurchases, transitionSpec = {
+                            val direction = if (targetState) 1 else -1
+                            (fadeIn(tween(145, delayMillis = 35)) +
+                                slideInHorizontally(tween(200)) { direction * it / 15 }) togetherWith
+                                (fadeOut(tween(95)) + slideOutHorizontally(tween(160)) { -direction * it / 20 })
+                        }, label = "wallet destination") { purchases ->
+                            if (purchases) {
+                                ru.merrcurys.seacard.features.purchases.PurchasesScreen(onCards = { showPurchases = false })
+                            } else {
+                                homeState.SaveableStateProvider("wallet"){ WalletHome(walletCards,cardsFromDbReady,walletFavorites,
+                                    onCard={card,origin ->
+                                        val launch=Intent(context,QuickCardActivity::class.java).putExtra("card_id",card.id)
+                                        origin?.writeTo(launch)
+                                        launch.putExtra("wallet_unstable_sort",currentSortType==SortType.USAGE_FREQ)
+                                        cardDetailLauncher.launch(launch)
+                                        if(origin!=null)overridePendingTransition(0,0)
+                                    },
+                                    onAdd={viewModel.selectTab(TabSelection.All);scanCardLauncher.launch(Intent(context,ScanCardActivity::class.java))},
+                                    onChooseCover={viewModel.selectTab(TabSelection.All);viewModel.setShowCoverPicker(true)},
+                                    onManage={showManager=true},
+                                    onSettings={settingsLauncher.launch(Intent(context,SettingsActivity::class.java))},
+                                    onFavoritesChanged={walletFavorites=QuickFavorites.ids(this@MainActivity)},
+                                    onPurchases={showPurchases=true}
+                                ) }
+                            }
+                        }
                     } else {
                         MainScreen(
                             cards = cards,

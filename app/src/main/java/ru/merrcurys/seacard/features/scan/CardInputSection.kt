@@ -29,8 +29,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import java.io.InputStream
-import coil.compose.AsyncImage
-import androidx.compose.ui.text.style.TextOverflow
+import ru.merrcurys.seacard.features.wallet.SharedCardFace
+import ru.merrcurys.seacard.features.wallet.WalletFace
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -619,7 +619,15 @@ fun CardInputSection(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    DraftPlastic(cardName,selectedColor,frontBitmap,frontCoverUri,coverAsset)
+                    Box(Modifier.fillMaxWidth().padding(horizontal = WalletGrid.Edge), contentAlignment = Alignment.Center) {
+                        SharedCardFace(
+                            WalletFace.draft(cardName, codeType, cardCode, selectedColor,
+                                coverAsset.takeIf { frontCoverUri == null }),
+                            star = false, modifier = Modifier.widthIn(max = WalletGrid.MaxContent - WalletGrid.Edge * 2)
+                                .fillMaxWidth().aspectRatio(1.62f),
+                            draftPhoto = frontBitmap.takeIf { frontCoverUri != null }
+                        )
+                    }
                     WalletFormField(cardName,onCardNameChange,"Название",modifier=Modifier.padding(horizontal=WalletGrid.Edge))
 
 
@@ -742,28 +750,5 @@ fun CardInputSection(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DraftPlastic(name:String,tone:Int,bitmap:android.graphics.Bitmap?,uri:Uri?,asset:String?){
-    val context=LocalContext.current
-    val illustrated=rememberMascotStyle()
-    val art=remember(asset,uri,illustrated){if(illustrated&&uri==null)MascotCatalog.art(context,asset) else null}
-    val background=art?.background ?: (tone or 0xff000000.toInt())
-    val foreground=Color(art?.foreground?:WalletPalette.cardForeground(background))
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge).aspectRatio(1.62f).clip(WalletShapes.large).background(Color(background)).border(1.dp,foreground.copy(alpha=0.15f),WalletShapes.large)){
-        val width=maxWidth
-        if(art!=null){
-            MatteCardBackground(art.material,Modifier.fillMaxSize())
-            AsyncImage(model="file:///android_asset/"+art.mascotPath,contentDescription=null,contentScale=ContentScale.Fit,
-                modifier=Modifier.align(Alignment.CenterEnd).padding(end=width*0.027f).size(width*0.60f))
-        }else if(bitmap!=null){
-            Image(bitmap.asImageBitmap(),null,contentScale=ContentScale.Crop,modifier=Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha=0.56f),Color.Transparent))))
-        }
-        Text(name.ifBlank{"Название карты"},modifier=Modifier.align(Alignment.TopStart).fillMaxWidth(if(art!=null||bitmap!=null)0.58f else 0.9f).padding(start=width*0.06f,end=8.dp,top=if(art!=null)width*0.105f else width*0.06f),
-            color=if(art==null&&bitmap!=null)Color.White else foreground,fontWeight=FontWeight.Bold,
-            fontSize=(width.value*0.073f).coerceIn(21f,28f).sp,maxLines=3,overflow=TextOverflow.Ellipsis)
     }
 }

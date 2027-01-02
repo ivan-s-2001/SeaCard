@@ -2,7 +2,6 @@ package ru.merrcurys.seacard.features.wallet
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -59,15 +58,15 @@ internal fun SharedCardFace(
     face: WalletFace, star: Boolean, modifier: Modifier = Modifier,
     onImageReady: () -> Unit = {}, onMetrics: (FaceMetrics) -> Unit = {},
     attachmentProgress: Float = 0f, folded: Boolean = false, inDeck: Boolean = false,
-    visibleFraction: () -> Float = { 1f }
+    visibleFraction: () -> Float = { 1f }, draftPhoto: android.graphics.Bitmap? = null
 ) {
     val context = LocalContext.current
     val art = remember(face.frontCoverPath, face.live) {
         MascotCatalog.art(context, face.frontCoverPath)
             ?: face.live?.let { MascotArt(it.file, MatteCardColors.of(it.color)) }
     }
-    val model = remember(face.frontCoverPath, art) {
-        art?.let { "file:///android_asset/" + it.mascotPath }
+    val model = remember(face.frontCoverPath, art, draftPhoto) {
+        draftPhoto ?: art?.let { "file:///android_asset/" + it.mascotPath }
             ?: face.frontCoverPath?.let { if (it.startsWith("cards/")) "file:///android_asset/$it" else File(it) }
     }
     val colors = remember(art, face.color) { art?.material ?: MatteCardColors.of(face.color) }
@@ -140,7 +139,13 @@ internal fun SharedCardFace(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (star) Icon(Icons.Default.Star, "Избранная карта", Modifier.size(16.dp), tint = ink)
                     FormatMark(face, ink, Modifier.size(18.dp))
-                    Text(face.caption, fontSize = 13.sp, lineHeight = 17.sp, color = ink, maxLines = 2,
+                    val captionSpace = width * textFraction - inset - 8.dp - 23.dp - (if (star) 21.dp else 0.dp)
+                    val label = when {
+                        face.live == null || captionSpace.value >= 134f * density.fontScale -> face.caption
+                        face.live.pdf417 -> "Код онлайн"
+                        else -> "QR онлайн"
+                    }
+                    Text(label, fontSize = 13.sp, lineHeight = 17.sp, color = ink, maxLines = 2,
                         fontWeight = FontWeight.Medium, overflow = TextOverflow.Ellipsis)
                 }
             }

@@ -27,7 +27,7 @@ internal fun storeKeys(name: String, asset: String?): List<String> = buildList {
 }.map(::searchKey).distinct()
 
 /** Never expose the payload of a QR, a note, or the full number in a search result. */
-internal fun Card.lastDigits(): String? {
+internal fun lastDigits(type: String, code: String): String? {
     if (type == "none" || code.length !in 5..40) return null
     if (!code.all { it in '0'..'9' || it == ' ' || it == '-' }) return null
     val digits = code.filter(Char::isDigit)
@@ -35,14 +35,9 @@ internal fun Card.lastDigits(): String? {
 }
 
 internal class WalletItem(val card: Card, val favorite: Boolean) {
-    private val lastDigits = card.lastDigits()
+    private val lastDigits = lastDigits(card.type, card.code)
     private val keys = storeKeys(card.name, card.frontCoverPath?.takeIf { it.startsWith("cards/") }?.removePrefix("cards/"))
-    val caption = when {
-        card.type == "none" -> "Без кода"
-        lastDigits != null -> "•• $lastDigits"
-        card.type == "qr" -> "QR-код"
-        else -> "Штрихкод"
-    }
+    val caption get() = localCaption(card.type, lastDigits)
     fun matches(key: String) = key.isEmpty() || keys.any { key in it } || key == lastDigits
 }
 

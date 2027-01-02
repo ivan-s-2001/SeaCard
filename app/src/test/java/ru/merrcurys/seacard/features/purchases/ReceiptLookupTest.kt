@@ -14,6 +14,11 @@ class ReceiptLookupTest {
     @Test fun mismatchedAndIncompleteResponsesRejected(){
         listOf(response.replace("12550","12551"),response.replace("1234567890,","1234567891,"),response.replace("20:45:45","20:46:00"),"{\"code\":2}","{\"code\":1}").forEach{assertTrue(runCatching{ReceiptLookup.decode(it,fiscal)}.isFailure)}
     }
+    @Test fun exportedResponseAndNetworkUseTheSameChecks() {
+        assertEquals(ReceiptLookup.decode(response, fiscal), ReceiptImport.forPurchase(response, fiscal))
+        assertTrue(ReceiptImport.read(response.replace("\"code\":1", "\"code\":0")).isEmpty())
+    }
+
     @Test fun matchedBrandsAndUnknownKeepIdentity(){
         assertEquals("pyaterochka.webp",ReceiptShopBrand.match("ООО «Агроторг»")?.file)
         assertEquals("magnit.webp",ReceiptShopBrand.match("АО Тандер")?.file)

@@ -16,9 +16,7 @@ internal object ReceiptLookup {
         val root = JSONObject(response)
         if (root.optInt("code") != 1) throw IllegalStateException("Чек пока не получен или исчерпан лимит сервиса")
         val receipt = root.optJSONObject("data")?.optJSONObject("json") ?: throw IllegalStateException("Сервис не вернул состав чека")
-        val detail = ReceiptImport.read(receipt.toString()).singleOrNull() ?: throw IllegalStateException("Не удалось прочитать позиции чека")
-        require(detail.fiscal.key == expected.key && detail.fiscal.operation == expected.operation && detail.fiscal.kopecks == expected.kopecks && detail.fiscal.time.withSecond(0).withNano(0) == expected.time.withSecond(0).withNano(0)) { "Ответ не совпадает с QR чека" }
-        return detail
+        return ReceiptImport.forPurchase(receipt.toString(), expected)
     }
     fun fetch(fiscal: FiscalReceipt, token: String): DetailedReceipt {
         require(token.isNotBlank() && token.length <= 512)

@@ -30,4 +30,19 @@ class WalletFaceTest {
         assertTrue(WalletFace(LiveShop.X5).square)
         assertEquals("Динамический QR", WalletFace(LiveShop.X5).caption)
     }
+
+    @Test fun previewMatchesSavedCardAndNeverRetainsRawPayload() {
+        for (type in listOf("none", "qr", "code128", "aztec", "datamatrix")) {
+            for (code in listOf("1234567890128", "AA-BB-CC")) {
+                val draft = WalletFace.draft("Лента", type, code, 0, "cards/lenta.webp")
+                val saved = local(code, type)
+                assertEquals(saved.caption, draft.caption)
+                assertEquals(saved.name, draft.name)
+                assertEquals(saved.frontCoverPath, draft.frontCoverPath)
+                assertFalse(draft.caption.contains(code))
+                assertNull(draft.card)
+                assertNull(draft.live)
+            }
+        }
+    }
 }
