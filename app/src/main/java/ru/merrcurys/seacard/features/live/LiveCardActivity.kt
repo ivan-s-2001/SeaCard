@@ -56,6 +56,11 @@ import ru.merrcurys.seacard.core.design.SeaCardTheme
 import ru.merrcurys.seacard.core.prefs.SettingsKeys
 import ru.merrcurys.seacard.core.design.wallet.*
 
+internal fun android.view.Window.applyCheckoutCapturePolicy(stage: Stage) {
+    val flag = WindowManager.LayoutParams.FLAG_SECURE
+    setFlags(if (stage == Stage.SITE) flag else 0, flag)
+}
+
 internal fun LiveShop.openCard(context: Context, origin: CardMotionOrigin? = null) {
     val intent = Intent(context, LiveCardActivity::class.java).putExtra("shop", name)
     origin?.writeTo(intent)
@@ -70,13 +75,14 @@ class LiveCardActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val shop = LiveShop.entries.firstOrNull { it.name == intent.getStringExtra("shop") }
             ?: return finish()
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val session = LiveSession(this, shop, lifecycleScope)
         current = session
         val source = if (savedInstanceState == null) CardMotionOrigin.from(intent) else null
         val animate = savedInstanceState == null && session.linked && ValueAnimator.areAnimatorsEnabled()
         setContent {
             SeaCardTheme(transparent = animate) {
+                // Allow screenshots of native loyalty tickets; protect only the store's sign-in page.
+                SideEffect { window.applyCheckoutCapturePolicy(session.stage) }
                 // Keep screen brightness stable across a refresh of an already linked card.
                 val visible = (session.stage == Stage.CODE && session.code != null) ||
                     (session.linked && session.stage==Stage.LOADING)

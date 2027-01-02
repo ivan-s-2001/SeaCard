@@ -32,7 +32,7 @@ import org.junit.runner.RunWith
 import ru.merrcurys.seacard.core.design.SeaCardTheme
 import ru.merrcurys.seacard.core.design.wallet.WalletGrid
 
-/** Only synthetic codes in the test activity. Real card activities keep FLAG_SECURE. */
+/** Only synthetic codes in the test activity. Tests never open a real store account. */
 @RunWith(AndroidJUnit4::class)
 class NativeTicketTest {
     @get:Rule val ui = createComposeRule()
