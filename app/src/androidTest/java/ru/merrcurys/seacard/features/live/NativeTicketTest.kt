@@ -5,7 +5,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import ru.merrcurys.seacard.features.quick.CardMotionOrigin
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
@@ -162,5 +167,40 @@ class NativeTicketTest {
         ui.onNodeWithTag("live-balance").performScrollTo().assertTextEquals("0").assertIsDisplayed()
         ui.onNodeWithContentDescription("Динамический штрихкод Лента").assertIsDisplayed()
         assertEquals(payload,displayedValue())
+    }
+
+    @Test fun liveMotionSettlesAndOnlyCommitsADeliberateDownwardDrag() {
+        val code = LiveReader.decode(LiveShop.MAGNIT, JSONObject().put("state", "ready")
+            .put("identifier", "001122334455").put("temporary", "000001")) as LiveReply.Code
+        val closed = AtomicBoolean()
+        lateinit var motion: LiveTicketMotion
+        ui.setContent {
+            SeaCardTheme {
+                val density = LocalDensity.current.density
+                val scope = rememberCoroutineScope()
+                motion = remember { LiveTicketMotion(CardMotionOrigin(36, 380, 568, 351, 176), density) }
+                LaunchedEffect(motion) { motion.open() }
+                Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
+                    .padding(WalletGrid.Edge)) {
+                    LiveTicket(LiveShop.MAGNIT, code, true, motion = motion,
+                        close = { scope.launch { motion.close(true) { closed.set(true) } } }) {}
+                }
+            }
+        }
+        ui.waitUntil(10_000) { motion.interactive && motion.attachment == 1f }
+        assertEquals("E001122334455T000001", displayedValue())
+        ui.onNodeWithTag("live-face").performTouchInput {
+            swipe(center, center + Offset(0f, 35.dp.toPx()))
+        }
+        ui.waitForIdle()
+        check(!closed.get())
+        ui.onNodeWithTag("live-face").performTouchInput { swipeLeft() }
+        ui.waitForIdle()
+        check(!closed.get())
+        ui.onNodeWithTag("live-face").performTouchInput {
+            swipe(Offset(center.x, 12.dp.toPx()), Offset(center.x, 142.dp.toPx()))
+        }
+        ui.waitUntil(10_000) { closed.get() }
+        check(motion.background == 0f)
     }
 }

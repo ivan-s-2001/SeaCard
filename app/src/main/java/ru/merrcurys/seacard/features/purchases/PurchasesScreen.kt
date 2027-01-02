@@ -11,10 +11,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,25 +38,6 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@Composable
-fun WalletMainTabs(purchases:Boolean,onCards:()->Unit,onPurchases:()->Unit){
-    Column(Modifier.fillMaxWidth()){
-        HorizontalDivider(color=Border)
-        Row(Modifier.fillMaxWidth().heightIn(min=56.dp).selectableGroup(),verticalAlignment=Alignment.CenterVertically){
-            MainTab("Карты",Icons.Default.CreditCard,!purchases,onCards,Modifier.weight(1f).testTag("tab-cards"))
-            MainTab("Покупки",Icons.Default.ReceiptLong,purchases,onPurchases,Modifier.weight(1f).testTag("tab-purchases"))
-        }
-    }
-}
-@Composable
-private fun MainTab(label:String,icon:ImageVector,selected:Boolean,onClick:()->Unit,modifier:Modifier){
-    Row(modifier.heightIn(min=56.dp).selectable(selected=selected,role=Role.Tab,onClick=onClick).padding(horizontal=8.dp),
-        horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-        Icon(icon,null,tint=if(selected)Accent else Muted,modifier=Modifier.size(22.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label,color=if(selected)Accent else Muted,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,maxLines=1)
-    }
-}
 private fun money(kopecks:Long):String=NumberFormat.getCurrencyInstance(Locale.forLanguageTag("ru-RU")).format(BigDecimal.valueOf(kopecks,2))
 private val dateFormat=DateTimeFormatter.ofPattern("d MMMM, HH:mm",Locale.forLanguageTag("ru-RU"))
 
@@ -141,10 +118,7 @@ fun PurchasesScreen(onCards:()->Unit){
         Box(Modifier.fillMaxSize().background(Bg),contentAlignment=Alignment.TopCenter){
             Scaffold(modifier=Modifier.widthIn(max=WalletGrid.MaxContent).fillMaxSize(),containerColor=Bg,contentWindowInsets=WindowInsets.safeDrawing,
                 topBar={TopAppBar(title={WalletTitle("Мои покупки",large=true)},actions={IconButton(onClick={manual=true},modifier=Modifier.testTag("receipt-manual-top")){Icon(Icons.Default.Edit,"Ввести QR вручную")};Box{IconButton(onClick={toolsMenu=true}){Icon(Icons.Default.MoreVert,"Инструменты покупок")};DropdownMenu(expanded=toolsMenu,onDismissRequest={toolsMenu=false}){DropdownMenuItem(text={Text("Получение состава чека")},onClick={toolsMenu=false;secret="";setupLookup=true});DropdownMenuItem(text={Text("Импортировать чеки JSON")},onClick={toolsMenu=false;importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream"))})}}},colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg,titleContentColor=Ink,actionIconContentColor=Ink))},
-                bottomBar={Surface(color=Bg,modifier=Modifier.navigationBarsPadding()){Column{
-                    WalletPrimaryButton(onClick={scan()},modifier=Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S)){Icon(Icons.Default.QrCodeScanner,null);Spacer(Modifier.width(10.dp));Text("Сканировать чек",fontSize=16.sp)}
-                    WalletMainTabs(true,onCards,{})
-                }}}
+                bottomBar={WalletDock(purchases = true, onCards = onCards, onPurchases = {}, onAction = ::scan)}
             ){insets->
                 LazyColumn(Modifier.fillMaxSize().padding(insets).testTag("purchases-list"),contentPadding=PaddingValues(WalletGrid.Edge),verticalArrangement=Arrangement.spacedBy(WalletGrid.M)){
                     item{

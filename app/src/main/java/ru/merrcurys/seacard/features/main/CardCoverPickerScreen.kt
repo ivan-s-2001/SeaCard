@@ -96,8 +96,8 @@ fun CardCoverPickerScreen(
                 coverList = emptyList()
             } finally { loading=false }
         }
-        val ruCollator = Collator.getInstance(Locale.forLanguageTag("ru")).apply { strength = Collator.PRIMARY }
-        val enCollator = Collator.getInstance(Locale.ENGLISH).apply { strength = Collator.PRIMARY }
+        val ruCollator = remember { Collator.getInstance(Locale.forLanguageTag("ru")).apply { strength = Collator.PRIMARY } }
+        val enCollator = remember { Collator.getInstance(Locale.ENGLISH).apply { strength = Collator.PRIMARY } }
         val filteredCovers = remember(coverList, searchQuery, currentSortType, localOnly,localCatalog) {
             val normQuery = searchKey(searchQuery)
             coverList
@@ -164,10 +164,8 @@ fun CardCoverPickerScreen(
                 ) {
                     WalletSearchField(searchQuery,{searchQuery=it},"Найти магазин",
                         Modifier.padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S))
-                    Row(Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        FilterChip(selected=localOnly,onClick={localOnly=true},label={Text("Рыбинск")})
-                        FilterChip(selected=!localOnly,onClick={localOnly=false},label={Text("Все обложки")})
-                    }
+                    WalletSegments("Рыбинск", "Все обложки", !localOnly, { localOnly = !it },
+                        modifier = Modifier.padding(horizontal = WalletGrid.Edge, vertical = WalletGrid.XS))
                     if(loading){
                         Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
                     } else if (filteredCovers.isEmpty()) {

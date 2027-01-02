@@ -39,4 +39,19 @@ class TicketMotionTest {
         assertEquals(1f,fallback.backdrop,0.001f)
         assertEquals(0f,fallback.tools,0.001f)
     }
+
+    @Test fun fingerTrackingIsContinuousAndOvertravelIsDamped() {
+        val threshold = 160f
+        assertEquals(0f, TicketMotion.dragOffset(-10f, threshold), .001f)
+        for (i in 1..900) {
+            val step = TicketMotion.dragOffset(i.toFloat(), threshold) -
+                TicketMotion.dragOffset(i - 1f, threshold)
+            assertTrue(step > 0f && step < 1f)
+            if (i > threshold) assertTrue(step < .5f)
+        }
+        for (anchored in listOf(true, false)) {
+            assertTrue(TicketMotion.closeMillis(anchored, .35f) < TicketMotion.closeMillis(anchored, 1f))
+            assertTrue(TicketMotion.closeMillis(anchored, 1f) < TicketMotion.openMillis(anchored))
+        }
+    }
 }

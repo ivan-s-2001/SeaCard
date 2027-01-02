@@ -398,6 +398,7 @@ class MainActivity : ComponentActivity() {
                             onChooseCover={viewModel.selectTab(TabSelection.All);viewModel.setShowCoverPicker(true)},
                             onManage={showManager=true},
                             onSettings={settingsLauncher.launch(Intent(context,SettingsActivity::class.java))},
+                            onFavoritesChanged={walletFavorites=QuickFavorites.ids(this@MainActivity)},
                             onPurchases={showPurchases=true}
                         ) }
                     } else {

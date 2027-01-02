@@ -27,7 +27,7 @@ internal fun storeKeys(name: String, asset: String?): List<String> = buildList {
 }.map(::searchKey).distinct()
 
 /** Never expose the payload of a QR, a note, or the full number in a search result. */
-private fun Card.lastDigits(): String? {
+internal fun Card.lastDigits(): String? {
     if (type == "none" || code.length !in 5..40) return null
     if (!code.all { it in '0'..'9' || it == ' ' || it == '-' }) return null
     val digits = code.filter(Char::isDigit)
