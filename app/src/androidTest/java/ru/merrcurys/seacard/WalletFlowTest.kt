@@ -218,6 +218,11 @@ class WalletFlowTest {
                     }
                 }
                 onView(withText(digits)).check(matches(isDisplayed()))
+                onView(withText(name)).check { view, _ ->
+                    check(view is android.widget.TextView && view.lineCount == 1 && view.layout.getEllipsisCount(0) == 0) {
+                        "Название магазина должно помещаться целиком"
+                    }
+                }
                 if (name == "Пятёрочка") capture(c, "local-checkout")
                 androidx.test.espresso.Espresso.pressBack()
                 ui.waitUntil(15_000) { ui.onAllNodesWithText(name).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }

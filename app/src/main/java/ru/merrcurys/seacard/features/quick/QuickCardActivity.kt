@@ -11,6 +11,8 @@ import android.view.View
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.text.TextUtils
+import android.text.TextPaint
+import android.util.TypedValue
 import androidx.core.widget.TextViewCompat
 import android.animation.ValueAnimator
 import android.animation.Animator
@@ -172,7 +174,7 @@ class QuickCardActivity : ComponentActivity() {
             } else toggleFavorite(it.id)
         }}}
         shortcut = action("Ярлык").apply { setOnClickListener { card?.let { pin(it) } } }
-        quickTools.addView(favorite,LinearLayout.LayoutParams(0,-1,1f).apply{rightMargin=dp(4)})
+        quickTools.addView(favorite,LinearLayout.LayoutParams(0,-1,1.25f).apply{rightMargin=dp(4)})
         quickTools.addView(shortcut,LinearLayout.LayoutParams(0,-1,1f).apply{leftMargin=dp(4)})
         root.addView(quickTools,LinearLayout.LayoutParams(ticketWidth,-2).apply { topMargin=dp(12) })
         if(!compact)root.addView(View(this),LinearLayout.LayoutParams(-1,0,1f))
@@ -281,10 +283,32 @@ class QuickCardActivity : ComponentActivity() {
         val remaining = resources.configuration.screenHeightDp - faceHeightDp - 284
         return minOf(ideal, remaining.coerceAtLeast(if (square) 206 else 164))
     }
-    private fun updateHeaderWidth(containerWidth:Int=brandHeader.width){
-        if(containerWidth<=0)return
-        brandLogo.layoutParams=(brandLogo.layoutParams as FrameLayout.LayoutParams).apply{width=(containerWidth*0.48f).toInt()}
-        titleView.layoutParams=(titleView.layoutParams as FrameLayout.LayoutParams).apply{width=if(headerHasArt)(containerWidth*0.55f).toInt() else containerWidth}
+    private fun updateHeaderWidth(containerWidth: Int = brandHeader.width) {
+        if (containerWidth <= 0) return
+        val metrics = resources.displayMetrics
+        fun sp(value: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, metrics)
+        val paint = TextPaint(titleView.paint).apply { textSize = sp(29f) }
+        val words = titleView.text.toString().trim().split(Regex("\\s+"))
+        val wordWidth = words.maxOfOrNull { paint.measureText(it) }?.coerceAtLeast(1f) ?: 1f
+        val padding = titleView.paddingLeft + titleView.paddingRight + dp(3)
+        // Let long names borrow some of the illustration's width before reducing type.
+        val comfort = (wordWidth * sp(21f) / paint.textSize).toInt() + padding
+        val width = if (headerHasArt) comfort.coerceIn(
+            (containerWidth * .55f).toInt(), (containerWidth * .66f).toInt()
+        ) else containerWidth
+        val available = (width - padding).coerceAtLeast(1)
+        val minPx = sp(15f).toInt().coerceAtLeast(1)
+        val wordLimit = (paint.textSize * available / wordWidth).toInt()
+        val maxPx = wordLimit.coerceIn(minPx + 1, paint.textSize.toInt())
+        // Multi-line auto-sizing alone allows Android to split a single store name mid-word.
+        titleView.maxLines = if (words.size == 1 && wordLimit >= minPx) 1 else 3
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+            titleView, minPx, maxPx, 1, TypedValue.COMPLEX_UNIT_PX
+        )
+        titleView.layoutParams = (titleView.layoutParams as FrameLayout.LayoutParams).apply { this.width = width }
+        brandLogo.layoutParams = (brandLogo.layoutParams as FrameLayout.LayoutParams).apply {
+            this.width = (containerWidth - width - dp(6)).coerceAtLeast(1)
+        }
     }
     private fun prepareLoading(){
         card=null;scanReady=false;headerHasArt=false

@@ -108,11 +108,27 @@ jobs:
           "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$apk" | head -20
           mkdir -p dist
           cp "$apk" dist/Kartenok-preview.apk
-          ./gradlew --no-daemon :app:assembleMerrcurysRelease -PabiSplits=true -PabiFilter=arm64-v8a
+          # A new CI runner can sign with a different temporary key. Let testers
+          # keep all data in the installed wallet while trying the PR on the phone.
+          tasks=(:app:assembleMerrcurysRelease)
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            tasks+=(:app:assembleExampleRelease)
+          fi
+          ./gradlew --no-daemon "${tasks[@]}" -PabiSplits=true -PabiFilter=arm64-v8a
           arm="$(find app/build/outputs/apk/merrcurys/release -name '*arm64-v8a*.apk' -print -quit)"
           test -s "$arm"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$arm"
-          for device in "$arm" wear/build/outputs/apk/debug/wear-debug.apk; do
+          packages=("$arm" wear/build/outputs/apk/debug/wear-debug.apk)
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            alternate="$(find app/build/outputs/apk/example/release -name '*arm64-v8a*.apk' -print -quit)"
+            test -s "$alternate"
+            "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$alternate"
+            "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$alternate" > "$RUNNER_TEMP/alternate-info.txt"
+            grep -Fq "name='com.example.seacard.quick'" "$RUNNER_TEMP/alternate-info.txt"
+            cp "$alternate" dist/Kartenok-parallel-arm64.apk
+            packages+=("$alternate")
+          fi
+          for device in "${packages[@]}"; do
             "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$device" > "$RUNNER_TEMP/package-info.txt"
             grep -Fq "application-label:'Картёнок'" "$RUNNER_TEMP/package-info.txt"
             if grep -Fq "android.permission.INTERNET" "$RUNNER_TEMP/package-info.txt"; then
