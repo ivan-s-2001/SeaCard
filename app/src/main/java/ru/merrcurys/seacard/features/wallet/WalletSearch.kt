@@ -17,9 +17,8 @@ internal fun storeKeys(name: String, asset: String?): List<String> = buildList {
         add(asset.substringBeforeLast('.'))
     }
     when (asset) {
-        "pyaterochka.webp" -> addAll(listOf("пятерка", "5ка", "x5 id", "х5"))
-        "perekrestok.webp", "x5.webp" -> addAll(listOf("x5 id", "х5"))
-        "magnit.webp" -> add("Магнит ID")
+        "pyaterochka.webp" -> addAll(listOf("пятерка", "5ка", "x5", "х5"))
+        "perekrestok.webp", "x5.webp" -> addAll(listOf("x5", "х5"))
         "zolotoeyabloco.webp" -> addAll(listOf("зя", "gold apple"))
     }
 }.map(::searchKey).distinct()
@@ -32,29 +31,23 @@ private fun Card.lastDigits(): String? {
     return digits.takeIf { it.length >= 5 }?.takeLast(4)
 }
 
-internal class WalletItem(val face: WalletFace, val favorite: Boolean) {
-    private val lastDigits = (face as? WalletFace.Local)?.card?.lastDigits()
-    private val keys = storeKeys(face.name, face.frontCoverPath?.takeIf { it.startsWith("cards/") }?.removePrefix("cards/"))
+internal class WalletItem(val card: Card, val favorite: Boolean) {
+    private val lastDigits = card.lastDigits()
+    private val keys = storeKeys(card.name, card.frontCoverPath?.takeIf { it.startsWith("cards/") }?.removePrefix("cards/"))
     val caption = when {
-        face is WalletFace.Linked -> "Онлайн"
-        face.type == "none" -> "Без кода"
+        card.type == "none" -> "Без кода"
         lastDigits != null -> "•• $lastDigits"
-        face.type == "qr" -> "QR-код"
+        card.type == "qr" -> "QR-код"
         else -> "Штрихкод"
     }
     fun matches(key: String) = key.isEmpty() || keys.any { key in it } || key == lastDigits
 }
 
-/** Preserve custom order within the two groups. An online and a saved card can share a name. */
-internal fun walletItems(
-    cards: List<Card>, favorites: List<Long>, online: Set<String>, onlineFavorites: Set<String>
-): List<WalletItem> {
+/** Favorites follow widget order. All other cards keep the user's sorting. */
+internal fun walletItems(cards: List<Card>, favorites: List<Long>): List<WalletItem> {
     val byId = cards.associateBy { it.id }
-    val linked = OnlineWalletCard.entries.filter { it.name in online }
     return buildList {
-        favorites.distinct().mapNotNull(byId::get).forEach { add(WalletItem(WalletFace.Local(it), true)) }
-        linked.filter { it.name in onlineFavorites }.forEach { add(WalletItem(WalletFace.Linked(it), true)) }
-        cards.filterNot { it.id in favorites }.forEach { add(WalletItem(WalletFace.Local(it), false)) }
-        linked.filterNot { it.name in onlineFavorites }.forEach { add(WalletItem(WalletFace.Linked(it), false)) }
+        favorites.distinct().mapNotNull(byId::get).forEach { add(WalletItem(it, true)) }
+        cards.filterNot { it.id in favorites }.forEach { add(WalletItem(it, false)) }
     }
 }

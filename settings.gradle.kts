@@ -25,6 +25,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SeaCard"
+rootProject.name = "Kartenok"
 include(":app")
 include(":wear")

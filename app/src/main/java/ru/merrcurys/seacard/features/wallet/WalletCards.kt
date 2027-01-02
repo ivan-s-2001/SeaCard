@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ru.merrcurys.seacard.domain.entity.Card
 import coil.compose.AsyncImage
 import java.io.File
 import ru.merrcurys.seacard.core.design.wallet.*
@@ -50,12 +51,8 @@ import ru.merrcurys.seacard.core.design.wallet.*
             onSuccess={loaded=true},onError={loaded=false})
     }
 }
-internal val WalletFace.openLabel: String
-    get() = when {
-        this is WalletFace.Linked -> "Открыть онлайн-карту"
-        type == "none" -> "Открыть карту"
-        else -> "Открыть код"
-    }
+private val Card.openLabel: String
+    get() = if (type == "none") "Открыть карту" else "Открыть код"
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -64,7 +61,7 @@ internal fun WalletCardRow(
     onManage: () -> Unit, onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val card = item.face
+    val card = item.card
     val model = card.frontCoverPath?.let {
         if (it.startsWith("cards/")) "file:///android_asset/" + MascotCatalog.cover(context, it, illustrated) else File(it)
     }
@@ -93,7 +90,7 @@ internal fun WalletCardRow(
 
 /** Full card faces with exactly one exposed, clickable header per overlapping card. */
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun WalletDeck(cards:List<WalletItem>,illustrated:Boolean,modifier:Modifier=Modifier,onManage:(WalletFace)->Unit,onCard:(WalletFace,CardMotionOrigin?)->Unit) {
+@Composable internal fun WalletDeck(cards:List<WalletItem>,illustrated:Boolean,modifier:Modifier=Modifier,onManage:(Card)->Unit,onCard:(Card,CardMotionOrigin?)->Unit) {
     val context=LocalContext.current
     val screenHeight=LocalConfiguration.current.screenHeightDp
     val density=LocalDensity.current
@@ -103,16 +100,16 @@ internal fun WalletCardRow(
         val exposed=((screenHeight-faceHeight.value-375f)/(cards.size-1).coerceAtLeast(1)).coerceIn(76f,100f).dp
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(exposed-faceHeight)) {
             cards.forEachIndexed { index, item ->
-                val card = item.face
+                val card = item.card
                 val star = item.favorite
-                key(card.key){
+                key(card.id){
                     val front=index==cards.lastIndex
                     val art=if(illustrated) MascotCatalog.art(context,card.frontCoverPath) else null
                     val tone=Color(art?.background?:WalletPalette.cardTone(card.color))
                     val foreground=Color(art?.foreground?:WalletPalette.cardForeground(WalletPalette.cardTone(card.color)))
                     val interaction=remember{MutableInteractionSource()}
                     val pressed by interaction.collectIsPressedAsState()
-                    val origin=remember(card.key){arrayOfNulls<CardMotionOrigin>(1)}
+                    val origin=remember(card.id){arrayOfNulls<CardMotionOrigin>(1)}
                     val pressScale by animateFloatAsState(if(pressed)0.991f else 1f,spring(dampingRatio=0.85f,stiffness=700f),label="card-press")
                     // The click target is exactly the exposed header, not the obscured full face.
                     // Otherwise Compose/accessibility taps the center of the hidden card and opens its neighbour.
@@ -189,9 +186,8 @@ private fun FaceCaption(item: WalletItem, tone: Color, modifier: Modifier = Modi
     val ink = Color(WalletPalette.cardForeground(tone.toArgb()))
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         val icon = when {
-            item.face is WalletFace.Linked -> Icons.Default.Wifi
-            item.face.type == "none" -> Icons.Default.CreditCard
-            item.face.type == "qr" -> Icons.Default.QrCode2
+            item.card.type == "none" -> Icons.Default.CreditCard
+            item.card.type == "qr" -> Icons.Default.QrCode2
             else -> Icons.Default.QrCodeScanner
         }
         Icon(icon, null, Modifier.size(16.dp), tint = ink)

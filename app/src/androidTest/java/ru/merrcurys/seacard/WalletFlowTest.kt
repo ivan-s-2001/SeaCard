@@ -1,7 +1,6 @@
 package ru.merrcurys.seacard
 
 import android.graphics.Color
-import android.graphics.Bitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import androidx.compose.ui.test.*
@@ -100,15 +99,11 @@ class WalletFlowTest {
             ui.onNodeWithText("Ввести номер").assertIsDisplayed()
             ui.onNodeWithText("X5 ID").assertDoesNotExist()
             ui.onNodeWithText("Магнит ID").assertDoesNotExist()
+            ui.onNodeWithText("Аккаунт магазина").assertDoesNotExist()
+            ui.onNodeWithText("Без штрихкода").assertIsDisplayed()
             capture(c,"add-card")
-            ui.onNodeWithText("Аккаунт магазина").performScrollTo().performClick()
-            ui.onNodeWithText("X5 ID").assertIsDisplayed()
-            ui.onNodeWithText("Магнит ID").performScrollTo().assertIsDisplayed()
-            ui.waitUntil(10_000){listOf("Пятёрочка","Магнит").all{ui.onAllNodesWithTag("cover-ready-"+it,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
-            capture(c,"accounts")
-            ui.onNodeWithContentDescription("Назад к добавлению").performClick()
-            ui.onNodeWithText("Сканировать карту").assertIsDisplayed()
-            ui.onNodeWithText("X5 ID").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Закрыть").performClick()
+            ui.onNodeWithText(name).assertIsDisplayed()
         } finally { if(id in QuickFavorites.ids(c))QuickFavorites.toggle(c,id);runBlocking { dao.deleteById(id) } }
     }
     @Test fun lastDigitsAndFavoriteActionsWorkWithoutOpeningCheckout() {
@@ -189,63 +184,49 @@ class WalletFlowTest {
         }finally{runBlocking{ids.forEach{dao.deleteById(it)}}}
     }
 
-    @Test fun onlineProviderOpensFromWalletAndRemainsReachable(){
-        val prefs=ui.activity.getSharedPreferences("online-wallet-shortcuts",android.content.Context.MODE_PRIVATE)
-        val old=prefs.getStringSet("providers",emptySet()).orEmpty().toSet()
-        val oldFav=prefs.getStringSet("linked-favorites",emptySet()).orEmpty().toSet()
-        val portalPrefs=ui.activity.getSharedPreferences("portal-display",android.content.Context.MODE_PRIVATE)
-        val hadFlag=portalPrefs.contains("card-requested-X5")
-        val oldFlag=portalPrefs.getBoolean("card-requested-X5",false)
-        try {
-            portalPrefs.edit().remove("card-requested-X5").commit()
-            ui.waitUntil(20_000){ui.onAllNodesWithText("Добавить карту").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            ui.onNodeWithText("Добавить карту").performClick()
-            ui.onNodeWithText("Аккаунт магазина").performScrollTo().performClick()
-            ui.onNodeWithText("X5 ID").performClick()
-            ui.waitUntil(20_000){ui.onAllNodesWithTag("portal-section-CARD").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            ui.onNodeWithTag("portal-section-ACCOUNT").assertIsSelected()
-            ui.onNodeWithTag("official-web").assertExists()
-            ui.onNodeWithTag("portal-section-CARD").performClick()
-            ui.onNodeWithTag("portal-section-CARD").assertIsSelected()
-            ui.onNodeWithContentDescription("К кошельку").performClick()
-            ui.waitUntil(20_000){ui.onAllNodesWithText("Пятёрочка").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            ui.onNodeWithText("Перекрёсток").assertIsDisplayed()
-            ui.onNodeWithText("Перекрёсток",useUnmergedTree=true).performSemanticsAction(SemanticsActions.GetTextLayoutResult){get->
-                val results=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-                check(get(results)&&results.single().lineCount==1){"Название магазина не должно разбиваться посреди слова"}
+    @Test fun localRetailCardsOpenTheirOwnSavedNumbersWithoutAnAccount() {
+        val c = ui.activity
+        val dao = DatabaseProvider.get(c).cardDao()
+        val examples = listOf(
+            Triple("Пятёрочка", "pyaterochka", "1234567890128"),
+            Triple("Магнит", "magnit", "5901234123457"),
+            Triple("Перекрёсток", "perekrestok", "4006381333931")
+        )
+        val ids = runBlocking {
+            examples.mapIndexed { i, (name, image, digits) ->
+                dao.insert(CardEntity(name = name, code = digits, type = "ean13", addTime = 100L + i, usageCount = 0,
+                    color = Color.BLUE, frontCoverPath = "cards/$image.webp", backCoverPath = null, note = null))
             }
-            ui.onNodeWithText("Онлайн-карты").assertDoesNotExist()
-            ui.onNodeWithText("Все карты").assertIsDisplayed()
-            capture(ui.activity,"linked-common-deck")
-            ui.onNodeWithText("Пятёрочка").performClick()
-            ui.waitUntil(20_000){ui.onAllNodesWithTag("portal-section-CARD").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            ui.onNodeWithTag("portal-section-ACCOUNT").assertIsSelected()
-            ui.onNodeWithContentDescription("К кошельку").performClick()
-            ui.waitUntil(20_000){ui.onAllNodesWithText("Перекрёсток").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            ui.onNodeWithText("Перекрёсток").performClick()
-            ui.waitUntil(20_000){ui.onAllNodesWithTag("portal-section-CARD").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            check(ui.onAllNodesWithText("Перекрёсток").fetchSemanticsNodes().isNotEmpty())
-            ui.onNodeWithTag("portal-section-ACCOUNT").assertIsSelected()
-            ui.onNodeWithContentDescription("К кошельку").performClick()
-            ui.waitUntil(20_000){ui.onAllNodesWithText("Пятёрочка").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
-            ui.onNodeWithText("Пятёрочка").performSemanticsAction(SemanticsActions.OnLongClick){it()}
-            ui.onNodeWithText("В избранное").performClick()
-            ui.onNodeWithText("Избранное").performClick()
-            ui.onNodeWithText("Избранное").assertIsSelected()
-            ui.onNodeWithText("Пятёрочка").assertIsDisplayed()
-            ui.onNodeWithText("Перекрёсток").assertDoesNotExist()
-            ui.onNodeWithText("Все карты").performClick()
-            ui.onNodeWithText("Все карты").assertIsSelected()
-            ui.onNodeWithText("Пятёрочка").performSemanticsAction(SemanticsActions.OnLongClick){it()}
-            ui.onNodeWithText("Убрать карту").performClick()
-            ui.onNodeWithText("Убрать").performClick()
-            ui.onNodeWithText("Пятёрочка").assertDoesNotExist()
-            ui.onNodeWithText("Перекрёсток").assertIsDisplayed()
+        }
+        try {
+            ui.waitUntil(20_000) {
+                examples.all { (name, _, _) -> ui.onAllNodesWithTag("cover-ready-$name", useUnmergedTree = true)
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            }
+            ui.onNodeWithText("Онлайн").assertDoesNotExist()
+            capture(c, "local-retail")
+            for ((name, _, digits) in examples) {
+                ui.onNodeWithText(name).performClick()
+                val limit = System.currentTimeMillis() + 15_000
+                while (true) {
+                    try {
+                        onView(withContentDescription("Код карты $name")).check(matches(isDisplayed()))
+                        break
+                    } catch (e: Throwable) {
+                        if (System.currentTimeMillis() >= limit) throw e
+                        Thread.sleep(150)
+                    }
+                }
+                onView(withText(digits)).check(matches(isDisplayed()))
+                if (name == "Пятёрочка") capture(c, "local-checkout")
+                androidx.test.espresso.Espresso.pressBack()
+                ui.waitUntil(15_000) { ui.onAllNodesWithText(name).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            }
         } finally {
-            prefs.edit().putStringSet("providers",old).putStringSet("linked-favorites",oldFav).commit()
-            if(hadFlag)portalPrefs.edit().putBoolean("card-requested-X5",oldFlag).commit() else portalPrefs.edit().remove("card-requested-X5").commit()
+            runBlocking { ids.forEach { dao.deleteById(it) } }
         }
     }
+
     @Test fun fullIllustratedCollectionHasOriginalAndSeparateMascot(){
         val context=ui.activity
         val catalog=ru.merrcurys.seacard.core.design.wallet.MascotCatalog

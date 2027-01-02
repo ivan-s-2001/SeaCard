@@ -166,7 +166,7 @@ class QuickCardActivity : ComponentActivity() {
         favorite = action("В избранное").apply { setOnClickListener { card?.let {
             val selected=QuickFavorites.ids(this@QuickCardActivity)
             if(it.id !in selected && selected.size==QuickFavorites.MAX_SLOTS) {
-                android.app.AlertDialog.Builder(this@QuickCardActivity).setTitle("Быстрые карты")
+                android.app.AlertDialog.Builder(this@QuickCardActivity).setTitle(R.string.quick_widget_title)
                     .setMessage("В виджете уже четыре карты. Заменить последнюю?")
                     .setNegativeButton("Отмена",null).setPositiveButton("Заменить"){_,_->toggleFavorite(it.id)}.show()
             } else toggleFavorite(it.id)

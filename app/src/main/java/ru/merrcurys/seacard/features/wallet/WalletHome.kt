@@ -1,6 +1,5 @@
 package ru.merrcurys.seacard.features.wallet
 
-import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -14,7 +13,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -33,14 +31,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ru.merrcurys.seacard.core.design.wallet.*
 import ru.merrcurys.seacard.domain.entity.Card
-import ru.merrcurys.seacard.features.loyalty.OfficialLoyalty
+import ru.merrcurys.seacard.core.prefs.WalletUpgrade
+import androidx.compose.ui.res.stringResource
+import ru.merrcurys.seacard.R
 import ru.merrcurys.seacard.features.quick.CardMotionOrigin
 import ru.merrcurys.seacard.features.quick.QuickFavorites
 import ru.merrcurys.seacard.features.quick.QuickWidgetProvider
 import ru.merrcurys.seacard.features.scan.CardEntry
 import ru.merrcurys.seacard.features.watch.WatchSyncActivity
-
-private enum class AddPage { METHODS, ACCOUNTS }
 
 @Composable
 fun WalletHome(
@@ -51,26 +49,14 @@ fun WalletHome(
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
-    val prefs = remember(context) { context.getSharedPreferences("online-wallet-shortcuts", Context.MODE_PRIVATE) }
-    var online by remember {
-        mutableStateOf(OnlineWalletSelection.normalize(prefs.getStringSet("providers", emptySet()).orEmpty()))
-    }
-    var onlineFavorites by remember {
-        mutableStateOf(prefs.getStringSet("linked-favorites", emptySet()).orEmpty().intersect(online))
-    }
-    fun saveLinked(stores: Set<String>, stars: Set<String>) {
-        online = stores
-        onlineFavorites = stars.intersect(stores)
-        prefs.edit().putStringSet("providers", online).putStringSet("linked-favorites", onlineFavorites).apply()
-    }
+    val prefs = remember(context) { WalletUpgrade.displayPreferences(context) }
     var listMode by remember { mutableStateOf(prefs.getBoolean("list-mode", false)) }
     val largeText = LocalDensity.current.fontScale > 1.15f
     val compactRows = listMode || largeText
     val illustrated = rememberMascotStyle()
     var menu by remember { mutableStateOf(false) }
-    var page by rememberSaveable { mutableStateOf<AddPage?>(null) }
-    var managingKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var removing by rememberSaveable { mutableStateOf<OnlineWalletCard?>(null) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
+    var managingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var replacing by rememberSaveable { mutableStateOf<Long?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
@@ -88,8 +74,8 @@ fun WalletHome(
             resetFilter()
         }
     }
-    val collection = remember(cards, favorites, online, onlineFavorites) {
-        walletItems(cards, favorites, online, onlineFavorites)
+    val collection = remember(cards, favorites) {
+        walletItems(cards, favorites)
     }
     val found = remember(collection, query) {
         val key = searchKey(query)
@@ -97,18 +83,15 @@ fun WalletHome(
     }
     val starred = remember(found) { found.filter { it.favorite } }
     val visible = if (favoritesOnly) starred else found
-    val manage = collection.firstOrNull { it.face.key == managingKey }
+    val manage = collection.firstOrNull { it.card.id == managingId }
 
-    fun open(face: WalletFace, origin: CardMotionOrigin?) {
+    fun open(card: Card, origin: CardMotionOrigin?) {
         focus.clearFocus()
-        when (face) {
-            is WalletFace.Local -> onCard(face.card, origin)
-            is WalletFace.Linked -> face.card.provider.open(context, face.card.storefront)
-        }
+        onCard(card, origin)
     }
-    fun manageCard(face: WalletFace) {
+    fun manageCard(card: Card) {
         focus.clearFocus()
-        managingKey = face.key
+        managingId = card.id
     }
     BackHandler(enabled = query.isNotEmpty() || favoritesOnly) {
         if (query.isNotEmpty()) {
@@ -119,7 +102,8 @@ fun WalletHome(
     }
 
     WalletScaffold(
-        title = "Мои карты",
+        title = stringResource(R.string.app_name),
+        brand = true,
         actions = {
             if (!largeText && collection.isNotEmpty()) {
                 IconButton(onClick = {
@@ -140,7 +124,7 @@ fun WalletHome(
                         onClick = {
                             menu = false
                             if (!QuickWidgetProvider.pin(context)) Toast.makeText(context,
-                                "Добавьте виджет «Быстрые карты» в меню рабочего стола", Toast.LENGTH_LONG).show()
+                                "Добавьте виджет «Картёнок · Избранное» на рабочий стол", Toast.LENGTH_LONG).show()
                         })
                     DropdownMenuItem(text = { Text("Часы") }, leadingIcon = { Icon(Icons.Default.Watch, null) },
                         onClick = { menu = false; context.startActivity(Intent(context, WatchSyncActivity::class.java)) })
@@ -152,7 +136,7 @@ fun WalletHome(
         bottomBar = {
             WalletDock(purchases = false, onSwitch = onPurchases, onAction = {
                 focus.clearFocus()
-                page = AddPage.METHODS
+                showAdd = true
             })
         }
     ) { insets ->
@@ -194,11 +178,11 @@ fun WalletHome(
                             Icons.Default.StarBorder, if (query.isBlank()) "Посмотреть все карты" else "Показать найденные",
                             { favoritesOnly = false; focus.clearFocus() })
                     }
-                    compactRows -> items(visible, key = { it.face.key }) { item ->
+                    compactRows -> items(visible, key = { it.card.id }) { item ->
                         WalletCardRow(item, illustrated, Modifier.animateItem(fadeInSpec = tween(120), fadeOutSpec = null),
-                            onManage = { manageCard(item.face) }, onClick = { open(item.face, null) })
+                            onManage = { manageCard(item.card) }, onClick = { open(item.card, null) })
                     }
-                    else -> items(visible.chunked(8), key = { "deck-" + it.first().face.key }) { deck ->
+                    else -> items(visible.chunked(8), key = { "deck-" + it.first().card.id }) { deck ->
                         WalletDeck(deck, illustrated, onManage = ::manageCard, onCard = ::open)
                     }
                 }
@@ -207,31 +191,17 @@ fun WalletHome(
     }
 
     if (manage != null) {
-        val face = manage.face
-        WalletSheet(face.name, onDismiss = { managingKey = null }) {
+        val card = manage.card
+        WalletSheet(card.name, onDismiss = { managingId = null }) {
             WalletOption(if (manage.favorite) "Убрать из избранного" else "В избранное",
                 if (manage.favorite) Icons.Default.StarBorder else Icons.Default.Star) {
-                managingKey = null
-                when (face) {
-                    is WalletFace.Linked -> {
-                        val key = face.card.name
-                        saveLinked(online, if (manage.favorite) onlineFavorites - key else onlineFavorites + key)
-                    }
-                    is WalletFace.Local -> {
-                        if (!manage.favorite && favorites.size == QuickFavorites.MAX_SLOTS) replacing = face.card.id
-                        else QuickFavorites.toggle(context, face.card.id)
-                    }
-                }
+                managingId = null
+                if (!manage.favorite && favorites.size == QuickFavorites.MAX_SLOTS) replacing = card.id
+                else QuickFavorites.toggle(context, card.id)
             }
-            when (face) {
-                is WalletFace.Local -> WalletOption("О карте", Icons.Default.CreditCard, "Обложка, заметка и редактирование") {
-                    managingKey = null
-                    onDetails(face.card)
-                }
-                is WalletFace.Linked -> WalletOption("Убрать карту", Icons.Default.RemoveCircleOutline, destructive = true) {
-                    managingKey = null
-                    removing = face.card
-                }
+            WalletOption("О карте", Icons.Default.CreditCard, "Обложка, заметка и редактирование") {
+                managingId = null
+                onDetails(card)
             }
         }
     }
@@ -245,63 +215,19 @@ fun WalletHome(
                 replacing = null
             }) { Text("Заменить") } })
     }
-    removing?.let { card ->
-        AlertDialog(onDismissRequest = { removing = null }, title = { Text("Убрать карту из кошелька?") },
-            text = { Text("Карта «${card.title}» исчезнет из кошелька. Аккаунт магазина сохранится.") },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Отмена") } },
-            confirmButton = { TextButton(onClick = {
-                saveLinked(online - card.name, onlineFavorites - card.name)
-                removing = null
-            }) { Text("Убрать", color = MaterialTheme.colorScheme.error) } })
-    }
-    val accounts = page == AddPage.ACCOUNTS
-    if (page != null) WalletSheet(
-        if (accounts) "Аккаунт магазина" else "Добавить карту",
-        onDismiss = { page = null },
-        onBack = if (accounts) ({ page = AddPage.METHODS }) else null,
-        backLabel = "Назад к добавлению"
-    ) {
-        if (!accounts) {
-            fun launch(entry: CardEntry) { page = null; onAdd(entry) }
-            WalletOption("Сканировать карту", Icons.Default.QrCodeScanner, "Камерой телефона") { launch(CardEntry.CAMERA) }
-            WalletOption("Из галереи", Icons.Default.Photo, "Фото или снимок экрана") { launch(CardEntry.GALLERY) }
-            WalletOption("Ввести номер", Icons.Default.Edit) { launch(CardEntry.MANUAL) }
-            WalletOption("Выбрать магазин", Icons.Default.Storefront, "Каталог обложек") {
-                page = null
-                onChooseCover()
-            }
-            WalletOption("Без штрихкода", Icons.Default.CreditCardOff) { launch(CardEntry.NO_CODE) }
-            HorizontalDivider(color = Border)
-            WalletOption("Аккаунт магазина", Icons.Default.Language, "Пятёрочка, Перекрёсток и Магнит") {
-                page = AddPage.ACCOUNTS
-            }
-        } else {
-            Text("Для входа и обновления QR нужен интернет.", style = MaterialTheme.typography.bodyMedium, color = Muted)
-            PartnerProviders.entries.forEach { partner ->
-                val provider = OfficialLoyalty.valueOf(partner.name)
-                val exists = online.containsAll(OnlineWalletSelection.group(provider))
-                Surface(onClick = {
-                    page = null
-                    saveLinked(OnlineWalletSelection.add(online, provider), onlineFavorites)
-                    resetFilter()
-                    provider.open(context)
-                }, shape = WalletShapes.medium, color = Panel) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = WalletGrid.Row).padding(vertical = WalletGrid.S),
-                        horizontalArrangement = Arrangement.spacedBy(WalletGrid.M), verticalAlignment = Alignment.CenterVertically) {
-                        StoreLogo("file:///android_asset/cards/" + partner.logo, partner.title)
-                        Column(Modifier.weight(1f)) {
-                            Text(partner.signInLabel, style = MaterialTheme.typography.titleMedium)
-                            Text(when {
-                                exists -> "Уже в кошельке"
-                                partner == PartnerProviders.X5 -> "Пятёрочка и Перекрёсток"
-                                else -> "Магнит"
-                            }, style = MaterialTheme.typography.bodySmall, color = Muted)
-                        }
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
-                    }
-                }
-            }
+    if (showAdd) WalletSheet("Добавить карту", onDismiss = { showAdd = false }) {
+        fun launch(entry: CardEntry) {
+            showAdd = false
+            onAdd(entry)
         }
+        WalletOption("Сканировать карту", Icons.Default.QrCodeScanner, "Камерой телефона") { launch(CardEntry.CAMERA) }
+        WalletOption("Из галереи", Icons.Default.Photo, "Фото или снимок экрана") { launch(CardEntry.GALLERY) }
+        WalletOption("Ввести номер", Icons.Default.Edit) { launch(CardEntry.MANUAL) }
+        WalletOption("Выбрать магазин", Icons.Default.Storefront, "Каталог обложек") {
+            showAdd = false
+            onChooseCover()
+        }
+        WalletOption("Без штрихкода", Icons.Default.CreditCardOff) { launch(CardEntry.NO_CODE) }
     }
 }
 

@@ -23,7 +23,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import ru.merrcurys.seacard.R
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -97,6 +99,7 @@ internal fun walletKeyboardOpen(): Boolean = WindowInsets.ime.getBottom(LocalDen
 @Composable
 internal fun WalletScaffold(
     title: String,
+    brand: Boolean = false,
     actions: @Composable RowScope.() -> Unit,
     bottomBar: @Composable () -> Unit,
     content: @Composable (PaddingValues) -> Unit
@@ -108,7 +111,17 @@ internal fun WalletScaffold(
             containerColor = Bg, contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 TopAppBar(
-                    title = { WalletTitle(title, large = true) }, actions = actions,
+                    title = {
+                        if (brand) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(WalletGrid.S)) {
+                                if (LocalDensity.current.fontScale <= 1.4f) {
+                                    Image(painterResource(R.drawable.kartenok), null, Modifier.size(36.dp))
+                                }
+                                WalletTitle(title, large = true)
+                            }
+                        } else WalletTitle(title, large = true)
+                    },
+                    actions = actions,
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Bg, titleContentColor = Ink, actionIconContentColor = Ink
                     )
@@ -128,7 +141,6 @@ internal fun WalletScaffold(
 @Composable
 internal fun WalletSheet(
     title: String, onDismiss: () -> Unit,
-    onBack: (() -> Unit)? = null, backLabel: String = "Назад",
     content: @Composable ColumnScope.() -> Unit
 ) {
     val state = rememberBottomSheetState(
@@ -140,16 +152,13 @@ internal fun WalletSheet(
         containerColor = Panel, contentColor = Ink,
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)
     ) {
-        BackHandler(onBack = onBack ?: onDismiss)
+        BackHandler(onBack = onDismiss)
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = WalletGrid.Edge).padding(bottom = WalletGrid.L),
             verticalArrangement = Arrangement.spacedBy(WalletGrid.XS)
         ) {
             Row(Modifier.fillMaxWidth().heightIn(min = WalletGrid.Touch), verticalAlignment = Alignment.CenterVertically) {
-                if (onBack != null) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, backLabel) }
-                }
                 WalletTitle(title, Modifier.weight(1f))
                 IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Закрыть", tint = Muted) }
             }
