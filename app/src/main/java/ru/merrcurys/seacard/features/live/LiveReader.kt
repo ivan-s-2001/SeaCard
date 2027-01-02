@@ -5,6 +5,11 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import android.webkit.WebView
 import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
@@ -97,7 +102,23 @@ internal class LiveReader(private val shop: LiveShop, private val script: String
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
             require(bounds.outMimeType == "image/png" && bounds.outWidth in 64..2048 &&
                 bounds.outWidth == bounds.outHeight)
-            return requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+            val bitmap=requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+            // A successful HTTP/PNG response can still contain a placeholder instead of a QR.
+            // Verify that the exact returned image is scannable; never save the decoded payload.
+            try {
+                val margin=32
+                val width=bitmap.width+2*margin
+                val height=bitmap.height+2*margin
+                val pixels=IntArray(width*height){-1}
+                bitmap.getPixels(pixels,margin*width+margin,width,0,0,bitmap.width,bitmap.height)
+                val result=QRCodeReader().decode(BinaryBitmap(HybridBinarizer(RGBLuminanceSource(width,height,pixels))),
+                    mapOf(DecodeHintType.TRY_HARDER to true))
+                require(result.text.isNotBlank())
+                return bitmap
+            } catch(e:Exception) {
+                bitmap.recycle()
+                throw e
+            }
         }
     }
 }

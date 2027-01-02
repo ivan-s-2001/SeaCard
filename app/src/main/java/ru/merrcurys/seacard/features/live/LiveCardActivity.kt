@@ -32,6 +32,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import coil.compose.AsyncImage
 import ru.merrcurys.seacard.core.design.SeaCardTheme
+import ru.merrcurys.seacard.core.prefs.SettingsKeys
 import ru.merrcurys.seacard.core.design.wallet.*
 
 internal fun LiveShop.openCard(context: Context) {
@@ -53,8 +54,11 @@ class LiveCardActivity : ComponentActivity() {
                 val visible = session.stage == Stage.CODE && session.code != null
                 DisposableEffect(visible) {
                     if (visible) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                        window.attributes = window.attributes.apply { screenBrightness = 1f }
+                        val prefs=getSharedPreferences(SettingsKeys.PREFS_NAME,MODE_PRIVATE)
+                        if(prefs.getBoolean(SettingsKeys.KEY_KEEP_SCREEN_ON,true))
+                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        if(prefs.getBoolean(SettingsKeys.KEY_MAX_BRIGHTNESS,true))
+                            window.attributes = window.attributes.apply { screenBrightness = 1f }
                     }
                     onDispose {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

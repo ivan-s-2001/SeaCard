@@ -105,6 +105,16 @@ class LiveCheckoutTest {
         }
     }
 
+    @Test fun x5RejectsSquarePngThatIsNotQr() {
+        val bitmap=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.WHITE)
+        val bytes=ByteArrayOutputStream().apply{bitmap.compress(Bitmap.CompressFormat.PNG,100,this)}.toByteArray()
+        bitmap.recycle()
+        val synthetic=org.json.JSONObject().put("state","ready")
+            .put("png",android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP))
+        assertEquals(LiveReply.Issue.UNKNOWN,LiveReader.decode(LiveShop.X5,synthetic))
+    }
+
     @Test fun x5DoesNotGuessBetweenTwoCards() {
         fixture(LiveShop.X5, { page("<a href='/lk/cards/001122334455'>A</a><a href='/lk/cards/001122334466'>B</a>") }) { reader, web ->
             assertEquals(LiveReply.Issue.CHOOSE, reader.read(web))
