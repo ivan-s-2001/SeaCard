@@ -115,7 +115,11 @@ class QuickCardActivity : ComponentActivity() {
         }
         val close = action("←  Кошелёк").apply { gravity=Gravity.CENTER_VERTICAL or Gravity.START; setOnClickListener {closeToWallet()} }
         root.addView(close, LinearLayout.LayoutParams(-2,-2).apply {gravity=Gravity.START})
-        brandHeader=FrameLayout(this).apply {
+        brandHeader=object:FrameLayout(this){
+            // The face is decorative; its ComposeView must not steal the native ticket drag.
+            override fun onInterceptTouchEvent(ev:MotionEvent):Boolean =
+                !compactTicket || super.onInterceptTouchEvent(ev)
+        }.apply {
             id=R.id.quick_card_face
             addView(ComposeView(this@QuickCardActivity).apply{
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)

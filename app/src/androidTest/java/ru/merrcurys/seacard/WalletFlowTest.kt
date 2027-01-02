@@ -173,12 +173,25 @@ class WalletFlowTest {
             ui.waitUntil(20_000){ names.all{ui.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty()} }
             names.forEach{name->ui.onNodeWithText(name).assertIsDisplayed()}
             ui.waitUntil(10_000){names.all{ui.onAllNodesWithTag("cover-ready-"+it,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
+            // The compact accessibility configuration intentionally shows rows.
+            // Test real stack geometry on the normal font configuration, and verify
+            // every accessible row still opens the correct card at large font sizes.
+            val accessibilityRows=c.resources.configuration.fontScale>1.15f
+            if(!accessibilityRows&&ui.onAllNodesWithContentDescription("Показать стопку").fetchSemanticsNodes().isNotEmpty()){
+                ui.onNodeWithContentDescription("Показать стопку").performClick()
+            }
+            if(!accessibilityRows)ui.waitUntil(10_000){names.all{ui.onAllNodesWithTag("face-title-"+it,useUnmergedTree=true).fetchSemanticsNodes().isNotEmpty()}}
             capture(c,"deck")
             for(name in names){
-                val layouts=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-                ui.onNodeWithTag("face-title-"+name,useUnmergedTree=true)
-                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult){it(layouts)}
-                val source=layouts.single()
+                val source=if(accessibilityRows){
+                    ui.onNodeWithTag("face-title-"+name,useUnmergedTree=true).assertDoesNotExist()
+                    null
+                }else{
+                    val layouts=mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                    ui.onNodeWithTag("face-title-"+name,useUnmergedTree=true)
+                        .performSemanticsAction(SemanticsActions.GetTextLayoutResult){it(layouts)}
+                    layouts.single()
+                }
                 ui.onNodeWithText(name).performClick()
                 val end=System.currentTimeMillis()+15_000
                 while(true){
@@ -187,9 +200,11 @@ class WalletFlowTest {
                 }
                 onView(withId(ru.merrcurys.seacard.R.id.quick_card_face)).check{view,_->
                     val destination=view.tag as ru.merrcurys.seacard.features.wallet.FaceMetrics
-                    check(kotlin.math.abs(destination.titleWidthPx-source.size.width)<=2)
-                    check(destination.titleLines==source.lineCount)
-                    check(kotlin.math.abs(destination.titleFontSp-source.layoutInput.style.fontSize.value)<0.01f)
+                    if(source!=null){
+                        check(kotlin.math.abs(destination.titleWidthPx-source.size.width)<=2)
+                        check(destination.titleLines==source.lineCount)
+                        check(kotlin.math.abs(destination.titleFontSp-source.layoutInput.style.fontSize.value)<0.01f)
+                    }else check(destination.titleWidthPx>0&&destination.titleLines in 1..3)
                 }
                 androidx.test.espresso.Espresso.pressBack()
                 ui.waitUntil(15_000){ui.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()}
