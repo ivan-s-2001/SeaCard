@@ -84,6 +84,8 @@ class PortalVisibleDomTest {
         val web=AtomicReference<WebView>()
         val finished=AtomicInteger(0)
         val imageReady=AtomicInteger(0)
+        val documentReady=AtomicInteger(0)
+        val html=AtomicReference("")
         val png=ByteArrayOutputStream().use{out->
             val bitmap=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888)
             bitmap.eraseColor(android.graphics.Color.WHITE)
@@ -95,11 +97,17 @@ class PortalVisibleDomTest {
             AndroidView(factory={context->WebView(context).also{v->
                 v.settings.javaScriptEnabled=true
                 v.settings.cacheMode=android.webkit.WebSettings.LOAD_NO_CACHE
+                v.settings.blockNetworkLoads=false
+                v.settings.loadsImagesAutomatically=true
                 v.webViewClient=object:WebViewClient(){
                     override fun shouldInterceptRequest(view:WebView,request:WebResourceRequest):WebResourceResponse{
-                        if(request.url.toString()=="https://x5club.ru/qrcode/fixture"){
+                        if(request.url.scheme=="https"&&request.url.host=="x5club.ru"&&request.url.path=="/qrcode/fixture"){
                             imageReady.incrementAndGet()
-                            return WebResourceResponse("image/png",null,ByteArrayInputStream(png))
+                            return WebResourceResponse("image/png",null,200,"OK",mapOf("Cache-Control" to "no-store"),ByteArrayInputStream(png))
+                        }
+                        if(request.isForMainFrame&&request.url.scheme=="https"&&request.url.host=="x5club.ru"){
+                            documentReady.incrementAndGet()
+                            return WebResourceResponse("text/html","UTF-8",200,"OK",mapOf("Cache-Control" to "no-store"),ByteArrayInputStream(html.get().toByteArray(Charsets.UTF_8)))
                         }
                         return WebResourceResponse("text/plain","UTF-8",404,"Not found",emptyMap(),ByteArrayInputStream(ByteArray(0)))
                     }
@@ -111,14 +119,16 @@ class PortalVisibleDomTest {
         ui.waitUntil(10_000){web.get()!=null}
         val selected="https://x5club.ru/lk/cards/123456789012"
         val query="cardName="+java.net.URLEncoder.encode("Карта «X5 Клуба»","UTF-8").replace("+","%20")
-        val photo="""<img alt="Qr код" src="/qrcode/fixture" width="160" height="160">"""
+        val photo="""<img alt="Qr код" src="https://x5club.ru/qrcode/fixture" width="160" height="160">"""
         val qr="""<section><h4>Отсканируйте QR-код на кассе</h4>$photo</section>"""
         fun load(url:String,body:String){
+            // Use an intercepted top-level navigation, not loadDataWithBaseURL (its
+            // subresource request was never issued by the CI WebView).
             val before=finished.get()
-            ui.runOnIdle{web.get().loadDataWithBaseURL(url,
-                """<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font:18px sans-serif;margin:8px">$body</body>""",
-                "text/html","UTF-8",url)}
-            ui.waitUntil(10_000){finished.get()>before}
+            val requests=documentReady.get()
+            html.set("""<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font:18px sans-serif;margin:8px">$body</body>""")
+            ui.runOnIdle{web.get().loadUrl(url)}
+            ui.waitUntil(10_000){finished.get()>before&&documentReady.get()>requests}
         }
         fun read()=runBlocking{PortalVisibleX5Qr.read(web.get()).valueOrNull()}
         try{

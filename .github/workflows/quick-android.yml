@@ -83,7 +83,7 @@ jobs:
             "$adb" shell settings put system font_scale "$font"
             ./gradlew --no-daemon :app:connectedMerrcurysDebugAndroidTest
             mkdir -p "ui-proof/$name"
-            for screen in wallet checkout favorites deck search-empty add-card accounts auth-phone auth-otp loyalty-account loyalty-confirm settings appearance manage folder watch catalogue scanner scan-options manual-code manual-valid card-editor purchases-empty purchases-list purchase-detail; do
+            for screen in wallet checkout favorites deck linked-common-deck search-empty add-card accounts auth-phone auth-otp loyalty-account loyalty-confirm settings appearance manage folder watch catalogue scanner scan-options manual-code manual-valid card-editor purchases-empty purchases-list purchase-detail; do
               "$adb" pull "/sdcard/Download/seacard-$screen.png" "ui-proof/$name/$screen.png"
               python3 -c 'import sys,struct; b=open(sys.argv[1],"rb").read(24); assert b[:8]==bytes.fromhex("89504e470d0a1a0a"); print("PNG",struct.unpack(">II",b[16:24]))' "ui-proof/$name/$screen.png"
               "$adb" shell rm -f "/sdcard/Download/seacard-$screen.png"
