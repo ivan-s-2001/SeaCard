@@ -54,6 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import ru.merrcurys.seacard.domain.entity.Card
+import ru.merrcurys.seacard.features.live.LiveShop
+import ru.merrcurys.seacard.features.live.openCard
+import ru.merrcurys.seacard.features.live.rememberLiveCards
 import ru.merrcurys.seacard.features.quick.QuickFavorites
 import ru.merrcurys.seacard.features.quick.QuickWidgetProvider
 import ru.merrcurys.seacard.features.watch.WatchSyncActivity
@@ -83,9 +86,17 @@ fun WalletHome(
     var adding by rememberSaveable { mutableStateOf(false) }
     val entries=remember(cards,favorites){walletItems(cards,favorites)}
     val searched=remember(entries,query){val q=searchKey(query);entries.filter{it.matches(q)}}
-    val quick=remember(searched){searched.filter{it.favorite}.map{WalletFace(it.card)}}
-    val others=remember(searched,favoritesOnly){if(favoritesOnly)emptyList() else searched.filterNot{it.favorite}.map{WalletFace(it.card)}}
-    fun openFace(face:WalletFace,origin:CardMotionOrigin?)=onCard(face.card,origin)
+    val live = rememberLiveCards(context)
+    val quick = remember(searched, live, query) {
+        liveFaces(live, query, true) + searched.filter { it.favorite }.map { WalletFace(it.card) }
+    }
+    val others = remember(searched, live, favoritesOnly, query) {
+        if (favoritesOnly) emptyList() else liveFaces(live, query, false) +
+            searched.filterNot { it.favorite }.map { WalletFace(it.card) }
+    }
+    fun openFace(face: WalletFace, origin: CardMotionOrigin?) {
+        face.live?.openCard(context) ?: onCard(requireNotNull(face.card), origin)
+    }
     BackHandler(enabled=query.isNotEmpty()||adding||menu||favoritesOnly) {
         when { adding->adding=false;menu->menu=false;query.isNotEmpty()->query="";else->favoritesOnly=false }
     }
@@ -174,13 +185,13 @@ fun WalletHome(
                         Text("Пока нет избранных карт",style=MaterialTheme.typography.titleLarge,color=Ink)
                         TextButton(onClick={favoritesOnly=false}){Text("Посмотреть все карты")}
                     }
-                } else if(cards.isEmpty()&&query.isBlank()) item(key="empty-wallet") {
+                } else if(cards.isEmpty()&&live.isEmpty()&&query.isBlank()) item(key="empty-wallet") {
                     Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally) {
                         Icon(Icons.Default.CreditCard,null,Modifier.size(56.dp),tint=Muted)
                         Spacer(Modifier.height(WalletGrid.L))
                         Text("Пока нет карт",style=MaterialTheme.typography.headlineSmall,color=Ink)
                         Spacer(Modifier.height(WalletGrid.S))
-                        Text("Добавьте карту магазина. Код будет доступен даже без интернета.",color=Muted,style=MaterialTheme.typography.bodyLarge,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                        Text("Добавьте карту магазина. Постоянные коды доступны без интернета.",color=Muted,style=MaterialTheme.typography.bodyLarge,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 } else if(quick.isEmpty()&&others.isEmpty()&&query.isNotBlank()) item(key="empty-search") {
                     Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -195,7 +206,29 @@ fun WalletHome(
         }
         }
         if(adding) ModalBottomSheet(onDismissRequest={adding=false},containerColor=Panel) {
+            var chooseLive by rememberSaveable { mutableStateOf(false) }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=WalletGrid.Edge).padding(bottom=WalletGrid.L),verticalArrangement=Arrangement.spacedBy(WalletGrid.S)) {
+                if (chooseLive) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { chooseLive = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+                        Text("Динамический QR", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    }
+                    LiveShop.entries.forEach { shop ->
+                        Surface(onClick = { adding = false; shop.openCard(context) }, color = Panel, shape = WalletShapes.medium) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), verticalAlignment = Alignment.CenterVertically) {
+                                StoreLogo("file:///android_asset/" + shop.cover, shop.title)
+                                Spacer(Modifier.width(WalletGrid.M))
+                                Column(Modifier.weight(1f)) {
+                                    Text(shop.title, fontWeight = FontWeight.SemiBold)
+                                    Text(if (shop in live) "Открыть карту" else "Подключить карту",
+                                        style = MaterialTheme.typography.bodyMedium, color = Muted)
+                                }
+                                Icon(Icons.Default.ChevronRight, null, tint = Muted)
+                            }
+                        }
+                    }
+                    return@Column
+                }
                 Text("Добавить карту",color=Ink,fontSize=24.sp,fontWeight=FontWeight.Bold)
                 Surface(onClick={adding=false;onAdd()},shape=RoundedCornerShape(WalletGrid.Radius),color=Panel) {
                     Row(Modifier.fillMaxWidth().heightIn(min=WalletGrid.Row).padding(vertical=WalletGrid.S),verticalAlignment=Alignment.CenterVertically) {
@@ -214,6 +247,18 @@ fun WalletHome(
                             Text("Готовые обложки карт",fontSize=13.sp,color=Muted)
                         }
                         Icon(Icons.Default.KeyboardArrowRight,null,tint=Muted)
+                    }
+                }
+                Surface(onClick = { chooseLive = true }, shape = WalletShapes.medium, color = Panel) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = WalletGrid.Row).padding(vertical = WalletGrid.S),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.QrCode2, null, Modifier.size(28.dp), tint = Accent)
+                        Spacer(Modifier.width(WalletGrid.M))
+                        Column(Modifier.weight(1f)) {
+                            Text("Динамический QR", fontWeight = FontWeight.SemiBold)
+                            Text("Пятёрочка и Магнит", fontSize = 13.sp, color = Muted)
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = Muted)
                     }
                 }
             }
@@ -249,11 +294,12 @@ fun WalletHome(
         Column(Modifier.weight(1f)) {
             Text(card.name,fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=Ink,maxLines=2,overflow=TextOverflow.Ellipsis)
             if(card.type=="none")Text("Без кода",color=Muted,fontSize=13.sp)
+            if (card.live != null) Text("Динамический QR", color = Muted, fontSize = 13.sp)
             // The whole row opens the code; avoid redundant subtitles on every card.
         }
         if(star)Icon(Icons.Default.Star,"Избранная карта",tint=Accent,modifier=Modifier.size(18.dp))
         Spacer(Modifier.width(WalletGrid.S))
-        Icon(if(card.type=="none") Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner, null,tint=Muted,modifier=Modifier.size(24.dp))
+        Icon(if(card.live!=null) Icons.Default.QrCode2 else if(card.type=="none") Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner, null,tint=Muted,modifier=Modifier.size(24.dp))
     }
     HorizontalDivider(Modifier.padding(start=WalletGrid.RowTextInset),color=Border)
     }
@@ -274,7 +320,11 @@ fun WalletHome(
             cards.forEachIndexed { index,card->
                 key(card.key){
                     val front=index==cards.lastIndex
-                    val art=if(illustrated) MascotCatalog.art(context,card.frontCoverPath) else null
+                    val art = when {
+                        !illustrated -> null
+                        card.live != null -> MascotArt(card.live.file, MatteCardColors.of(card.live.color))
+                        else -> MascotCatalog.art(context, card.frontCoverPath)
+                    }
                     val tone=Color(art?.background?:WalletPalette.cardTone(card.color))
                     val foreground=Color(art?.foreground?:WalletPalette.cardForeground(WalletPalette.cardTone(card.color)))
                     val interaction=remember{MutableInteractionSource()}
@@ -298,7 +348,7 @@ fun WalletHome(
                                 MatteCardBackground(art.material,Modifier.fillMaxSize(),compact=!front)
                                 var loaded by remember(art.file){mutableStateOf(false)}
                                 val imageSize=if(front)minOf(faceHeight*0.99f,faceWidth*0.63f) else faceWidth*0.43f
-                                AsyncImage(model="file:///android_asset/"+art.mascotPath,contentDescription=null,
+                                AsyncImage(model=card.live?.illustration ?: ("file:///android_asset/"+art.mascotPath),contentDescription=null,
                                     contentScale=ContentScale.Fit,
                                     modifier=Modifier.align(if(front)Alignment.CenterEnd else Alignment.TopEnd)
                                         .padding(end=faceWidth*(if(front)0.027f else 0.055f),top=faceWidth*(if(front)0.035f else 0.019f))
@@ -320,10 +370,16 @@ fun WalletHome(
                                                 fontSize=titleSize,
                                                 lineHeight=(titleSize.value*1.14f).sp,fontWeight=FontWeight.SemiBold,color=foreground,
                                                 maxLines=if(front)3 else 2,overflow=TextOverflow.Ellipsis)
+                                            if (card.live != null && !front) Icon(Icons.Default.Sync, "Динамический QR", tint = foreground, modifier = Modifier.size(16.dp))
                                             if(star){Spacer(Modifier.width(4.dp));Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(16.dp))}
                                         }
                                     }
-                                    if(front)Icon(Icons.Default.QrCodeScanner, null,tint=foreground,modifier=Modifier.align(Alignment.BottomStart).padding(18.dp).size(28.dp))
+                                    if (front) Row(Modifier.align(Alignment.BottomStart).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(if (card.live == null) Icons.Default.QrCodeScanner else Icons.Default.QrCode2,
+                                            null, tint = foreground, modifier = Modifier.size(26.dp))
+                                        if (card.live != null) Text("Онлайн", Modifier.padding(start = 6.dp),
+                                            color = foreground, style = MaterialTheme.typography.labelLarge)
+                                    }
                                 }else{
                                     val model=card.frontCoverPath?.let{if(it.startsWith("cards/"))"file:///android_asset/"+it else File(it)}
                                     if(front&&model!=null){
@@ -340,7 +396,7 @@ fun WalletHome(
                                             maxLines=2,overflow=TextOverflow.Ellipsis)
                                         if(star)Icon(Icons.Default.Star,"Избранная карта",tint=foreground,modifier=Modifier.size(18.dp))
                                         Spacer(Modifier.width(WalletGrid.S))
-                                        Icon(if(card.type=="none") Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner,null,tint=foreground,modifier=Modifier.size(23.dp))
+                                        Icon(if(card.live!=null) Icons.Default.QrCode2 else if(card.type=="none") Icons.Default.KeyboardArrowRight else Icons.Default.QrCodeScanner,null,tint=foreground,modifier=Modifier.size(23.dp))
                                     }
                                 }
                             }

@@ -8,8 +8,8 @@ android {
         applicationId = "ru.ivansmirnov.karman"
         minSdk = 28
         targetSdk = 37
-        versionCode = 33
-        versionName = "4.0.3-watch"
+        versionCode = 34
+        versionName = "4.1.0-watch"
     }
     sourceSets.getByName("main").java.srcDir(rootProject.file("shared/watch/src/main/java"))
     compileOptions {

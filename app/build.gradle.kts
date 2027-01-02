@@ -41,8 +41,8 @@ android {
     defaultConfig {
         minSdk = 28
         targetSdk = 37
-        versionCode = 58
-        versionName = "4.0.3"
+        versionCode = 59
+        versionName = "4.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -163,6 +163,7 @@ dependencies {
     implementation(libs.rustore.review)
 
     implementation(libs.androidx.core.ktx)
+    implementation("androidx.webkit:webkit:1.18.0")
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

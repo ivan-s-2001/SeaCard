@@ -188,6 +188,21 @@ class WalletFlowTest {
         }finally{runBlocking{ids.forEach{dao.deleteById(it)}}}
     }
 
+    @Test fun liveCardsRequireOptInAndCancellingLeavesNoEntry() {
+        ui.waitUntil(20_000){ui.onAllNodesWithText("Добавить карту").fetchSemanticsNodes().isNotEmpty()}
+        for (shop in listOf("Пятёрочка","Магнит")) {
+            ui.onNodeWithText("Добавить карту").performClick()
+            ui.onNodeWithText("Динамический QR").performScrollTo().performClick()
+            ui.onNodeWithText(shop).performClick()
+            ui.waitUntil(15_000){ui.onAllNodesWithText("Войти в магазин").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithText("Войти в магазин").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithTag("live-qr").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Кошелёк").performClick()
+            ui.waitUntil(15_000){ui.onAllNodesWithText("Мои карты").fetchSemanticsNodes(atLeastOneRootRequired=false).isNotEmpty()}
+            ui.onNodeWithText(shop).assertDoesNotExist()
+        }
+    }
+
     @Test fun retiredOnlineShortcutsDoNotAppear() {
         val prefs=ui.activity.getSharedPreferences("online-wallet-shortcuts",android.content.Context.MODE_PRIVATE)
         val old=prefs.getStringSet("providers",emptySet()).orEmpty().toSet()
@@ -205,32 +220,28 @@ class WalletFlowTest {
     @Test fun fullIllustratedCollectionHasOriginalAndSeparateMascot(){
         val context=ui.activity
         val catalog=ru.merrcurys.seacard.core.design.wallet.MascotCatalog
-        val saved=catalog.enabled(context)
+        check(catalog.enabled(context))
         val names=context.assets.list("cards").orEmpty().filter{it.endsWith(".webp")}
         check(names.size>=230)
         val approved=context.assets.list("cards-mascot").orEmpty().toSet()
         check(approved.size==30 && names.containsAll(approved))
         check(context.assets.list("mascots").orEmpty().toSet()==approved)
-        try {
-            catalog.setEnabled(context,true)
-            approved.forEach { n->
-                val original="cards/"+n
-                val art=checkNotNull(catalog.art(context,original))
-                check(catalog.cover(context,original)==art.coverPath)
-                val cover=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
-                context.assets.open(art.coverPath).use{android.graphics.BitmapFactory.decodeStream(it,null,cover)}
-                check(cover.outWidth==600&&cover.outHeight==381)
-                val mascot=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
-                context.assets.open(art.mascotPath).use{android.graphics.BitmapFactory.decodeStream(it,null,mascot)}
-                check(mascot.outWidth==512&&mascot.outHeight==512)
-                val decoded=context.assets.open(art.mascotPath).use{android.graphics.BitmapFactory.decodeStream(it)}
-                check(decoded!=null&&decoded.hasAlpha())
-                check(android.graphics.Color.alpha(decoded.getPixel(0,0))<16)
-                decoded.recycle()
-            }
-            catalog.setEnabled(context,false)
-            check(catalog.cover(context,"cards/lenta.webp")=="cards/lenta.webp")
-        } finally {catalog.setEnabled(context,saved)}
+        approved.forEach { n->
+            val original="cards/"+n
+            val art=checkNotNull(catalog.art(context,original))
+            check(catalog.cover(context,original)==art.coverPath)
+            val cover=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+            context.assets.open(art.coverPath).use{android.graphics.BitmapFactory.decodeStream(it,null,cover)}
+            check(cover.outWidth==600&&cover.outHeight==381)
+            val mascot=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+            context.assets.open(art.mascotPath).use{android.graphics.BitmapFactory.decodeStream(it,null,mascot)}
+            check(mascot.outWidth==512&&mascot.outHeight==512)
+            val decoded=context.assets.open(art.mascotPath).use{android.graphics.BitmapFactory.decodeStream(it)}
+            check(decoded!=null&&decoded.hasAlpha())
+            check(android.graphics.Color.alpha(decoded.getPixel(0,0))<16)
+            decoded.recycle()
+        }
+        check(catalog.cover(context,"cards/lenta.webp",illustrated=false)=="cards/lenta.webp")
     }
     @Test fun fortyDifferentCoversScrollAndOpenAtBothEnds(){
         val context=ui.activity
