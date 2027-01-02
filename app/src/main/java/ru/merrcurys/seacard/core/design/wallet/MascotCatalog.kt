@@ -1,10 +1,8 @@
 package ru.merrcurys.seacard.core.design.wallet
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.graphics.Color
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
 import org.json.JSONObject
 
 /** New illustrated cover variants never replace a saved card's original asset reference. */
@@ -15,18 +13,8 @@ data class MascotArt(val file:String,val material:MatteCardColors){
     val mascotPath get()="mascots/"+file
 }
 object MascotCatalog {
-    private const val PREFS="settings"
-    private const val KEY="mascot_card_style"
     @Volatile private var catalogue:Map<String,MascotArt>?=null
-    private fun prefs(context:Context)=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
-    fun enabled(context:Context)=prefs(context).getBoolean(KEY,true)
-    fun setEnabled(context:Context,enabled:Boolean){prefs(context).edit().putBoolean(KEY,enabled).apply()}
-    fun observe(context:Context,update:(Boolean)->Unit):SharedPreferences.OnSharedPreferenceChangeListener {
-        val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,key->if(key==KEY)update(enabled(context)) }
-        prefs(context).registerOnSharedPreferenceChangeListener(listener)
-        return listener
-    }
-    fun unobserve(context:Context,listener:SharedPreferences.OnSharedPreferenceChangeListener){prefs(context).unregisterOnSharedPreferenceChangeListener(listener)}
+    fun enabled(context:Context)=true
     @Synchronized private fun entries(context:Context):Map<String,MascotArt>{
         catalogue?.let{return it}
         val result=runCatching {
@@ -53,12 +41,4 @@ object MascotCatalog {
     fun cover(context:Context,originalPath:String,illustrated:Boolean=enabled(context)):String =
         if(illustrated)art(context,originalPath)?.coverPath?:originalPath else originalPath
 }
-@Composable fun rememberMascotStyle():Boolean {
-    val context=LocalContext.current
-    var style by remember(context){mutableStateOf(MascotCatalog.enabled(context))}
-    DisposableEffect(context){
-        val listener=MascotCatalog.observe(context){style=it}
-        onDispose{MascotCatalog.unobserve(context,listener)}
-    }
-    return style
-}
+@Composable fun rememberMascotStyle():Boolean = true

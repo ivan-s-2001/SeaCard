@@ -135,7 +135,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun loadFoldersEnabledPref(): Boolean =
-        prefs.getBoolean(SettingsKeys.KEY_FOLDERS_ENABLED, false)
+        true
 
     private fun loadSelectedTabPref(): TabSelection =
         TabSelection.fromPrefValue(prefs.getString(KEY_SELECTED_TAB, null))
@@ -144,7 +144,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         when (key) {
             "grid_columns" -> gridColumns.value = loadGridColumnsPref()
             "gradient_color" -> gradientColor.value = loadGradientColorPref()
-            SettingsKeys.KEY_FOLDERS_ENABLED -> foldersEnabled.value = loadFoldersEnabledPref()
         }
     }
 

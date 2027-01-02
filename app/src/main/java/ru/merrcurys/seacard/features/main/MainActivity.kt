@@ -398,7 +398,7 @@ class MainActivity : ComponentActivity() {
                             onChooseCover={viewModel.selectTab(TabSelection.All);viewModel.setShowCoverPicker(true)},
                             onManage={showManager=true},
                             onSettings={settingsLauncher.launch(Intent(context,SettingsActivity::class.java))},
-                            onPurchases={showPurchases=true},onUpdates={githubUpdater.check(true)}
+                            onPurchases={showPurchases=true}
                         ) }
                     } else {
                         MainScreen(

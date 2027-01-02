@@ -9,7 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import ru.merrcurys.seacard.core.db.PrefsToRoomMigration
-import ru.merrcurys.seacard.core.nfc.NfcPauseManager
 import ru.merrcurys.seacard.core.design.applySeaCardSystemBarColors
 
 class SeaCardApplication : Application() {
@@ -25,22 +24,13 @@ class SeaCardApplication : Application() {
             runCatching { PrefsToRoomMigration.repairCoverAccentColors(applicationContext) }
         }
 
-        // «Пауза NFC» действует ровно пока приложение на переднем плане:
-        // reader mode включается на возобновлённой активности и снимается при уходе в фон.
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(activity: Activity) {
                 ru.merrcurys.seacard.core.design.wallet.WalletPalette.refreshSystem(activity)
                 (activity as? androidx.activity.ComponentActivity)?.applySeaCardSystemBarColors()
-                if (NfcPauseManager.isPauseEnabled(activity)) {
-                    NfcPauseManager.enable(activity)
-                } else {
-                    NfcPauseManager.disable(activity)
-                }
             }
 
-            override fun onActivityPaused(activity: Activity) {
-                NfcPauseManager.disable(activity)
-            }
+            override fun onActivityPaused(activity: Activity) = Unit
 
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
             override fun onActivityStarted(activity: Activity) = Unit
