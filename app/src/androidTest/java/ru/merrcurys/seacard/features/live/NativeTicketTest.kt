@@ -74,9 +74,9 @@ class NativeTicketTest {
         assertEquals("E001122334455T000002", displayedValue())
         val secondCode=ui.onNodeWithTag("live-qr").getUnclippedBoundsInRoot()
         val secondPaper=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
-        assertEquals(firstCode.width,secondCode.width)
-        assertEquals(firstCode.height,secondCode.height)
-        assertEquals(firstPaper.height,secondPaper.height)
+        assertEquals((firstCode.right-firstCode.left),(secondCode.right-secondCode.left))
+        assertEquals((firstCode.bottom-firstCode.top),(secondCode.bottom-secondCode.top))
+        assertEquals((firstPaper.bottom-firstPaper.top),(secondPaper.bottom-secondPaper.top))
         assertEquals(firstCode.top-firstPaper.top,secondCode.top-secondPaper.top)
     }
     @Test fun loadingAndFailureKeepTheSameTicketGeometry(){
@@ -97,11 +97,12 @@ class NativeTicketTest {
         ui.runOnIdle{current.value=ready}
         assertEquals("E001122334455T000001",displayedValue())
         val shown=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
-        assertEquals(loading.height,shown.height)
+        assertEquals((loading.bottom-loading.top),(shown.bottom-shown.top))
         ui.runOnIdle{current.value=null;error.value="Нет соединения"}
         ui.onNodeWithText("Нет соединения").performScrollTo().assertIsDisplayed()
         ui.onNodeWithTag("live-qr").assertDoesNotExist()
-        assertEquals(shown.height,ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot().height)
+        val failed=ui.onNodeWithTag("live-paper").getUnclippedBoundsInRoot()
+        assertEquals((shown.bottom-shown.top),(failed.bottom-failed.top))
     }
 
     @Test fun lentaTicketPreservesTheRetailerBarcodeInsteadOfQr() {
