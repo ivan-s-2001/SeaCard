@@ -113,7 +113,7 @@ fun PurchasesScreen(onCards:()->Unit){
     MaterialTheme(colorScheme=WalletColorScheme,typography=ru.merrcurys.seacard.core.design.Typography,shapes=WalletShapes){
         Box(Modifier.fillMaxSize().background(Bg),contentAlignment=Alignment.TopCenter){
             Scaffold(modifier=Modifier.widthIn(max=WalletGrid.MaxContent).fillMaxSize(),containerColor=Bg,contentWindowInsets=WindowInsets.safeDrawing,
-                topBar={TopAppBar(title={WalletTitle("Мои покупки",large=true)},actions={IconButton(onClick={importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream"))}){Icon(Icons.Default.FileOpen,"Импортировать чеки JSON")};IconButton(onClick={manual=true}){Icon(Icons.Default.Edit,"Ввести QR вручную")}},colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg,titleContentColor=Ink,actionIconContentColor=Ink))},
+                topBar={TopAppBar(title={WalletTitle("Мои покупки",large=true)},actions={IconButton(onClick={importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream"))}){Icon(Icons.Default.FileOpen,"Импортировать чеки JSON")};IconButton(onClick={manual=true},modifier=Modifier.testTag("receipt-manual-top")){Icon(Icons.Default.Edit,"Ввести QR вручную")}},colors=TopAppBarDefaults.topAppBarColors(containerColor=Bg,titleContentColor=Ink,actionIconContentColor=Ink))},
                 bottomBar={Surface(color=Bg,modifier=Modifier.navigationBarsPadding()){Column{
                     WalletPrimaryButton(onClick={scan()},modifier=Modifier.fillMaxWidth().padding(horizontal=WalletGrid.Edge,vertical=WalletGrid.S)){Icon(Icons.Default.QrCodeScanner,null);Spacer(Modifier.width(10.dp));Text("Сканировать чек",fontSize=16.sp)}
                     WalletMainTabs(true,onCards,{})
@@ -131,11 +131,11 @@ fun PurchasesScreen(onCards:()->Unit){
                     }
                     if(!ready)item{CircularProgressIndicator()}
                     else if(receipts.isEmpty())item{
-                        Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.XL),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(WalletGrid.M)){
+                        Column(Modifier.fillMaxWidth().padding(vertical=WalletGrid.M),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(WalletGrid.M)){
                             Icon(Icons.Default.ReceiptLong,null,Modifier.size(56.dp),tint=Muted)
                             WalletTitle("Пока нет чеков")
                             Text("Отсканируйте QR с чека. Сумма и дата сохранятся автоматически.",color=Muted)
-                            TextButton(onClick={manual=true}){Text("Ввести QR вручную")}
+                            OutlinedButton(onClick={manual=true},modifier=Modifier.testTag("receipt-manual-empty")){Text("Ввести QR вручную")}
                         }
                     }else{
                         item{

@@ -40,7 +40,12 @@ class DesignNavigationTest {
         ui.onNodeWithTag("tab-purchases").performClick()
         waitText("Мои покупки")
         capture("purchases-empty")
-        ui.onNodeWithText("Ввести QR вручную").performClick()
+        ui.onNodeWithTag("receipt-manual-top").assertIsDisplayed().performClick()
+        waitText("QR чека")
+        ui.onNodeWithText("Отмена").performClick()
+        // On compact screens the empty action can require scrolling. Verify both real entry points.
+        ui.onNodeWithTag("purchases-list").performScrollToNode(hasTestTag("receipt-manual-empty"))
+        ui.onNodeWithTag("receipt-manual-empty").assertIsDisplayed().performClick()
         waitText("QR чека")
         ui.onNode(hasSetTextAction()).performTextInput("t=20270101T2045&s=125.50&fn=1234567890123456&i=12&fp=1234567890&n=1")
         Espresso.closeSoftKeyboard()
@@ -49,7 +54,9 @@ class DesignNavigationTest {
         ui.onNode(hasSetTextAction()).performTextInput("Тестовый магазин")
         Espresso.closeSoftKeyboard()
         ui.onNodeWithText("Сохранить").performClick()
-        waitText("Тестовый магазин")
+        waitText("История")
+        ui.onNodeWithTag("purchases-list").performScrollToNode(hasText("Тестовый магазин"))
+        ui.onNodeWithText("Тестовый магазин").assertIsDisplayed()
         capture("purchases-list")
         // A second insert with identical fiscal identifiers must not change the stored check.
         val synthetic=ru.merrcurys.seacard.features.purchases.FiscalReceipt.parse("t=20270101T2045&s=125.50&fn=1234567890123456&i=12&fp=1234567890&n=1")!!
